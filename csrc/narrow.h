@@ -13,9 +13,12 @@ static inline void narrow(uint8_t *dst, const float *src, long n, int width,
         lanes sign = (bits >> (32-width)) & (1 << (width-1));
         lanes normal = (a - (bias<<23) + (1<<(shift-1)) - 1 + ((a>>shift)&1)) >> shift;
         lanes small = (lanes)((floats8)a + magic);
-        normal = normal > max ? (lanes)max : normal;
-        lanes value = a < ((bias+1)<<23) ? small : normal;
-        value = a > 0x7f800000 ? (lanes)nan : value;
+        normal = __builtin_elementwise_min(normal,(lanes)max);
+        lanes sub = a < ((bias+1)<<23);
+        lanes value = (small & sub) | (normal & ~sub);
+        // NaNs already saturate to max. Toggle only the differing bits
+        // (all three in E2M1, just the low bit in E4M3FN).
+        value ^= (a > 0x7f800000) & (max ^ nan);
         *(bytes8*)(dst+i) = __builtin_convertvector(value | sign, bytes8);
     }
 }

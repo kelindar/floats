@@ -38,3 +38,18 @@ func compactDistanceSIMD(x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, 
 
 //go:noescape
 func compactMinMaxSIMD(out unsafe.Pointer, x unsafe.Pointer, sx unsafe.Pointer, groups int, w int)
+
+//go:noescape
+func packedScaleSIMD(data unsafe.Pointer, table unsafe.Pointer, blocks int)
+
+//go:noescape
+func mxScaleSIMD(data unsafe.Pointer, scales unsafe.Pointer, blocks int, factor float32, w int)
+
+//go:noescape
+func normalizeWideSIMD(dst unsafe.Pointer, n int, inv float64)
+
+//go:noescape
+func mxCosine4SIMD(out unsafe.Pointer, x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, sy unsafe.Pointer, blocks int)
+
+//go:noescape
+func mxCosine8SIMD(out unsafe.Pointer, x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, sy unsafe.Pointer, blocks int)

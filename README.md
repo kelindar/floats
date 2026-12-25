@@ -58,6 +58,7 @@ fmt.Printf("% x\n", data)               // ca 07
 | --- | --- |
 | `v.Len()` | Number of logical elements |
 | `v.At(i)` | Read a float32 value, including any block scale |
+| `v.All()` | Iterate over indexes and decoded values as `iter.Seq2[int, float32]` |
 | `v.Encode(src)` | Overwrite the vector from exactly `v.Len()` float32 values |
 | `v.Decode(dst)` | Write float32 values into the first `v.Len()` slots |
 | `v.Dot(other)` | Inner product with a vector of the same concrete type |
@@ -71,6 +72,20 @@ fmt.Printf("% x\n", data)               // ca 07
 | `v.Scale(factor)` | Multiply in place, rounding back to the storage format |
 
 `FP4`, `FP8`, and `FP16` also provide `Set(i, value)` for float32 writes. MX values share a scale. Use `Encode` to replace an MX vector or wrap a single block to update it. MX `Scale` recomputes each block's scale.
+
+Use `All` to read values lazily, including a final odd FP4 element. Each MX
+block reads its scale once. Keep the borrowed storage unchanged during
+iteration. For a whole-vector calculation, use a SIMD method such as
+`Sum` or `Dot32` when it fits.
+
+```go
+for i, value := range v.All() {
+    if value < 0 {
+        fmt.Println(i, value)
+        break
+    }
+}
+```
 
 Length mismatches, short destinations, invalid indices, invalid storage, and `MinMax` on an empty vector panic. Methods validate lengths before writing and retain no input or output buffers. Keep payloads, scales, and float32 buffers disjoint. Two FP4 elements share a byte, so adjacent writes can race.
 
@@ -114,44 +129,54 @@ Scalar binary16 decoding uses a 256 KiB lookup table. Float4 arithmetic uses 1,0
 
 ## Benchmarks
 
-Medians of three 100 ms runs on Linux amd64, AMD EPYC 9V74, Go 1.27.5. Each vector contains 4,096 Gaussian samples. Storage and inputs are prepared outside the timed loop. Each measured operation reported zero allocations. Times are nanoseconds per vector.
+The [benchmark module](bench) uses [kelindar/bench](https://github.com/kelindar/bench)
+and imports the checkout through `replace github.com/kelindar/floats => ..`.
+It keeps the benchmarking dependencies out of the library.
+
+```sh
+cd bench
+go run .                                 # save a local baseline in bench.gob
+go run . -bench Dot32                    # compare and update matching rows
+go run . -bench ScanDot32 -n             # leave the baseline untouched
+go run . -bench Scalar/weights -n        # per-value conversion costs
+go run . -bench All -n                   # compare iteration with indexed reads
+go run -tags noasm . -file portable.gob  # separate portable baseline
+```
+
+Use `-samples` and `-duration` to control sampling. The default is 20 samples
+of 10 ms. The `vs prev` column compares with saved data. The `vs ref` column
+compares FP16 conversions with x448/float16 and `All` with `At`. A verdict
+of `uncertain` means the measurements do not establish a difference or
+equivalence. Scalar cases use 65,536 inputs. `ScanDot32` streams 32,768
+distinct rows of 4,096 values against one query and reports time per scan.
+
+### Vector timings
+
+Median time per 4,096-element vector on Linux amd64, AMD EPYC 9V74,
+Go 1.27.5. A live comparison with commit `a08aaed` alternated 25 samples
+of 6 ms per implementation using kelindar/bench v0.4.3. Each operation
+used preallocated buffers and measured zero allocations. Inputs were
+standard normal samples. `Scale` used a factor of −1 to keep repeated
+iterations comparable.
 
 | Method | FP4 | FP8 | FP16 | MXFP4 | MXFP8 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Encode | 1390 | 1217 | 411 | 2808 | 2826 |
-| Decode | 510.2 | 732.9 | 220.3 | 565 | 909.9 |
-| Dot | 373.1 | 1328 | 267 | 662 | 2406 |
-| Dot32 | 685.9 | 801.5 | 276.7 | 1744 | 2011 |
-| Norm | 379.7 | 731.1 | 250.8 | 805.4 | 2128 |
-| Cosine | 1331 | 1556 | 513.7 | 1868 | 5965 |
-| DistanceSquared | 2218 | 1435 | 349.2 | 3090 | 3185 |
-| MinMax | 847.1 | 1025 | 401.2 | 1111 | 1297 |
-| Sum | 1431 | 603.4 | 310.7 | 1437 | 1788 |
-| Normalize | 5050 | 1736 | 457.5 | 5346 | 5741 |
-| Scale | 6893 | 2492 | 391.7 | 7132 | 8280 |
+| Encode | 1.3 µs | 995.8 ns | 493.4 ns | 2.7 µs | 2.4 µs |
+| Decode | 500.9 ns | 438.0 ns | 244.3 ns | 636.2 ns | 557.0 ns |
+| Dot | 409.3 ns | 865.6 ns | 346.2 ns | 587.7 ns | 1.0 µs |
+| Dot32 | 776.6 ns | 593.3 ns | 356.6 ns | 1.2 µs | 1.3 µs |
+| Norm | 397.8 ns | 574.0 ns | 295.9 ns | 516.9 ns | 1.1 µs |
+| Cosine | 1.2 µs | 1.3 µs | 583.6 ns | 1.1 µs | 1.6 µs |
+| DistanceSquared | 560.5 ns | 991.7 ns | 382.5 ns | 2.9 µs | 2.6 µs |
+| MinMax | 889.9 ns | 250.3 ns | 408.0 ns | 1.2 µs | 1.1 µs |
+| Sum | 302.9 ns | 475.7 ns | 328.3 ns | 1.2 µs | 1.2 µs |
+| Normalize | 1.3 µs | 1.1 µs | 869.6 ns | 1.8 µs | 2.1 µs |
+| Scale | 184.5 ns | 2.4 µs | 539.2 ns | 3.8 µs | 3.2 µs |
 
-For the same inputs, looping over x448/float16 v0.8.4 took 12718 ns to encode and 10093 ns to decode. In a separate packed benchmark, direct FP4 Dot was 28.9× faster and Dot32 was 7.3× faster than unpacking random nibbles into reusable buffers before computing the dot product.
-
-### Scalar conversion
-
-Each iteration converts 65,536 precomputed values. Times are nanoseconds per element. Decoding uses the encoded values except for the random bits case, which samples binary16 patterns directly.
-
-| Inputs | New16 | x448 encode | Float32 | x448 decode |
-| --- | ---: | ---: | ---: | ---: |
-| Gaussian weights (σ = 0.02) | 2.04 | 6.47 | 0.42 | 2.34 |
-| Uniform [−1, 1) | 2.01 | 7.17 | 0.42 | 2.35 |
-| 90% zeros | 1.74 | 3.48 | 0.46 | 2.42 |
-| Small Gaussian values and random bits | 2.85 | 9.52 | 0.42 | 10.39 |
-| Random bits | 6.50 | 10.84 | 0.71 | 3.24 |
-
-### Reproduce
-
-```sh
-go test ./...
-go test -tags noasm ./...
-go test -run '^$' -bench 'Vectors|Packed|Inputs' -benchmem -benchtime=100ms -count=3
-go test -tags noasm -run '^$' -bench 'Vectors|Packed|Inputs' -benchmem -benchtime=100ms -count=3
-```
+The live comparison reported 30× higher throughput for FP4 `Scale`,
+4.8× for FP4 `DistanceSquared`, 4× for FP8 `MinMax`, and 3.5× for MXFP8
+`Cosine`. Results for several other methods were inconclusive. These
+measurements describe this CPU and input size.
 
 ### Coverage and fuzzing
 
@@ -188,8 +213,7 @@ QEMU_LD_PREFIX=/usr/aarch64-linux-gnu RUNNER=qemu-aarch64 \
 ```
 
 This builds both gocc C translation units with LLVM instrumentation and
-requires full line, function and MC/DC coverage. LLVM counts compound
-decisions for MC/DC. Clang 19 reports four missed false branches for vector
-conditional expressions in `narrow.h` and `mx.c` even when both values
-occur in a single vector. The harness rotates inputs to check both outcomes
-at every lane. The Go tests exercise the generated assembly separately.
+requires full region, function, line, branch and MC/DC coverage. LLVM
+counts compound decisions for MC/DC. The harness rotates inputs through
+vector lanes to verify mask selection. The Go tests exercise the generated
+assembly separately.

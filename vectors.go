@@ -1,6 +1,7 @@
 package floats
 
 import (
+	"iter"
 	"math"
 	"unsafe"
 )
@@ -253,7 +254,7 @@ func (x compact) read(i int, dst []float32) int {
 
 func (x compact) scale(factor float32) {
 	var buf [MXBlockSize]float32
-	for i := 0; i < x.n; i += MXBlockSize {
+	for i := x.scaleVector(factor); i < x.n; i += MXBlockSize {
 		n := x.read(i, buf[:])
 		for j := range buf[:n] {
 			buf[j] *= factor
@@ -267,9 +268,6 @@ func (x compact) scale(factor float32) {
 }
 
 func (x compact) at(i int) float32 {
-	if uint(i) >= uint(x.n) {
-		panic("floats: index out of range")
-	}
 	if x.scales == nil {
 		return nibble(x.data, i)
 	}
@@ -323,7 +321,8 @@ func normalizeValues(dst []float32, length float64) {
 		return
 	}
 	inv := 1 / length
-	for i, v := range dst {
+	for i := normalizeWideVector(dst, inv); i < len(dst); i++ {
+		v := dst[i]
 		dst[i] = float32(float64(v) * inv)
 	}
 }
@@ -362,7 +361,7 @@ func (x MXFP4) Norm() float32 { return float32(math.Sqrt(mxBlocks(x).dot(mxBlock
 
 // Cosine returns cosine similarity, or NaN for a zero norm.
 func (x MXFP4) Cosine(y MXFP4) float32 {
-	return similarity(mxBlocks(x).dot(mxBlocks(y), 4), mxBlocks(x).dot(mxBlocks(x), 4), mxBlocks(y).dot(mxBlocks(y), 4))
+	return mxBlocks(x).cosine(mxBlocks(y), 4)
 }
 
 // DistanceSquared returns the squared Euclidean distance.
@@ -388,7 +387,7 @@ func (x MXFP8) Norm() float32 { return float32(math.Sqrt(mxBlocks(x).dot(mxBlock
 
 // Cosine returns cosine similarity, or NaN for a zero norm.
 func (x MXFP8) Cosine(y MXFP8) float32 {
-	return similarity(mxBlocks(x).dot(mxBlocks(y), 8), mxBlocks(x).dot(mxBlocks(x), 8), mxBlocks(y).dot(mxBlocks(y), 8))
+	return mxBlocks(x).cosine(mxBlocks(y), 8)
 }
 
 // DistanceSquared returns the squared Euclidean distance.
@@ -404,4 +403,69 @@ func (x MXFP8) Scale(factor float32) { x.compact().scale(factor) }
 func (x MXFP8) Normalize(dst []float32) {
 	x.Decode(dst)
 	normalizeValues(dst[:x.Len()], math.Sqrt(mxBlocks(x).dot(mxBlocks(x), 8)))
+}
+
+// All returns an iterator over indexes and decoded values in order.
+func (x FP4) All() iter.Seq2[int, float32] {
+	return func(yield func(int, float32) bool) {
+		for i := range x.Len() {
+			if !yield(i, x.At(i)) {
+				return
+			}
+		}
+	}
+}
+
+// All returns an iterator over indexes and decoded values in order.
+func (x FP8) All() iter.Seq2[int, float32] {
+	return func(yield func(int, float32) bool) {
+		for i := range x.Len() {
+			if !yield(i, x.At(i)) {
+				return
+			}
+		}
+	}
+}
+
+// All returns an iterator over indexes and decoded values in order.
+func (x FP16) All() iter.Seq2[int, float32] {
+	return func(yield func(int, float32) bool) {
+		for i := range x.Len() {
+			if !yield(i, x.At(i)) {
+				return
+			}
+		}
+	}
+}
+
+// All returns an iterator over indexes and decoded values in order.
+func (x MXFP4) All() iter.Seq2[int, float32] {
+	x.Len() // Validate the borrowed storage before yielding.
+	return func(yield func(int, float32) bool) {
+		for b, e := range x.Scales {
+			scale := e.Float32()
+			for j := range MXBlockSize {
+				i := b*MXBlockSize + j
+				if !yield(i, nibble(x.Data, i)*scale) {
+					return
+				}
+			}
+		}
+	}
+}
+
+// All returns an iterator over indexes and decoded values in order.
+func (x MXFP8) All() iter.Seq2[int, float32] {
+	x.Len() // Validate the borrowed storage before yielding.
+	return func(yield func(int, float32) bool) {
+		for b, e := range x.Scales {
+			scale := e.Float32()
+			for j := range MXBlockSize {
+				i := b*MXBlockSize + j
+				if !yield(i, Float8(x.Data[i]).Float32()*scale) {
+					return
+				}
+			}
+		}
+	}
 }

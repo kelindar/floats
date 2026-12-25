@@ -2,7 +2,6 @@ package floats
 
 import (
 	"math"
-	"math/rand/v2"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -110,92 +109,6 @@ func BenchmarkScalar(b *testing.B) {
 			_ = x.String()
 		}
 	})
-}
-
-// BenchmarkInputs measures scalar calls over changing inputs, including full
-// bit patterns that exercise the entire binary16 decode table.
-func BenchmarkInputs(b *testing.B) {
-	const n = 65536
-	for _, name := range []string{"weights", "uniform", "sparse", "mixed", "bits"} {
-		b.Run(name, func(b *testing.B) {
-			r := rand.New(rand.NewPCG(1, 2))
-			var x [n]float32
-			var h [n]uint16
-			for i := range x {
-				switch name {
-				case "weights":
-					x[i] = float32(r.NormFloat64() * 0.02)
-				case "uniform":
-					x[i] = 2*r.Float32() - 1
-				case "sparse":
-					if i%10 == 0 {
-						x[i] = float32(r.NormFloat64())
-					}
-				case "mixed":
-					x[i] = math.Float32frombits(r.Uint32())
-					if i%2 == 0 {
-						x[i] = float32(r.NormFloat64()) * 0x1p-15
-					}
-				case "bits":
-					x[i] = math.Float32frombits(r.Uint32())
-				}
-				h[i] = reference.Fromfloat32(x[i]).Bits()
-				if name == "bits" {
-					h[i] = uint16(r.Uint32())
-				}
-			}
-			var out [n]uint16
-			var decoded [n]float32
-			b.Run("encode/floats", func(b *testing.B) {
-				for b.Loop() {
-					for i, v := range x[:] {
-						out[i] = New16(v).Bits()
-					}
-				}
-				b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N)/n, "ns/value")
-			})
-			b.Run("encode/x448", func(b *testing.B) {
-				for b.Loop() {
-					for i, v := range x[:] {
-						out[i] = reference.Fromfloat32(v).Bits()
-					}
-				}
-				b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N)/n, "ns/value")
-			})
-			b.Run("decode/floats", func(b *testing.B) {
-				for b.Loop() {
-					for i, v := range h[:] {
-						decoded[i] = FromBits16(v).Float32()
-					}
-				}
-				b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N)/n, "ns/value")
-			})
-			b.Run("decode/x448", func(b *testing.B) {
-				for b.Loop() {
-					for i, v := range h[:] {
-						decoded[i] = reference.Frombits(v).Float32()
-					}
-				}
-				b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N)/n, "ns/value")
-			})
-			b.Run("encode/Float8", func(b *testing.B) {
-				for b.Loop() {
-					for i, v := range x[:] {
-						out[i] = uint16(New8(v))
-					}
-				}
-				b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N)/n, "ns/value")
-			})
-			b.Run("encode/Float4", func(b *testing.B) {
-				for b.Loop() {
-					for i, v := range x[:] {
-						out[i] = uint16(New4(v))
-					}
-				}
-				b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N)/n, "ns/value")
-			})
-		})
-	}
 }
 
 func TestFloat4Math(t *testing.T) {

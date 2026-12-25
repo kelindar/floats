@@ -8,7 +8,7 @@ import (
 	"github.com/kelindar/floats"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	reference "github.com/x448/float16"
+	"iter"
 )
 
 // Compile every vector against the same caller contract without introducing
@@ -16,6 +16,7 @@ import (
 type vector[V any] interface {
 	Len() int
 	At(int) float32
+	All() iter.Seq2[int, float32]
 	Encode([]float32)
 	Decode([]float32)
 	Dot(V) float32
@@ -54,6 +55,23 @@ func checkVector[V vector[V]](t *testing.T, newVector func(int) V) {
 	out[n] = 42
 	x.Decode(out)
 	require.Equal(t, a, out[:n])
+	seq := x.All()
+	for i, v := range seq {
+		require.Equal(t, a[i], v)
+		if i == 33 {
+			break
+		}
+	}
+	count := 0
+	for i, v := range seq {
+		require.Equal(t, count, i)
+		require.Equal(t, a[i], v)
+		count++
+	}
+	require.Equal(t, n, count)
+	for range newVector(0).All() {
+		t.Fatal("empty vector yielded a value")
+	}
 	var xy, xx, yy, s, d float64
 	for i := range a {
 		require.Equal(t, a[i], x.At(i))
@@ -89,6 +107,7 @@ func checkVector[V vector[V]](t *testing.T, newVector func(int) V) {
 	empty.Scale(1)
 	assert.Zero(t, empty.Sum())
 	assert.Zero(t, empty.Dot(empty))
+	assert.True(t, math.IsNaN(float64(empty.Cosine(empty))))
 	assert.Panics(t, func() { empty.MinMax() })
 	assert.Panics(t, func() { x.At(-1) })
 	assert.Panics(t, func() { x.At(n) })
@@ -193,102 +212,6 @@ func TestPackedConversion(t *testing.T) {
 	}
 }
 
-func BenchmarkVectors(b *testing.B) {
-	const n = 4096
-	a, q := make([]float32, n), make([]float32, n)
-	r := rand.New(rand.NewPCG(11, 12))
-	for i := range a {
-		a[i] = float32(r.NormFloat64())
-		q[i] = float32(r.NormFloat64())
-	}
-	b.Run("FP4", func(b *testing.B) { benchVector(b, floats.NewFP4, a, q) })
-	b.Run("FP8", func(b *testing.B) { benchVector(b, floats.NewFP8, a, q) })
-	b.Run("FP16", func(b *testing.B) { benchVector(b, floats.NewFP16, a, q) })
-	b.Run("MXFP4", func(b *testing.B) { benchVector(b, floats.NewMXFP4, a, q) })
-	b.Run("MXFP8", func(b *testing.B) { benchVector(b, floats.NewMXFP8, a, q) })
-	ref := make([]reference.Float16, n)
-	dst := make([]float32, n)
-	for i, v := range a {
-		ref[i] = reference.Fromfloat32(v)
-	}
-	b.Run("x448/Encode", func(b *testing.B) {
-		for b.Loop() {
-			for i, v := range a {
-				ref[i] = reference.Fromfloat32(v)
-			}
-		}
-	})
-	b.Run("x448/Decode", func(b *testing.B) {
-		for b.Loop() {
-			for i, v := range ref {
-				dst[i] = v.Float32()
-			}
-		}
-	})
-}
-
-func benchVector[V vector[V]](b *testing.B, newVector func(int) V, a, q []float32) {
-	x, y := newVector(len(a)), newVector(len(q))
-	x.Encode(a)
-	y.Encode(q)
-	out := make([]float32, len(a))
-	b.Run("Encode", func(b *testing.B) {
-		for b.Loop() {
-			x.Encode(a)
-		}
-	})
-	b.Run("Decode", func(b *testing.B) {
-		for b.Loop() {
-			x.Decode(out)
-		}
-	})
-	b.Run("Dot", func(b *testing.B) {
-		for b.Loop() {
-			x.Dot(y)
-		}
-	})
-	b.Run("Dot32", func(b *testing.B) {
-		for b.Loop() {
-			x.Dot32(q)
-		}
-	})
-	b.Run("Sum", func(b *testing.B) {
-		for b.Loop() {
-			x.Sum()
-		}
-	})
-	b.Run("MinMax", func(b *testing.B) {
-		for b.Loop() {
-			x.MinMax()
-		}
-	})
-	b.Run("Norm", func(b *testing.B) {
-		for b.Loop() {
-			x.Norm()
-		}
-	})
-	b.Run("Cosine", func(b *testing.B) {
-		for b.Loop() {
-			x.Cosine(y)
-		}
-	})
-	b.Run("DistanceSquared", func(b *testing.B) {
-		for b.Loop() {
-			x.DistanceSquared(y)
-		}
-	})
-	b.Run("Normalize", func(b *testing.B) {
-		for b.Loop() {
-			x.Normalize(out)
-		}
-	})
-	b.Run("Scale", func(b *testing.B) {
-		for b.Loop() {
-			x.Scale(-1)
-		}
-	})
-}
-
 func TestVectorExtremes(t *testing.T) {
 	for _, f := range []float32{0x1p-100, 0x1p100} {
 		var input, out [32]float32
@@ -331,4 +254,50 @@ func TestScalarBits(t *testing.T) {
 	assert.True(t, floats.New16(0).Neg().IsZero())
 	assert.False(t, floats.New4(6).IsInf(0))
 	assert.False(t, floats.New8(448).IsInf(0))
+}
+
+func TestAll(t *testing.T) {
+	data := []byte{0x18, 0xfa}
+	x := floats.WrapFP4(data, 3)
+	seq := x.All()
+	x.Set(1, 2)
+	var got []uint32
+	for _, v := range seq {
+		got = append(got, math.Float32bits(v))
+	}
+	assert.Equal(t, []uint32{1 << 31, math.Float32bits(2), math.Float32bits(-1)}, got)
+	y := floats.NewMXFP8(64)
+	y.Scales[0], y.Scales[1] = 0, 255
+	for i := range y.Data {
+		y.Data[i] = 0x38
+	}
+	for i, v := range y.All() {
+		if i < 32 {
+			require.Equal(t, float32(0x1p-127), v)
+		} else {
+			require.True(t, math.IsNaN(float64(v)))
+		}
+	}
+	assert.Panics(t, func() { floats.MXFP4{Data: []byte{1}}.All() })
+	assert.Panics(t, func() { floats.MXFP8{Data: []byte{1}}.All() })
+	a, b, c := floats.NewFP8(32), floats.NewFP16(32), floats.NewMXFP4(32)
+	var s float32
+	assert.Zero(t, testing.AllocsPerRun(100, func() {
+		for _, v := range x.All() {
+			s += v
+		}
+		for _, v := range a.All() {
+			s += v
+		}
+		for _, v := range b.All() {
+			s += v
+		}
+		for _, v := range c.All() {
+			s += v
+		}
+		for _, v := range y.All() {
+			s += v
+		}
+	}))
+	assert.True(t, math.IsNaN(float64(s)))
 }

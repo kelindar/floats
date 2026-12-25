@@ -106,3 +106,45 @@ func (x compact) minMaxVector() (int, float32, float32) {
 	compactMinMaxSIMD(unsafe.Pointer(&out), unsafe.Pointer(&x.data[0]), x.scalePointer(), groups, x.width)
 	return groups * 8, out[0], out[1]
 }
+
+func (x compact) scaleVector(factor float32) int {
+	blocks := x.n / MXBlockSize
+	if !vector || blocks == 0 {
+		return 0
+	}
+	data := unsafe.Pointer(&x.data[0])
+	if x.scales == nil {
+		var table [16]byte
+		for i, v := range table4 {
+			table[i] = New4(v * factor).Bits()
+		}
+		packedScaleSIMD(data, unsafe.Pointer(&table[0]), blocks)
+	} else {
+		mxScaleSIMD(data, x.scalePointer(), blocks, factor, x.width)
+	}
+	return blocks * MXBlockSize
+}
+
+func normalizeWideVector(dst []float32, inv float64) int {
+	n := len(dst) &^ 7
+	if !vector || n == 0 {
+		return 0
+	}
+	normalizeWideSIMD(unsafe.Pointer(&dst[0]), n, inv)
+	return n
+}
+
+func mxCosineDispatch(x, y mxBlocks, w int) float32 {
+	if !vector || len(x.Scales) == 0 {
+		return mxCosinePortable(x, y, w)
+	}
+	var sums [3]float64
+	a, sa := unsafe.Pointer(&x.Data[0]), unsafe.Pointer(&x.Scales[0])
+	b, sb := unsafe.Pointer(&y.Data[0]), unsafe.Pointer(&y.Scales[0])
+	if w == 4 {
+		mxCosine4SIMD(unsafe.Pointer(&sums), a, sa, b, sb, len(x.Scales))
+	} else {
+		mxCosine8SIMD(unsafe.Pointer(&sums), a, sa, b, sb, len(x.Scales))
+	}
+	return similarity(sums[0], sums[1], sums[2])
+}

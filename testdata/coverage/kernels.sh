@@ -17,7 +17,9 @@ done
 "${LLVM_PROFDATA:-llvm-profdata}" merge -sparse "$tmp/"*.raw -o "$tmp/all.profdata"
 args=("$tmp/MX" -object "$tmp/SIMD" -instr-profile="$tmp/all.profdata")
 "${LLVM_COV:-llvm-cov}" report "${args[@]}" -show-mcdc-summary csrc | tee "$tmp/report"
-# Require complete function, line and MC/DC counts. Keep region/branch
-# diagnostics visible, including Clang's vector conditional expressions.
-awk '$1=="TOTAL" && NF==16 && $5>0 && $6==0 && $8>0 && $9==0 && $14>0 && $15==0 {pass=1}
+# Check exact missed counts. Rounded percentages can hide a missed path.
+awk '$1=="TOTAL" && NF==16 {
+        pass=1
+        for (i=2;i<=14;i+=3) if ($i<=0 || $(i+1)!=0) pass=0
+     }
      END {exit !pass}' "$tmp/report"

@@ -1,5 +1,6 @@
 #include <immintrin.h>
 #include <stdint.h>
+#include "expand.h"
 
 // All kernels operate on complete groups of eight. Go handles tails.
 // gocc: encode16(dst unsafe.Pointer, src unsafe.Pointer, n int)
@@ -42,8 +43,14 @@ void decode4(float *dst, const uint8_t *src, long n) {
 
 // gocc: decode8(dst unsafe.Pointer, src unsafe.Pointer, n int)
 void decode8(float *dst, const uint8_t *src, long n) {
-    for (long i=0; i<n; i+=8)
-        _mm256_storeu_ps(dst+i, _mm256_mul_ps(scaled8(src+i), _mm256_set1_ps(256)));
+    long i=0;
+    for (; i+16<=n; i+=16) {
+        halves16 h=expand8x16(src+i);
+        _mm256_storeu_ps(dst+i, _mm256_cvtph_ps((__m128i)h.lo)*256);
+        _mm256_storeu_ps(dst+i+8, _mm256_cvtph_ps((__m128i)h.hi)*256);
+    }
+    if (i<n)
+        _mm256_storeu_ps(dst+i, scaled8(src+i)*256);
 }
 
 #include "narrow.h"
@@ -79,8 +86,14 @@ float dot4(const uint8_t *a, const uint8_t *b, long n) {
 // gocc: dot8(a unsafe.Pointer, b unsafe.Pointer, n int) float32
 float dot8(const uint8_t *a, const uint8_t *b, long n) {
     __m256 sum = _mm256_setzero_ps();
-    for (long i=0; i<n; i+=8)
-        sum = _mm256_add_ps(sum, _mm256_mul_ps(scaled8(a+i), scaled8(b+i)));
+    long i=0;
+    for (; i+16<=n; i+=16) {
+        halves16 x=expand8x16(a+i), y=expand8x16(b+i);
+        sum += __builtin_convertvector(x.lo,floats8)*__builtin_convertvector(y.lo,floats8);
+        sum += __builtin_convertvector(x.hi,floats8)*__builtin_convertvector(y.hi,floats8);
+    }
+    if (i<n)
+        sum += scaled8(a+i)*scaled8(b+i);
     // Each input is scaled by 2^-8. Undo both factors once per dot product.
     return reduce(sum) * 65536;
 }

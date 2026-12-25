@@ -1,5 +1,6 @@
 #include <arm_neon.h>
 #include "narrow.h"
+#include "expand.h"
 
 // Go passes complete groups of eight and handles the remaining elements.
 // gocc: encode4(dst unsafe.Pointer, src unsafe.Pointer, n int)

@@ -28,13 +28,27 @@ INLINE float total(floats8 v) {
 #endif
 }
 
+// Specialize pairs of loads so FP8 can use all 16 lanes of the
+// integer unpacker. The other formats keep their native conversions.
+INLINE void loadPair(const void *x,long i,int w,floats8 *a,floats8 *b) {
+    if (w==8) {
+        halves16 h=expand8x16((const uint8_t*)x+i);
+        *a=__builtin_convertvector(h.lo,floats8)*256;
+        *b=__builtin_convertvector(h.hi,floats8)*256;
+    } else {
+        *a=load(x,i,w);
+        *b=load(x,i+8,w);
+    }
+}
+
 // Two independent accumulators allow the next conversion to overlap
 // the previous add. Only the last group can contain fewer than 16 values.
 INLINE float sumLoop(const void *x, long n, int w, int squares) {
     floats8 lo = 0, hi = 0;
     long i = 0;
     for (; i+16<=n; i+=16) {
-        floats8 a = load(x,i,w), b = load(x,i+8,w);
+        floats8 a,b;
+        loadPair(x,i,w,&a,&b);
         lo += squares ? a*a : a;
         hi += squares ? b*b : b;
     }
@@ -55,8 +69,12 @@ INLINE float dot32Loop(const void *x, const float *y, long n, int w) {
     floats8 lo = 0, hi = 0;
     long i = 0;
     for (; i+16<=n; i+=16) {
-        lo += product(x,y,i,w);
-        hi += product(x,y,i+8,w);
+        floats8 a,b,u,v;
+        loadPair(x,i,w,&a,&b);
+        __builtin_memcpy(&u,y+i,sizeof(u));
+        __builtin_memcpy(&v,y+i+8,sizeof(v));
+        lo += a*u;
+        hi += b*v;
     }
     if (i<n)
         lo += product(x,y,i,w);
@@ -67,8 +85,11 @@ INLINE float distanceLoop(const void *x, const void *y, long n, int w) {
     floats8 lo = 0, hi = 0;
     long i = 0;
     for (; i+16<=n; i+=16) {
-        floats8 a = load(x,i,w) - load(y,i,w);
-        floats8 b = load(x,i+8,w) - load(y,i+8,w);
+        floats8 a,b,u,v;
+        loadPair(x,i,w,&a,&b);
+        loadPair(y,i,w,&u,&v);
+        a -= u;
+        b -= v;
         lo += a*a;
         hi += b*b;
     }
@@ -81,7 +102,19 @@ INLINE float distanceLoop(const void *x, const void *y, long n, int w) {
 
 INLINE void cosineLoop(float *out, const void *x, const void *y, long n, int w) {
     floats8 xy = 0, xx = 0, yy = 0;
-    for (long i=0; i<n; i+=8) {
+    long i=0;
+    for (; i+16<=n; i+=16) {
+        floats8 a,b,u,v;
+        loadPair(x,i,w,&a,&b);
+        loadPair(y,i,w,&u,&v);
+        xy += a*u;
+        xx += a*a;
+        yy += u*u;
+        xy += b*v;
+        xx += b*b;
+        yy += v*v;
+    }
+    if (i<n) {
         floats8 a = load(x,i,w), b = load(y,i,w);
         xy += a*b;
         xx += a*a;
@@ -95,6 +128,28 @@ INLINE void cosineLoop(float *out, const void *x, const void *y, long n, int w) 
 // Transform float bits into signed integer keys. Negative zero sorts
 // before positive zero, and any NaN will land at one of the two extremes.
 INLINE void minmaxLoop(float *out, const void *x, long n, int w) {
+    if (w==8) {
+        typedef int8_t signedBytes __attribute__((ext_vector_type(16)));
+        signedBytes lo=127, hi=-128;
+        for (long i=0;i<n;i+=16) {
+            signedBytes a;
+            const uint8_t *src=(const uint8_t*)x+i;
+            if (i+16<=n) {
+                __builtin_memcpy(&a,src,16);
+            } else {
+                __builtin_memcpy(&a,src,8);
+                a.hi=a.lo;
+            }
+            signedBytes key=a^((a>>7)&127);
+            lo=__builtin_elementwise_min(lo,key);
+            hi=__builtin_elementwise_max(hi,key);
+        }
+        int a=__builtin_reduce_min(lo),b=__builtin_reduce_max(hi);
+        uint8_t codes[8]={a^((a>>7)&127),b^((b>>7)&127)};
+        floats8 f=load(codes,0,8);
+        out[0]=f[0]; out[1]=f[1];
+        return;
+    }
     lanes lo = 0x7fffffff, hi = -2147483647-1;
     for (long i=0; i<n; i+=8) {
         lanes bits = (lanes)load(x,i,w);

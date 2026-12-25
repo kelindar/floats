@@ -373,3 +373,108 @@ func TestMXDecodeCodes(t *testing.T) {
 		}
 	}
 }
+
+// Move one nonzero query value through every SIMD lane, including the
+// low/high nibble and 16-value boundaries. Use both halves of a scale pair.
+func TestMXDotLanes(t *testing.T) {
+	for _, w := range []int{4, 8} {
+		x, y := newMX(64, w), newMX(64, w)
+		x.Scales[0], x.Scales[1] = 125, 130
+		y.Scales[0], y.Scales[1] = 128, 125
+		var q [64]float32
+		for code := 0; code < 1<<w; code++ {
+			for i := range q {
+				clear(x.Data)
+				clear(y.Data)
+				if w == 4 {
+					shift := uint(4 * (i % 2))
+					x.Data[i/2] = byte(code) << shift
+					y.Data[i/2] = 2 << shift
+				} else {
+					x.Data[i] = byte(code)
+					y.Data[i] = 0x38
+				}
+				q[i] = y.Scales[i/32].Float32()
+				want := x.element(i, w) * x.Scales[i/32].Float32() * q[i]
+				got, mixed := float32(x.dot(y, w)), x.dot32(q[:], w)
+				if math.IsNaN(float64(want)) {
+					require.True(t, math.IsNaN(float64(got)) && math.IsNaN(float64(mixed)))
+				} else if got != want || mixed != want {
+					t.Fatalf("MXFP%d code %x lane %d: Dot %g Dot32 %g want %g", w, code, i, got, mixed, want)
+				}
+				q[i] = 0
+			}
+		}
+	}
+}
+
+func TestCompactScale(t *testing.T) {
+	for _, factor := range []float32{-1.3, 0, math.Float32frombits(1), math.MaxFloat32, float32(math.Inf(-1)), float32(math.NaN())} {
+		for _, n := range []int{1, 7, 31, 32, 33, 95, 128} {
+			x, want := NewFP4(n), NewFP4(n)
+			for i := range x.data {
+				x.data[i] = byte(i * 37)
+			}
+			values := make([]float32, n)
+			for i, v := range x.All() {
+				values[i] = v * factor
+			}
+			want.Encode(values)
+			x.Scale(factor)
+			require.Equal(t, want.Bytes(), x.Bytes())
+			x.Normalize(values)
+		}
+		for _, w := range []int{4, 8} {
+			x, want := newMX(160, w), newMX(160, w)
+			copy(x.Scales, []E8M0{0, 117, 135, 254, 255})
+			for i := range x.Data {
+				x.Data[i] = byte(i * 61)
+			}
+			var values [160]float32
+			x.dequantize(values[:], w)
+			for i, v := range values {
+				values[i] = v * factor
+			}
+			want.quantize(values[:], w)
+			if w == 4 {
+				MXFP4(x).Scale(factor)
+			} else {
+				MXFP8(x).Scale(factor)
+			}
+			require.Equal(t, want, x)
+		}
+	}
+}
+
+func TestPackedDistanceLimit(t *testing.T) {
+	x, y := NewFP4(1031), NewFP4(1031)
+	for i := range x.data {
+		x.data[i] = 0x77
+		y.data[i] = 0xff
+	}
+	assert.Equal(t, float32(1031*144), x.DistanceSquared(y))
+	assert.Equal(t, float32(1031*6), x.Sum())
+}
+
+func TestMXCosineBlocks(t *testing.T) {
+	r := rand.New(rand.NewPCG(10, 44))
+	for _, w := range []int{4, 8} {
+		x, y := newMX(32*15, w), newMX(32*15, w)
+		for i := range x.Data {
+			x.Data[i], y.Data[i] = byte(r.Uint32()), byte(r.Uint32())
+			if w == 8 {
+				x.Data[i] &= 0xfe
+				y.Data[i] &= 0xfe
+			}
+		}
+		for i := range x.Scales {
+			x.Scales[i] = E8M0(i * 18)
+			y.Scales[i] = E8M0(i * 17)
+		}
+		want := similarity(x.dot(y, w), x.dot(x, w), y.dot(y, w))
+		require.InDelta(t, want, x.cosine(y, w), 1e-6)
+		x.Scales[5] = 255
+		require.True(t, math.IsNaN(float64(x.cosine(y, w))))
+		require.True(t, math.IsNaN(float64(y.cosine(x, w))))
+	}
+}

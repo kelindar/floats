@@ -199,7 +199,10 @@ func (x MXFP4) Len() int { return mxBlocks(x).validate(4) }
 
 // At returns the value at i including its block scale.
 func (x MXFP4) At(i int) float32 {
-	return x.compact().at(i)
+	if uint(i) >= uint(x.Len()) {
+		panic("floats: index out of range")
+	}
+	return nibble(x.Data, i) * x.Scales[i/MXBlockSize].Float32()
 }
 
 // NewMXFP8 allocates n zero elements. The length must be a multiple of MXBlockSize.
@@ -217,5 +220,19 @@ func (x MXFP8) Len() int { return mxBlocks(x).validate(8) }
 
 // At returns the value at i including its block scale.
 func (x MXFP8) At(i int) float32 {
-	return x.compact().at(i)
+	if uint(i) >= uint(x.Len()) {
+		panic("floats: index out of range")
+	}
+	return Float8(x.Data[i]).Float32() * x.Scales[i/MXBlockSize].Float32()
+}
+
+func (x mxBlocks) cosine(y mxBlocks, w int) float32 {
+	if x.validate(w) != y.validate(w) {
+		panic("floats: unequal lengths")
+	}
+	return mxCosineDispatch(x, y, w)
+}
+
+func mxCosinePortable(x, y mxBlocks, w int) float32 {
+	return similarity(x.dotPortable(y, w), x.dotPortable(x, w), y.dotPortable(y, w))
 }

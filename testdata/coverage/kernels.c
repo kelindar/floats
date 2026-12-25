@@ -24,6 +24,16 @@ int main(void) {
     assert(dst[0]==1 && dst[63]==1);
     assert(packedDotSIMD(q,q,64)==64);
     assert(packedDot32SIMD(q,x,64)==64);
+    assert(compactSumSIMD(q,NULL,5,4)==40);
+    compactMinMaxSIMD(dst,q,NULL,5,4);
+    assert(dst[0]==1 && dst[1]==1);
+    assert(compactDistanceSIMD(q,NULL,q,NULL,5,4)==0);
+    uint8_t neg[16];
+    for (int i=0;i<16;i++) neg[i]=i^8;
+    packedScaleSIMD(q,neg,2);
+    assert(packedDot32SIMD(q,x,64)==-64);
+    normalizeWideSIMD(dst,64,0.5);
+    assert(dst[0]==0.5f && dst[63]==0.5f);
     // E4M3 lane selection, including signed NaNs in the same vector.
     uint8_t raw[32]={0x7f,0xff,0x38,0xb8,1,0x80,0x7e,0xfe};
     s[0]=127;
@@ -45,6 +55,10 @@ int main(void) {
         t[0]=s[0]; t[1]=s[1];
         assert(mxDotSIMD(q,s,q,t,2,w)==64);
         assert(mxDot32SIMD(q,s,x,2,w)==64);
+        double sums[3];
+        __auto_type cosine = w==4 ? mxCosine4SIMD : mxCosine8SIMD;
+        cosine(sums,q,s,q,t,2);
+        assert(sums[0]==64 && sums[1]==64 && sums[2]==64);
         float extrema[2];
         assert(compactSumSIMD(q,s,8,w)==64);
         assert(compactDistanceSIMD(q,s,q,s,8,w)==0);
@@ -52,11 +66,19 @@ int main(void) {
         assert(extrema[0]==1 && extrema[1]==1);
         if (w==4) assert(compactSumSIMD(q,NULL,8,w)==256);
 
+        mxScaleSIMD(q,s,2,-2,w);
+        mxDequantizeSIMD(dst,q,s,2,w);
+        assert(dst[0]==-2 && dst[63]==-2);
+        mxQuantizeSIMD(q,s,x,2,w);
         // Three short-circuit vectors for the invalid-scale decision.
         t[1]=255;
         assert(isnan(mxDotSIMD(q,s,q,t,2,w)));
+        cosine(sums,q,s,q,t,2);
+        assert(isnan(sums[0]));
         t[1]=s[1]; s[1]=255;
         assert(isnan(mxDotSIMD(q,s,q,t,2,w)));
+        cosine(sums,q,s,q,t,2);
+        assert(isnan(sums[0]));
         assert(isnan(mxDot32SIMD(q,s,x,2,w)));
         for(int i=0;i<32;i++) x[i]=0;
         x[32]=INFINITY;
