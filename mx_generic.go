@@ -1,0 +1,21 @@
+//go:build (!amd64 && !arm64) || noasm
+
+package floats
+
+func packedDotVector([]byte, []byte, int) (int, float32) { return 0, 0 }
+
+func packedDot32Vector([]byte, []float32) (int, float32) { return 0, 0 }
+
+func quantizeVector(mxBlocks, []float32, int) bool { return false }
+
+func dequantizeVector([]float32, mxBlocks, int) bool { return false }
+
+func mxDotDispatch(x mxBlocks, y mxBlocks, w int) float64 { return x.dotPortable(y, w) }
+
+func mxDot32Dispatch(x mxBlocks, y []float32, w int) float32 { return x.dot32Portable(y, w) }
+func packedEncodeVector([]byte, []float32) int               { return 0 }
+func packedDecodeVector([]float32, []byte) int               { return 0 }
+
+func (x compact) sumVector() (int, float64)               { return 0, 0 }
+func (x compact) distanceVector(y compact) (int, float64) { return 0, 0 }
+func (x compact) minMaxVector() (int, float32, float32)   { v := x.at(0); return 1, v, v }

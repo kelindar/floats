@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Run from the module root on amd64 with AVX2 and F16C.
+set -euo pipefail
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+for tags in '' noasm; do
+    profile="$tmp/${tags:-native}.out"
+    go test -tags="$tags" -coverprofile="$profile" .
+    awk 'NR>1 && $(NF-1)>0 && $NF==0 {print "Uncovered", $0; missed=1}
+         END {exit missed || NR<2}' "$profile"
+done
+go test testdata/coverage/check_go{,_test}.go
+go run testdata/coverage/check_go.go

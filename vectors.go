@@ -1,0 +1,407 @@
+package floats
+
+import (
+	"math"
+	"unsafe"
+)
+
+// FP4 is a borrowed view of two E2M1 elements per byte, low nibble first.
+type FP4 struct {
+	data []byte
+	n    int
+}
+
+// WrapFP4 borrows the first n elements of data without copying. A negative length
+// or insufficient data panics. A final unused high nibble is ignored.
+func WrapFP4(data []byte, n int) FP4 {
+	if n < 0 || n/2+n%2 > len(data) {
+		panic("floats: invalid packed length")
+	}
+	size := n/2 + n%2
+	return FP4{data[:size:size], n}
+}
+
+func nibble(data []byte, i int) float32 {
+	return Float4(data[i/2] >> uint(i%2*4)).Float32()
+}
+
+// Dot returns the inner product of two packed vectors. Unequal lengths panic.
+func (x FP4) Dot(y FP4) float32 {
+	if x.n != y.n {
+		panic("floats: unequal lengths")
+	}
+	n, sum := packedDotVector(x.data, y.data, x.n)
+	for i := n; i < x.n; i++ {
+		sum += nibble(x.data, i) * nibble(y.data, i)
+	}
+	return sum
+}
+
+// Dot32 returns the inner product with a float32 query. Unequal lengths panic.
+func (x FP4) Dot32(y []float32) float32 {
+	if x.n != len(y) {
+		panic("floats: unequal lengths")
+	}
+	n, sum := packedDot32Vector(x.data, y)
+	for i := n; i < x.n; i++ {
+		sum += nibble(x.data, i) * y[i]
+	}
+	return sum
+}
+
+// NewFP4 allocates n zero elements in ceil(n/2) bytes.
+func NewFP4(n int) FP4 {
+	if n < 0 {
+		panic("floats: negative length")
+	}
+	return FP4{make([]byte, n/2+n%2), n}
+}
+
+// Len returns the number of elements, excluding any padding.
+func (x FP4) Len() int { return x.n }
+
+// Bytes returns the underlying storage. Changes are visible through x.
+func (x FP4) Bytes() []byte { return x.data }
+
+// At returns the value at i.
+func (x FP4) At(i int) float32 {
+	if uint(i) >= uint(x.n) {
+		panic("floats: index out of range")
+	}
+	return nibble(x.data, i)
+}
+
+// Set replaces the value at i without changing the adjacent nibble.
+func (x FP4) Set(i int, v float32) {
+	if uint(i) >= uint(x.n) {
+		panic("floats: index out of range")
+	}
+	shift := uint(i % 2 * 4)
+	x.data[i/2] = x.data[i/2]&^(15<<shift) | New4(v).Bits()<<shift
+}
+
+// Encode rounds exactly Len values into x and clears the unused high nibble.
+func (x FP4) Encode(src []float32) {
+	if len(src) != x.n {
+		panic("floats: unequal lengths")
+	}
+	n := packedEncodeVector(x.data, src)
+	for i := n; i+1 < x.n; i += 2 {
+		x.data[i/2] = New4(src[i]).Bits() | New4(src[i+1]).Bits()<<4
+	}
+	if x.n%2 != 0 {
+		x.data[x.n/2] = New4(src[x.n-1]).Bits()
+	}
+}
+
+// Decode writes Len values into dst. A short destination panics before writing.
+func (x FP4) Decode(dst []float32) {
+	if len(dst) < x.n {
+		panic("floats: short destination")
+	}
+	n := packedDecodeVector(dst[:x.n], x.data)
+	for i := n; i < x.n; i++ {
+		dst[i] = nibble(x.data, i)
+	}
+}
+
+// FP8 is a vector of E4M3FN bytes. Slicing shares the backing storage.
+type FP8 []Float8
+
+// NewFP8 allocates n zero elements.
+func NewFP8(n int) FP8 { return make(FP8, n) }
+
+// WrapFP8 borrows data without copying. Mutations are visible through both views.
+func WrapFP8(data []byte) FP8 {
+	// Float8 and byte have the same size, alignment and pointer-free layout.
+	return unsafe.Slice((*Float8)(unsafe.Pointer(unsafe.SliceData(data))), len(data))
+}
+
+// Len returns the number of elements.
+func (x FP8) Len() int { return len(x) }
+
+// At returns the value at i.
+func (x FP8) At(i int) float32 { return x[i].Float32() }
+
+// Set rounds v and stores it at i.
+func (x FP8) Set(i int, v float32) { x[i] = New8(v) }
+
+// Encode rounds exactly Len values into x.
+func (x FP8) Encode(src []float32) {
+	if len(src) != len(x) {
+		panic("floats: unequal lengths")
+	}
+	encode(x, src)
+}
+
+// Decode writes Len values into dst. A short destination panics before writing.
+func (x FP8) Decode(dst []float32) { decode(dst, x) }
+
+// Dot returns the inner product with an equal-length vector.
+func (x FP8) Dot(y FP8) float32 { return dot(x, y) }
+
+// Dot32 returns the inner product with an equal-length float32 query.
+func (x FP8) Dot32(y []float32) float32 { return dot32(x, y) }
+
+// Sum returns the sum of the elements.
+func (x FP8) Sum() float32 { return sum(x) }
+
+// Norm returns the Euclidean length.
+func (x FP8) Norm() float32 { return norm(x) }
+
+// Cosine returns cosine similarity, or NaN for a zero norm.
+func (x FP8) Cosine(y FP8) float32 { return cosine(x, y) }
+
+// DistanceSquared returns the squared Euclidean distance.
+func (x FP8) DistanceSquared(y FP8) float32 { return distanceSquared(x, y) }
+
+// MinMax returns both extrema. Empty input panics.
+func (x FP8) MinMax() (float32, float32) { return minMax(x) }
+
+// Scale multiplies all values by factor in place.
+func (x FP8) Scale(factor float32) { scale(x, x, factor) }
+
+// Normalize writes a unit vector into dst, or zeros for a zero vector.
+func (x FP8) Normalize(dst []float32) { normalize(dst, x) }
+
+// FP16 is a vector of native binary16 words. Slicing shares the backing storage.
+type FP16 []Float16
+
+// NewFP16 allocates n zero elements.
+func NewFP16(n int) FP16 { return make(FP16, n) }
+
+// WrapFP16 borrows data without copying. Mutations are visible through both views.
+func WrapFP16(data []uint16) FP16 {
+	// Float16 and uint16 have the same size, alignment and pointer-free layout.
+	return unsafe.Slice((*Float16)(unsafe.Pointer(unsafe.SliceData(data))), len(data))
+}
+
+// Len returns the number of elements.
+func (x FP16) Len() int { return len(x) }
+
+// At returns the value at i.
+func (x FP16) At(i int) float32 { return x[i].Float32() }
+
+// Set rounds v and stores it at i.
+func (x FP16) Set(i int, v float32) { x[i] = New16(v) }
+
+// Encode rounds exactly Len values into x.
+func (x FP16) Encode(src []float32) {
+	if len(src) != len(x) {
+		panic("floats: unequal lengths")
+	}
+	encode(x, src)
+}
+
+// Decode writes Len values into dst. A short destination panics before writing.
+func (x FP16) Decode(dst []float32) { decode(dst, x) }
+
+// Dot returns the inner product with an equal-length vector.
+func (x FP16) Dot(y FP16) float32 { return dot(x, y) }
+
+// Dot32 returns the inner product with an equal-length float32 query.
+func (x FP16) Dot32(y []float32) float32 { return dot32(x, y) }
+
+// Sum returns the sum of the elements.
+func (x FP16) Sum() float32 { return sum(x) }
+
+// Norm returns the Euclidean length.
+func (x FP16) Norm() float32 { return norm(x) }
+
+// Cosine returns cosine similarity, or NaN for a zero norm.
+func (x FP16) Cosine(y FP16) float32 { return cosine(x, y) }
+
+// DistanceSquared returns the squared Euclidean distance.
+func (x FP16) DistanceSquared(y FP16) float32 { return distanceSquared(x, y) }
+
+// MinMax returns both extrema. Empty input panics.
+func (x FP16) MinMax() (float32, float32) { return minMax(x) }
+
+// Scale multiplies all values by factor in place.
+func (x FP16) Scale(factor float32) { scale(x, x, factor) }
+
+// Normalize writes a unit vector into dst, or zeros for a zero vector.
+func (x FP16) Normalize(dst []float32) { normalize(dst, x) }
+
+// The packed and scaled formats share bounded scratch space for transforms.
+// Each chunk uses the SIMD decoders and never retains an expanded vector.
+type compact struct {
+	data     []byte
+	scales   []E8M0
+	n, width int
+}
+
+func (x FP4) compact() compact   { return compact{x.data, nil, x.n, 4} }
+func (x MXFP4) compact() compact { return compact{x.Data, x.Scales, x.Len(), 4} }
+func (x MXFP8) compact() compact { return compact{x.Data, x.Scales, x.Len(), 8} }
+
+func (x compact) block(i int) mxBlocks {
+	start := i / MXBlockSize
+	stride := 4 * x.width
+	return mxBlocks{x.data[start*stride:][:stride], x.scales[start : start+1]}
+}
+
+func (x compact) read(i int, dst []float32) int {
+	n := min(MXBlockSize, x.n-i)
+	if x.scales == nil {
+		WrapFP4(x.data[i/2:], n).Decode(dst)
+	} else {
+		x.block(i).dequantize(dst, x.width)
+	}
+	return n
+}
+
+func (x compact) scale(factor float32) {
+	var buf [MXBlockSize]float32
+	for i := 0; i < x.n; i += MXBlockSize {
+		n := x.read(i, buf[:])
+		for j := range buf[:n] {
+			buf[j] *= factor
+		}
+		if x.scales == nil {
+			WrapFP4(x.data[i/2:], n).Encode(buf[:n])
+		} else {
+			x.block(i).quantize(buf[:], x.width)
+		}
+	}
+}
+
+func (x compact) at(i int) float32 {
+	if uint(i) >= uint(x.n) {
+		panic("floats: index out of range")
+	}
+	if x.scales == nil {
+		return nibble(x.data, i)
+	}
+	return mxBlocks{x.data, x.scales}.element(i, x.width) * x.scales[i/MXBlockSize].Float32()
+}
+
+func (x compact) sum() float32 {
+	n, s := x.sumVector()
+	for i := n; i < x.n; i++ {
+		s += float64(x.at(i))
+	}
+	return float32(s)
+}
+
+func (x compact) minMax() (float32, float32) {
+	if x.n == 0 {
+		panic("floats: empty input")
+	}
+	n, lo, hi := x.minMaxVector()
+	for i := n; i < x.n; i++ {
+		v := x.at(i)
+		lo = min(lo, v)
+		hi = max(hi, v)
+	}
+	if lo != lo || hi != hi {
+		nan := float32(math.NaN())
+		return nan, nan
+	}
+	return lo, hi
+}
+
+func (x compact) distanceSquared(y compact) float32 {
+	if x.n != y.n {
+		panic("floats: unequal lengths")
+	}
+	n, s := x.distanceVector(y)
+	for i := n; i < x.n; i++ {
+		d := float64(x.at(i)) - float64(y.at(i))
+		s += d * d
+	}
+	return float32(s)
+}
+
+func similarity(xy, xx, yy float64) float32 {
+	return float32(min(1.0, max(-1.0, xy/math.Sqrt(xx*yy))))
+}
+
+func normalizeValues(dst []float32, length float64) {
+	if length == 0 {
+		clear(dst)
+		return
+	}
+	inv := 1 / length
+	for i, v := range dst {
+		dst[i] = float32(float64(v) * inv)
+	}
+}
+
+// Sum returns the sum of the elements.
+func (x FP4) Sum() float32 { return x.compact().sum() }
+
+// Norm returns the Euclidean length.
+func (x FP4) Norm() float32 { return float32(math.Sqrt(float64(x.Dot(x)))) }
+
+// Cosine returns cosine similarity, or NaN for a zero norm.
+func (x FP4) Cosine(y FP4) float32 {
+	return similarity(float64(x.Dot(y)), float64(x.Dot(x)), float64(y.Dot(y)))
+}
+
+// DistanceSquared returns the squared Euclidean distance.
+func (x FP4) DistanceSquared(y FP4) float32 { return x.compact().distanceSquared(y.compact()) }
+
+// MinMax returns both extrema. Empty input panics.
+func (x FP4) MinMax() (float32, float32) { return x.compact().minMax() }
+
+// Scale multiplies all values in place and rounds to E2M1.
+func (x FP4) Scale(factor float32) { x.compact().scale(factor) }
+
+// Normalize writes a unit vector into dst, or zeros for a zero vector.
+func (x FP4) Normalize(dst []float32) {
+	x.Decode(dst)
+	normalizeValues(dst[:x.Len()], math.Sqrt(float64(x.Dot(x))))
+}
+
+// Sum returns the sum of the elements.
+func (x MXFP4) Sum() float32 { return x.compact().sum() }
+
+// Norm returns the Euclidean length.
+func (x MXFP4) Norm() float32 { return float32(math.Sqrt(mxBlocks(x).dot(mxBlocks(x), 4))) }
+
+// Cosine returns cosine similarity, or NaN for a zero norm.
+func (x MXFP4) Cosine(y MXFP4) float32 {
+	return similarity(mxBlocks(x).dot(mxBlocks(y), 4), mxBlocks(x).dot(mxBlocks(x), 4), mxBlocks(y).dot(mxBlocks(y), 4))
+}
+
+// DistanceSquared returns the squared Euclidean distance.
+func (x MXFP4) DistanceSquared(y MXFP4) float32 { return x.compact().distanceSquared(y.compact()) }
+
+// MinMax returns both extrema. Empty input panics.
+func (x MXFP4) MinMax() (float32, float32) { return x.compact().minMax() }
+
+// Scale multiplies all values in place and recomputes block scales.
+func (x MXFP4) Scale(factor float32) { x.compact().scale(factor) }
+
+// Normalize writes a unit vector into dst, or zeros for a zero vector.
+func (x MXFP4) Normalize(dst []float32) {
+	x.Decode(dst)
+	normalizeValues(dst[:x.Len()], math.Sqrt(mxBlocks(x).dot(mxBlocks(x), 4)))
+}
+
+// Sum returns the sum of the elements.
+func (x MXFP8) Sum() float32 { return x.compact().sum() }
+
+// Norm returns the Euclidean length.
+func (x MXFP8) Norm() float32 { return float32(math.Sqrt(mxBlocks(x).dot(mxBlocks(x), 8))) }
+
+// Cosine returns cosine similarity, or NaN for a zero norm.
+func (x MXFP8) Cosine(y MXFP8) float32 {
+	return similarity(mxBlocks(x).dot(mxBlocks(y), 8), mxBlocks(x).dot(mxBlocks(x), 8), mxBlocks(y).dot(mxBlocks(y), 8))
+}
+
+// DistanceSquared returns the squared Euclidean distance.
+func (x MXFP8) DistanceSquared(y MXFP8) float32 { return x.compact().distanceSquared(y.compact()) }
+
+// MinMax returns both extrema. Empty input panics.
+func (x MXFP8) MinMax() (float32, float32) { return x.compact().minMax() }
+
+// Scale multiplies all values in place and recomputes block scales.
+func (x MXFP8) Scale(factor float32) { x.compact().scale(factor) }
+
+// Normalize writes a unit vector into dst, or zeros for a zero vector.
+func (x MXFP8) Normalize(dst []float32) {
+	x.Decode(dst)
+	normalizeValues(dst[:x.Len()], math.Sqrt(mxBlocks(x).dot(mxBlocks(x), 8)))
+}
