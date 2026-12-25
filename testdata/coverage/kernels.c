@@ -23,8 +23,11 @@ int main(void) {
     packedDecodeSIMD(dst,q,64);
     assert(dst[0]==1 && dst[63]==1);
     assert(packedDotSIMD(q,q,64)==64);
+    assert(packedDotSIMD(q,q+16,32)==32);
     assert(packedDot32SIMD(q,x,64)==64);
     assert(compactSumSIMD(q,NULL,5,4)==40);
+    compactMinMaxSIMD(dst,q,NULL,1,4);
+    assert(dst[0]==1 && dst[1]==1);
     compactMinMaxSIMD(dst,q,NULL,5,4);
     assert(dst[0]==1 && dst[1]==1);
     assert(compactDistanceSIMD(q,NULL,q,NULL,5,4)==0);
@@ -53,6 +56,9 @@ int main(void) {
         mxDequantizeSIMD(dst,q,s,2,w);
         assert(dst[0]==1 && dst[63]==1);
         t[0]=s[0]; t[1]=s[1];
+        uint8_t other[64];
+        __builtin_memcpy(other,q,w*8);
+        assert(mxDotSIMD(q,s,other,t,2,w)==64);
         assert(mxDotSIMD(q,s,q,t,2,w)==64);
         assert(mxDot32SIMD(q,s,x,2,w)==64);
         double sums[3];
@@ -73,10 +79,12 @@ int main(void) {
         // Three short-circuit vectors for the invalid-scale decision.
         t[1]=255;
         assert(isnan(mxDotSIMD(q,s,q,t,2,w)));
+        assert(isnan(mxDotSIMD(q,s,other,t,2,w)));
         cosine(sums,q,s,q,t,2);
         assert(isnan(sums[0]));
         t[1]=s[1]; s[1]=255;
         assert(isnan(mxDotSIMD(q,s,q,t,2,w)));
+        assert(isnan(mxDotSIMD(q,s,other,t,2,w)));
         cosine(sums,q,s,q,t,2);
         assert(isnan(sums[0]));
         assert(isnan(mxDot32SIMD(q,s,x,2,w)));

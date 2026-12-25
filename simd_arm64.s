@@ -1759,9 +1759,9 @@ TEXT ·minmaxSIMD(SB), NOSPLIT, $0-32
 	CMP   $4, R3       // <--                                  // cmp	x3, #4
 	BEQ   LBB14_8      // <--                                  // b.eq	.LBB14_8
 	CMP   $8, R3       // <--                                  // cmp	x3, #8
-	BNE   LBB14_12     // <--                                  // b.ne	.LBB14_12
+	BNE   LBB14_11     // <--                                  // b.ne	.LBB14_11
 	CMP   $1, R2       // <--                                  // cmp	x2, #1
-	BLT   LBB14_16     // <--                                  // b.lt	.LBB14_16
+	BLT   LBB14_18     // <--                                  // b.lt	.LBB14_18
 	VMOVI $128, V0.B16 // <--                                  // movi	v0.16b, #128
 	VMOVI $127, V2.B16 // <--                                  // movi	v2.16b, #127
 	MOVD  ZR, R9       // <--                                  // mov	x9, xzr
@@ -1780,7 +1780,7 @@ LBB14_5:
 	VEOR  V3.B16, V4.B16, V3.B16 // <--                                  // eor	v3.16b, v4.16b, v3.16b
 	VSMIN V3.B16, V1.B16, V1.B16 // <--                                  // smin	v1.16b, v1.16b, v3.16b
 	VSMAX V3.B16, V0.B16, V0.B16 // <--                                  // smax	v0.16b, v0.16b, v3.16b
-	BGE   LBB14_17               // <--                                  // b.ge	.LBB14_17
+	BGE   LBB14_19               // <--                                  // b.ge	.LBB14_19
 
 LBB14_6:
 	ADD  $16, R9, R8 // <--                                  // add	x8, x9, #16
@@ -1792,7 +1792,7 @@ LBB14_6:
 LBB14_8:
 	WORD  $0x4f046400         // VMOVI $(128<<24), V0.S4              // movi	v0.4s, #128, lsl #24
 	CMP   $1, R2              // <--                                  // cmp	x2, #1
-	BLT   LBB14_18            // <--                                  // b.lt	.LBB14_18
+	BLT   LBB14_20            // <--                                  // b.lt	.LBB14_20
 	VMOVI $15, V3.B8          // <--                                  // movi	v3.8b, #15
 	WORD  $0x4f046401         // VMOVI $(128<<24), V1.S4              // movi	v1.4s, #128, lsl #24
 	MOVD  $LCPI14_0<>(SB), R8 // <--                                  // adrp	x8, .LCPI14_0
@@ -1821,45 +1821,55 @@ LBB14_10:
 	VSMAX V7.S4, V1.S4, V1.S4     // <--                                  // smax	v1.4s, v1.4s, v7.4s
 	VSMAX V6.S4, V0.S4, V0.S4     // <--                                  // smax	v0.4s, v0.4s, v6.4s
 	BLT   LBB14_10                // <--                                  // b.lt	.LBB14_10
-	VSMIN V4.S4, V2.S4, V2.S4     // <--                                  // smin	v2.4s, v2.4s, v4.4s
 	JMP   LBB14_21                // <--                                  // b	.LBB14_21
 
-LBB14_12:
+LBB14_11:
 	CMP  $1, R2      // <--                                  // cmp	x2, #1
-	BLT  LBB14_19    // <--                                  // b.lt	.LBB14_19
+	BLT  LBB14_22    // <--                                  // b.lt	.LBB14_22
 	NOP              // (skipped)                            // stp	x29, x30, [sp, #-16]!
-	WORD $0x4f046400 // VMOVI $(128<<24), V0.S4              // movi	v0.4s, #128, lsl #24
-	WORD $0x4f046401 // VMOVI $(128<<24), V1.S4              // movi	v1.4s, #128, lsl #24
+	WORD $0x4f04a400 // VMOVI $(128<<8), V0.H8               // movi	v0.8h, #128, lsl #8
+	WORD $0x4f04a401 // VMOVI $(128<<8), V1.H8               // movi	v1.8h, #128, lsl #8
 	MOVD ZR, R8      // <--                                  // mov	x8, xzr
-	WORD $0x6f046402 // VMVNI $(128<<24), V2.S4              // mvni	v2.4s, #128, lsl #24
-	WORD $0x6f046403 // VMVNI $(128<<24), V3.S4              // mvni	v3.4s, #128, lsl #24
+	WORD $0x6f04a402 // VMVNI $(128<<8), V2.H8               // mvni	v2.8h, #128, lsl #8
+	WORD $0x6f04a403 // VMVNI $(128<<8), V3.H8               // mvni	v3.8h, #128, lsl #8
 	NOP              // (skipped)                            // mov	x29, sp
+	JMP  LBB14_15    // <--                                  // b	.LBB14_15
+
+LBB14_13:
+	FMOVQ (R1), F4       // <--                                  // ldr	q4, [x1]
+	VMOV  V4.B16, V5.B16 // <--                                  // mov	v5.16b, v4.16b
 
 LBB14_14:
-	FMOVQ.P 16(R1), F4             // <--                                  // ldr	q4, [x1], #16
-	ADD     $8, R8, R8             // <--                                  // add	x8, x8, #8
-	CMP     R2, R8                 // <--                                  // cmp	x8, x2
-	WORD    $0x4e217885            // VFCVTL2 V4.H8, V5.S4                 // fcvtl2	v5.4s, v4.8h
-	WORD    $0x0e217884            // VFCVTL V4.H4, V4.S4                  // fcvtl	v4.4s, v4.4h
-	VCMLT   $0, V5.S4, V6.S4       // <--                                  // cmlt	v6.4s, v5.4s, #0
-	VCMLT   $0, V4.S4, V7.S4       // <--                                  // cmlt	v7.4s, v4.4s, #0
-	WORD    $0x6f047406            // VBIC $(128<<24), V6.S4               // bic	v6.4s, #128, lsl #24
-	WORD    $0x6f047407            // VBIC $(128<<24), V7.S4               // bic	v7.4s, #128, lsl #24
-	VEOR    V5.B16, V6.B16, V5.B16 // <--                                  // eor	v5.16b, v6.16b, v5.16b
-	VEOR    V4.B16, V7.B16, V4.B16 // <--                                  // eor	v4.16b, v7.16b, v4.16b
-	VSMIN   V5.S4, V3.S4, V3.S4    // <--                                  // smin	v3.4s, v3.4s, v5.4s
-	VSMIN   V4.S4, V2.S4, V2.S4    // <--                                  // smin	v2.4s, v2.4s, v4.4s
-	VSMAX   V5.S4, V1.S4, V1.S4    // <--                                  // smax	v1.4s, v1.4s, v5.4s
-	VSMAX   V4.S4, V0.S4, V0.S4    // <--                                  // smax	v0.4s, v0.4s, v4.4s
-	BLT     LBB14_14               // <--                                  // b.lt	.LBB14_14
-	NOP                            // (skipped)                            // ldp	x29, x30, [sp], #16
-	JMP     LBB14_20               // <--                                  // b	.LBB14_20
+	VCMLT $0, V4.H8, V6.H8       // <--                                  // cmlt	v6.8h, v4.8h, #0
+	VCMLT $0, V5.H8, V7.H8       // <--                                  // cmlt	v7.8h, v5.8h, #0
+	CMP   R2, R8                 // <--                                  // cmp	x8, x2
+	ADD   $32, R1, R1            // <--                                  // add	x1, x1, #32
+	WORD  $0x6f04b406            // VBIC $(128<<8), V6.H8                // bic	v6.8h, #128, lsl #8
+	WORD  $0x6f04b407            // VBIC $(128<<8), V7.H8                // bic	v7.8h, #128, lsl #8
+	VEOR  V4.B16, V6.B16, V4.B16 // <--                                  // eor	v4.16b, v6.16b, v4.16b
+	VEOR  V5.B16, V7.B16, V5.B16 // <--                                  // eor	v5.16b, v7.16b, v5.16b
+	VSMIN V4.H8, V2.H8, V2.H8    // <--                                  // smin	v2.8h, v2.8h, v4.8h
+	VSMIN V5.H8, V3.H8, V3.H8    // <--                                  // smin	v3.8h, v3.8h, v5.8h
+	VSMAX V4.H8, V0.H8, V0.H8    // <--                                  // smax	v0.8h, v0.8h, v4.8h
+	VSMAX V5.H8, V1.H8, V1.H8    // <--                                  // smax	v1.8h, v1.8h, v5.8h
+	BGE   LBB14_17               // <--                                  // b.ge	.LBB14_17
 
-LBB14_16:
+LBB14_15:
+	ADD   $16, R8, R8    // <--                                  // add	x8, x8, #16
+	CMP   R2, R8         // <--                                  // cmp	x8, x2
+	BGT   LBB14_13       // <--                                  // b.gt	.LBB14_13
+	FLDPQ (R1), (F4, F5) // <--                                  // ldp	q4, q5, [x1]
+	JMP   LBB14_14       // <--                                  // b	.LBB14_14
+
+LBB14_17:
+	NOP          // (skipped)                            // ldp	x29, x30, [sp], #16
+	JMP LBB14_23 // <--                                  // b	.LBB14_23
+
+LBB14_18:
 	VMOVI $127, V1.B16 // <--                                  // movi	v1.16b, #127
 	VMOVI $128, V0.B16 // <--                                  // movi	v0.16b, #128
 
-LBB14_17:
+LBB14_19:
 	VSMINV V1.B16, V1             // <--                                  // sminv	b1, v1.16b
 	VSMAXV V0.B16, V0             // <--                                  // smaxv	b0, v0.16b
 	WORD   $0x6f00e402            // VMOVI $0, V2.D2                      // movi	v2.2d, #0000000000000000
@@ -1890,36 +1900,52 @@ LBB14_17:
 	FMOVD  F0, (R0)               // <--                                  // str	d0, [x0]
 	RET                           // <--                                  // ret
 
-LBB14_18:
-	WORD  $0x6f046402         // VMVNI $(128<<24), V2.S4              // mvni	v2.4s, #128, lsl #24
-	WORD  $0x6f046404         // VMVNI $(128<<24), V4.S4              // mvni	v4.4s, #128, lsl #24
-	WORD  $0x4f046401         // VMOVI $(128<<24), V1.S4              // movi	v1.4s, #128, lsl #24
-	VSMIN V4.S4, V2.S4, V2.S4 // <--                                  // smin	v2.4s, v2.4s, v4.4s
-	JMP   LBB14_21            // <--                                  // b	.LBB14_21
-
-LBB14_19:
-	WORD $0x4f046400 // VMOVI $(128<<24), V0.S4              // movi	v0.4s, #128, lsl #24
+LBB14_20:
 	WORD $0x4f046401 // VMOVI $(128<<24), V1.S4              // movi	v1.4s, #128, lsl #24
 	WORD $0x6f046402 // VMVNI $(128<<24), V2.S4              // mvni	v2.4s, #128, lsl #24
-	WORD $0x6f046403 // VMVNI $(128<<24), V3.S4              // mvni	v3.4s, #128, lsl #24
-
-LBB14_20:
-	VSMIN V3.S4, V2.S4, V2.S4 // <--                                  // smin	v2.4s, v2.4s, v3.4s
+	WORD $0x6f046404 // VMVNI $(128<<24), V4.S4              // mvni	v4.4s, #128, lsl #24
 
 LBB14_21:
+	VSMIN  V4.S4, V2.S4, V2.S4   // <--                                  // smin	v2.4s, v2.4s, v4.4s
 	VSMAX  V1.S4, V0.S4, V0.S4   // <--                                  // smax	v0.4s, v0.4s, v1.4s
 	VSMINV V2.S4, V1             // <--                                  // sminv	s1, v2.4s
 	VSMAXV V0.S4, V0             // <--                                  // smaxv	s0, v0.4s
 	FMOVS  F1, R8                // <--                                  // fmov	w8, s1
-	ASRW   $31, R8, R10          // <--                                  // asr	w10, w8, #31
 	FMOVS  F0, R9                // <--                                  // fmov	w9, s0
+	ASRW   $31, R8, R10          // <--                                  // asr	w10, w8, #31
+	ASRW   $31, R9, R11          // <--                                  // asr	w11, w9, #31
 	ANDW   $2147483647, R10, R10 // <--                                  // and	w10, w10, #0x7fffffff
 	EORW   R8, R10, R8           // <--                                  // eor	w8, w10, w8
-	ASRW   $31, R9, R11          // <--                                  // asr	w11, w9, #31
 	ANDW   $2147483647, R11, R10 // <--                                  // and	w10, w11, #0x7fffffff
 	EORW   R9, R10, R9           // <--                                  // eor	w9, w10, w9
 	STPW   (R8, R9), (R0)        // <--                                  // stp	w8, w9, [x0]
 	RET                          // <--                                  // ret
+
+LBB14_22:
+	WORD $0x4f04a400 // VMOVI $(128<<8), V0.H8               // movi	v0.8h, #128, lsl #8
+	WORD $0x4f04a401 // VMOVI $(128<<8), V1.H8               // movi	v1.8h, #128, lsl #8
+	WORD $0x6f04a402 // VMVNI $(128<<8), V2.H8               // mvni	v2.8h, #128, lsl #8
+	WORD $0x6f04a403 // VMVNI $(128<<8), V3.H8               // mvni	v3.8h, #128, lsl #8
+
+LBB14_23:
+	VSMIN  V3.H8, V2.H8, V2.H8 // <--                                  // smin	v2.8h, v2.8h, v3.8h
+	VSMAX  V1.H8, V0.H8, V0.H8 // <--                                  // smax	v0.8h, v0.8h, v1.8h
+	WORD   $0x6f00e401         // VMOVI $0, V1.D2                      // movi	v1.2d, #0000000000000000
+	VSMINV V2.H8, V2           // <--                                  // sminv	h2, v2.8h
+	VSMAXV V0.H8, V0           // <--                                  // smaxv	h0, v0.8h
+	WORD   $0x0e022c48         // SMOVW V2.H[0], R8                    // smov	w8, v2.h[0]
+	WORD   $0x0e022c09         // SMOVW V0.H[0], R9                    // smov	w9, v0.h[0]
+	FMOVS  F2, R10             // <--                                  // fmov	w10, s2
+	UBFXW  $15, R8, $15, R8    // <--                                  // ubfx	w8, w8, #15, #15
+	EORW   R10, R8, R8         // <--                                  // eor	w8, w8, w10
+	VMOV   R8, V1.H[0]         // <--                                  // mov	v1.h[0], w8
+	UBFXW  $15, R9, $15, R8    // <--                                  // ubfx	w8, w9, #15, #15
+	FMOVS  F0, R9              // <--                                  // fmov	w9, s0
+	EORW   R9, R8, R8          // <--                                  // eor	w8, w8, w9
+	VMOV   R8, V1.H[1]         // <--                                  // mov	v1.h[1], w8
+	WORD   $0x0e217820         // VFCVTL V1.H4, V0.S4                  // fcvtl	v0.4s, v1.4h
+	FMOVD  F0, (R0)            // <--                                  // str	d0, [x0]
+	RET                        // <--                                  // ret
 
 DATA LCPI15_0<>+0x00(SB)/8, $0x1c1814100c080400
 DATA LCPI15_0<>+0x08(SB)/8, $0xffffffffffffffff

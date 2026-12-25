@@ -1,6 +1,7 @@
 package floats_test
 
 import (
+	"iter"
 	"math"
 	"math/rand/v2"
 	"testing"
@@ -8,7 +9,6 @@ import (
 	"github.com/kelindar/floats"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"iter"
 )
 
 // Compile every vector against the same caller contract without introducing
@@ -300,4 +300,62 @@ func TestAll(t *testing.T) {
 		}
 	}))
 	assert.True(t, math.IsNaN(float64(s)))
+}
+
+// Compare signed zeros by their bits. The unused high nibble and the
+// bytes on either side of a borrowed view must not affect a reduction.
+func TestPackedExtrema(t *testing.T) {
+	for n := 1; n <= 97; n++ {
+		data := make([]byte, (n+1)/2+2)
+		data[0], data[len(data)-1] = 0x7f, 0x7f
+		x := floats.WrapFP4(data[1:], n)
+		for code := range 16 {
+			for i := range x.Bytes() {
+				x.Bytes()[i] = byte(code * 17)
+			}
+			if n%2 != 0 {
+				x.Bytes()[n/2] |= 0xf0
+			}
+			for _, i := range []int{0, n / 2, n - 1} {
+				a, b := floats.FromBits4(byte(code)).Float32(), floats.FromBits4(byte(code^8)).Float32()
+				x.Set(i, b)
+				if n == 1 {
+					a = b
+				}
+				lo, hi := x.MinMax()
+				if math.Float32bits(lo) != math.Float32bits(min(a, b)) || math.Float32bits(hi) != math.Float32bits(max(a, b)) {
+					t.Fatalf("n=%d lane=%d code=%x got [%g,%g]", n, i, code, lo, hi)
+				}
+				x.Set(i, a)
+			}
+		}
+	}
+}
+
+func TestHalfExtrema(t *testing.T) {
+	x := floats.NewFP16(33)
+	for code := range 65536 {
+		for i := range x {
+			x[i] = floats.Float16(code)
+		}
+		v := x[0].Float32()
+		lo, hi := x.MinMax()
+		if math.IsNaN(float64(v)) {
+			require.True(t, math.IsNaN(float64(lo)) && math.IsNaN(float64(hi)))
+		} else if math.Float32bits(lo) != math.Float32bits(v) || math.Float32bits(hi) != math.Float32bits(v) {
+			t.Fatalf("code %04x got [%g,%g] want %g", code, lo, hi, v)
+		}
+	}
+	for _, n := range []int{8, 16, 24, 32, 33} {
+		for i := range n {
+			clear(x)
+			x[i] = 0x8000
+			lo, hi := x[:n].MinMax()
+			require.Equal(t, uint32(1<<31), math.Float32bits(lo))
+			require.Zero(t, math.Float32bits(hi))
+			x[i] = 0xfc01
+			lo, hi = x[:n].MinMax()
+			require.True(t, math.IsNaN(float64(lo)) && math.IsNaN(float64(hi)))
+		}
+	}
 }

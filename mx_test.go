@@ -478,3 +478,22 @@ func TestMXCosineBlocks(t *testing.T) {
 		require.True(t, math.IsNaN(float64(y.cosine(x, w))))
 	}
 }
+
+func TestSharedPayload(t *testing.T) {
+	for _, w := range []int{4, 8} {
+		x, y := newMX(96, w), newMX(96, w)
+		copy(x.Scales, []E8M0{0, 129, 254})
+		copy(y.Scales, []E8M0{254, 126, 0})
+		for i := range x.Data {
+			x.Data[i] = byte(i * 53)
+		}
+		copy(y.Data, x.Data)
+		shared := mxBlocks{x.Data, y.Scales}
+		want := x.dot(y, w)
+		require.False(t, math.IsNaN(want))
+		require.Equal(t, want, x.dot(shared, w))
+		y.Scales[2] = 255
+		require.True(t, math.IsNaN(x.dot(shared, w)))
+		require.True(t, math.IsNaN(shared.dot(x, w)))
+	}
+}

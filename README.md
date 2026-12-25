@@ -152,8 +152,8 @@ distinct rows of 4,096 values against one query and reports time per scan.
 
 ### Vector timings
 
-Median time per 4,096-element vector on Linux amd64, AMD EPYC 9V74,
-Go 1.27.5. A live comparison with commit `a08aaed` alternated 25 samples
+Median time per 4,096-element vector at commit `28e8563` on Linux amd64,
+AMD EPYC 9V74, Go 1.27.5. A live comparison with commit `a08aaed` alternated 25 samples
 of 6 ms per implementation using kelindar/bench v0.4.3. Each operation
 used preallocated buffers and measured zero allocations. Inputs were
 standard normal samples. `Scale` used a factor of −1 to keep repeated
@@ -177,6 +177,20 @@ The live comparison reported 30× higher throughput for FP4 `Scale`,
 4.8× for FP4 `DistanceSquared`, 4× for FP8 `MinMax`, and 3.5× for MXFP8
 `Cosine`. Results for several other methods were inconclusive. These
 measurements describe this CPU and input size.
+
+### Packed extrema and self-products
+
+A follow-up run compared the new kernels directly with `28e8563` on the
+same machine and inputs, using 100 alternating samples of 6 ms per
+implementation. Each call allocated zero bytes.
+
+| Operation | Median time | Throughput vs. `28e8563` |
+| --- | ---: | ---: |
+| FP4 MinMax | 161.6 ns | 4.5× |
+| FP16 MinMax | 191.9 ns | 1.85× |
+| FP4 Norm | 220.7 ns | Inconclusive |
+| MXFP4 Norm | 437.2 ns | Inconclusive |
+| MXFP8 Norm | 732.9 ns | 1.41× |
 
 ### Coverage and fuzzing
 

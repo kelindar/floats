@@ -1935,6 +1935,14 @@ DATA LCPI14_4<>+0x00(SB)/8, $0x4180418041804180
 DATA LCPI14_4<>+0x08(SB)/8, $0x4180418041804180
 GLOBL LCPI14_4<>(SB), (RODATA|NOPTR), $16
 
+DATA LCPI14_11<>+0x00(SB)/8, $0x8000800080008000
+DATA LCPI14_11<>+0x08(SB)/8, $0x8000800080008000
+GLOBL LCPI14_11<>(SB), (RODATA|NOPTR), $16
+
+DATA LCPI14_12<>+0x00(SB)/8, $0x7fff7fff7fff7fff
+DATA LCPI14_12<>+0x08(SB)/8, $0x7fff7fff7fff7fff
+GLOBL LCPI14_12<>(SB), (RODATA|NOPTR), $16
+
 DATA LCPI14_5<>+0x00(SB)/4, $0x43800000
 GLOBL LCPI14_5<>(SB), (RODATA|NOPTR), $4
 
@@ -1954,37 +1962,58 @@ DATA LCPI14_8<>+0x18(SB)/4, $0x40800000
 DATA LCPI14_8<>+0x1c(SB)/4, $0x40c00000
 GLOBL LCPI14_8<>(SB), (RODATA|NOPTR), $32
 
-DATA LCPI14_9<>+0x00(SB)/1, $0x80
-GLOBL LCPI14_9<>(SB), (RODATA|NOPTR), $1
+DATA LCPI14_9<>+0x00(SB)/8, $0x7fff7fff7fff7fff
+DATA LCPI14_9<>+0x08(SB)/8, $0x7fff7fff7fff7fff
+DATA LCPI14_9<>+0x10(SB)/8, $0x7fff7fff7fff7fff
+DATA LCPI14_9<>+0x18(SB)/8, $0x7fff7fff7fff7fff
+GLOBL LCPI14_9<>(SB), (RODATA|NOPTR), $32
 
-DATA LCPI14_10<>+0x00(SB)/1, $0x7f
-GLOBL LCPI14_10<>(SB), (RODATA|NOPTR), $1
+DATA LCPI14_10<>+0x00(SB)/8, $0x8000800080008000
+DATA LCPI14_10<>+0x08(SB)/8, $0x8000800080008000
+DATA LCPI14_10<>+0x10(SB)/8, $0x8000800080008000
+DATA LCPI14_10<>+0x18(SB)/8, $0x8000800080008000
+GLOBL LCPI14_10<>(SB), (RODATA|NOPTR), $32
 
-DATA LCPI14_11<>+0x00(SB)/2, $0x007f
-GLOBL LCPI14_11<>(SB), (RODATA|NOPTR), $2
+DATA LCPI14_13<>+0x00(SB)/1, $0x80
+GLOBL LCPI14_13<>(SB), (RODATA|NOPTR), $1
+
+DATA LCPI14_14<>+0x00(SB)/1, $0x7f
+GLOBL LCPI14_14<>(SB), (RODATA|NOPTR), $1
+
+DATA LCPI14_15<>+0x00(SB)/2, $0x8000
+GLOBL LCPI14_15<>(SB), (RODATA|NOPTR), $2
+
+DATA LCPI14_16<>+0x00(SB)/2, $0x7fff
+GLOBL LCPI14_16<>(SB), (RODATA|NOPTR), $2
+
+DATA LCPI14_17<>+0x00(SB)/2, $0x007f
+GLOBL LCPI14_17<>(SB), (RODATA|NOPTR), $2
 
 TEXT ·minmaxSIMD(SB), NOSPLIT, $0-32
 	MOVQ         o+0(FP), DI
 	MOVQ         x+8(FP), SI
 	MOVQ         n+16(FP), DX
 	MOVQ         w+24(FP), CX
+	NOP                              // (skipped)                            // push	rbp
+	NOP                              // (skipped)                            // mov	rbp, rsp
+	NOP                              // (skipped)                            // and	rsp, -8
 	CMPQ         CX, $0x4            // <--                                  // cmp	rcx, 4
 	JE           LBB14_4             // <--                                  // je	.LBB14_4
 	CMPQ         CX, $0x8            // <--                                  // cmp	rcx, 8
 	JNE          LBB14_6             // <--                                  // jne	.LBB14_6
 	TESTQ        DX, DX              // <--                                  // test	rdx, rdx
 	JLE          LBB14_3             // <--                                  // jle	.LBB14_3
-	VPBROADCASTB LCPI14_9<>(SB), X0  // <--                                  // vpbroadcastb	xmm0, byte ptr [rip + .LCPI14_9]
-	VPBROADCASTB LCPI14_10<>(SB), X1 // <--                                  // vpbroadcastb	xmm1, byte ptr [rip + .LCPI14_10]
+	VPBROADCASTB LCPI14_13<>(SB), X0 // <--                                  // vpbroadcastb	xmm0, byte ptr [rip + .LCPI14_13]
+	VPBROADCASTB LCPI14_14<>(SB), X1 // <--                                  // vpbroadcastb	xmm1, byte ptr [rip + .LCPI14_14]
 	XORL         CX, CX              // <--                                  // xor	ecx, ecx
 	VPXOR        X2, X2, X2          // <--                                  // vpxor	xmm2, xmm2, xmm2
-	VPBROADCASTB LCPI14_10<>(SB), X3 // <--                                  // vpbroadcastb	xmm3, byte ptr [rip + .LCPI14_10]
-	JMP          LBB14_13            // <--                                  // jmp	.LBB14_13
+	VPBROADCASTB LCPI14_14<>(SB), X3 // <--                                  // vpbroadcastb	xmm3, byte ptr [rip + .LCPI14_14]
+	JMP          LBB14_12            // <--                                  // jmp	.LBB14_12
 
-LBB14_15:
+LBB14_14:
 	VPBROADCASTQ 0(SI)(CX*1), X4 // <--                                  // vpbroadcastq	xmm4, qword ptr [rsi + rcx]
 
-LBB14_16:
+LBB14_15:
 	VPCMPGTB X4, X2, X5 // <--                                  // vpcmpgtb	xmm5, xmm2, xmm4
 	VPAND    X3, X5, X5 // <--                                  // vpand	xmm5, xmm5, xmm3
 	VPXOR    X4, X5, X4 // <--                                  // vpxor	xmm4, xmm5, xmm4
@@ -1992,14 +2021,14 @@ LBB14_16:
 	VPMAXSB  X4, X0, X0 // <--                                  // vpmaxsb	xmm0, xmm0, xmm4
 	MOVQ     AX, CX     // <--                                  // mov	rcx, rax
 	CMPQ     AX, DX     // <--                                  // cmp	rax, rdx
-	JGE      LBB14_17   // <--                                  // jge	.LBB14_17
+	JGE      LBB14_16   // <--                                  // jge	.LBB14_16
 
-LBB14_13:
+LBB14_12:
 	LEAQ    0x10(CX), AX    // <--                                  // lea	rax, [rcx + 16]
 	CMPQ    AX, DX          // <--                                  // cmp	rax, rdx
-	JG      LBB14_15        // <--                                  // jg	.LBB14_15
+	JG      LBB14_14        // <--                                  // jg	.LBB14_14
 	VMOVDQU 0(SI)(CX*1), X4 // <--                                  // vmovdqu	xmm4, xmmword ptr [rsi + rcx]
-	JMP     LBB14_16        // <--                                  // jmp	.LBB14_16
+	JMP     LBB14_15        // <--                                  // jmp	.LBB14_15
 
 LBB14_4:
 	TESTQ        DX, DX             // <--                                  // test	rdx, rdx
@@ -2010,7 +2039,7 @@ LBB14_4:
 	VMOVDQA      LCPI14_8<>(SB), Y3 // <--                                  // vmovdqa	ymm3, ymmword ptr [rip + .LCPI14_8]
 	VMOVDQA      Y2, Y0             // <--                                  // vmovdqa	ymm0, ymm2
 
-LBB14_11:
+LBB14_9:
 	VPMOVZXBD 0(SI)(AX*1), Y4 // <--                                  // vpmovzxbd	ymm4, qword ptr [rsi + rax]
 	VPERMD    Y3, Y4, Y5      // <--                                  // vpermd	ymm5, ymm4, ymm3
 	VPSLLD    $0x1c, Y4, Y4   // <--                                  // vpslld	ymm4, ymm4, 28
@@ -2023,61 +2052,42 @@ LBB14_11:
 	VPMAXSD   Y4, Y0, Y0      // <--                                  // vpmaxsd	ymm0, ymm0, ymm4
 	ADDQ      $0x8, AX        // <--                                  // add	rax, 8
 	CMPQ      AX, DX          // <--                                  // cmp	rax, rdx
-	JL        LBB14_11        // <--                                  // jl	.LBB14_11
-	JMP       LBB14_9         // <--                                  // jmp	.LBB14_9
+	JL        LBB14_9         // <--                                  // jl	.LBB14_9
+	JMP       LBB14_10        // <--                                  // jmp	.LBB14_10
 
 LBB14_6:
-	TESTQ        DX, DX             // <--                                  // test	rdx, rdx
-	JLE          LBB14_5            // <--                                  // jle	.LBB14_5
-	VPBROADCASTD LCPI14_7<>(SB), Y1 // <--                                  // vpbroadcastd	ymm1, dword ptr [rip + .LCPI14_7]
-	VPBROADCASTD LCPI14_6<>(SB), Y0 // <--                                  // vpbroadcastd	ymm0, dword ptr [rip + .LCPI14_6]
-	XORL         AX, AX             // <--                                  // xor	eax, eax
+	TESTQ        DX, DX              // <--                                  // test	rdx, rdx
+	JLE          LBB14_7             // <--                                  // jle	.LBB14_7
+	VPBROADCASTW LCPI14_15<>(SB), Y0 // <--                                  // vpbroadcastw	ymm0, word ptr [rip + .LCPI14_15]
+	VPBROADCASTW LCPI14_16<>(SB), Y1 // <--                                  // vpbroadcastw	ymm1, word ptr [rip + .LCPI14_16]
+	XORL         CX, CX              // <--                                  // xor	ecx, ecx
+	JMP          LBB14_18            // <--                                  // jmp	.LBB14_18
 
-LBB14_8:
-	VCVTPH2PS 0(SI)(AX*2), Y2 // <--                                  // vcvtph2ps	ymm2, xmmword ptr [rsi + 2*rax]
-	VPSRAD    $0x1f, Y2, Y3   // <--                                  // vpsrad	ymm3, ymm2, 31
-	VPSRLD    $0x1, Y3, Y3    // <--                                  // vpsrld	ymm3, ymm3, 1
-	VPXOR     Y2, Y3, Y2      // <--                                  // vpxor	ymm2, ymm3, ymm2
-	VPMINSD   Y2, Y1, Y1      // <--                                  // vpminsd	ymm1, ymm1, ymm2
-	VPMAXSD   Y2, Y0, Y0      // <--                                  // vpmaxsd	ymm0, ymm0, ymm2
-	ADDQ      $0x8, AX        // <--                                  // add	rax, 8
-	CMPQ      AX, DX          // <--                                  // cmp	rax, rdx
-	JL        LBB14_8         // <--                                  // jl	.LBB14_8
-	JMP       LBB14_9         // <--                                  // jmp	.LBB14_9
+LBB14_20:
+	VBROADCASTI128 0(SI)(CX*2), Y2 // <--                                  // vbroadcasti128	ymm2, xmmword ptr [rsi + 2*rcx]
 
-LBB14_5:
-	VPBROADCASTD LCPI14_6<>(SB), Y0 // <--                                  // vpbroadcastd	ymm0, dword ptr [rip + .LCPI14_6]
-	VPBROADCASTD LCPI14_7<>(SB), Y1 // <--                                  // vpbroadcastd	ymm1, dword ptr [rip + .LCPI14_7]
+LBB14_21:
+	VPSRAW  $0xf, Y2, Y3 // <--                                  // vpsraw	ymm3, ymm2, 15
+	VPSRLW  $0x1, Y3, Y3 // <--                                  // vpsrlw	ymm3, ymm3, 1
+	VPXOR   Y2, Y3, Y2   // <--                                  // vpxor	ymm2, ymm3, ymm2
+	VPMINSW Y2, Y1, Y1   // <--                                  // vpminsw	ymm1, ymm1, ymm2
+	VPMAXSW Y2, Y0, Y0   // <--                                  // vpmaxsw	ymm0, ymm0, ymm2
+	MOVQ    AX, CX       // <--                                  // mov	rcx, rax
+	CMPQ    AX, DX       // <--                                  // cmp	rax, rdx
+	JGE     LBB14_22     // <--                                  // jge	.LBB14_22
 
-LBB14_9:
-	VEXTRACTI128 $0x1, Y1, X2  // <--                                  // vextracti128	xmm2, ymm1, 1
-	VPMINSD      X2, X1, X1    // <--                                  // vpminsd	xmm1, xmm1, xmm2
-	VPSHUFD      $0xee, X1, X2 // <--                                  // vpshufd	xmm2, xmm1, 238
-	VPMINSD      X2, X1, X1    // <--                                  // vpminsd	xmm1, xmm1, xmm2
-	VPSHUFD      $0x55, X1, X2 // <--                                  // vpshufd	xmm2, xmm1, 85
-	VEXTRACTI128 $0x1, Y0, X3  // <--                                  // vextracti128	xmm3, ymm0, 1
-	VPMAXSD      X3, X0, X0    // <--                                  // vpmaxsd	xmm0, xmm0, xmm3
-	VPSHUFD      $0xee, X0, X3 // <--                                  // vpshufd	xmm3, xmm0, 238
-	VPMAXSD      X3, X0, X0    // <--                                  // vpmaxsd	xmm0, xmm0, xmm3
-	VPSHUFD      $0x55, X0, X3 // <--                                  // vpshufd	xmm3, xmm0, 85
-	VPMAXSD      X3, X0, X0    // <--                                  // vpmaxsd	xmm0, xmm0, xmm3
-	VPMINSD      X2, X1, X1    // <--                                  // vpminsd	xmm1, xmm1, xmm2
-	VPUNPCKLDQ   X0, X1, X0    // <--                                  // vpunpckldq	xmm0, xmm1, xmm0
-	VPSRAD       $0x1f, X0, X1 // <--                                  // vpsrad	xmm1, xmm0, 31
-	VPSRLD       $0x1, X1, X1  // <--                                  // vpsrld	xmm1, xmm1, 1
-	VPXOR        X0, X1, X0    // <--                                  // vpxor	xmm0, xmm1, xmm0
-	VMOVQ        X0, 0(DI)     // <--                                  // vmovq	qword ptr [rdi], xmm0
-	VZEROUPPER                 // <--                                  // vzeroupper
-	RET                        // <--                                  // ret
+LBB14_18:
+	LEAQ    0x10(CX), AX    // <--                                  // lea	rax, [rcx + 16]
+	CMPQ    AX, DX          // <--                                  // cmp	rax, rdx
+	JG      LBB14_20        // <--                                  // jg	.LBB14_20
+	VMOVDQU 0(SI)(CX*2), Y2 // <--                                  // vmovdqu	ymm2, ymmword ptr [rsi + 2*rcx]
+	JMP     LBB14_21        // <--                                  // jmp	.LBB14_21
 
 LBB14_3:
-	VPBROADCASTB LCPI14_10<>(SB), X1 // <--                                  // vpbroadcastb	xmm1, byte ptr [rip + .LCPI14_10]
-	VPBROADCASTB LCPI14_9<>(SB), X0  // <--                                  // vpbroadcastb	xmm0, byte ptr [rip + .LCPI14_9]
+	VPBROADCASTB LCPI14_14<>(SB), X1 // <--                                  // vpbroadcastb	xmm1, byte ptr [rip + .LCPI14_14]
+	VPBROADCASTB LCPI14_13<>(SB), X0 // <--                                  // vpbroadcastb	xmm0, byte ptr [rip + .LCPI14_13]
 
-LBB14_17:
-	NOP                                 // (skipped)                            // push	rbp
-	NOP                                 // (skipped)                            // mov	rbp, rsp
-	NOP                                 // (skipped)                            // and	rsp, -8
+LBB14_16:
 	VPXOR        LCPI14_1<>(SB), X1, X1 // <--                                  // vpxor	xmm1, xmm1, xmmword ptr [rip + .LCPI14_1]
 	VPSRLW       $0x8, X1, X2           // <--                                  // vpsrlw	xmm2, xmm1, 8
 	VPMINUB      X2, X1, X1             // <--                                  // vpminub	xmm1, xmm1, xmm2
@@ -2104,7 +2114,7 @@ LBB14_17:
 	VPMOVSXBW    X0, X0                 // <--                                  // vpmovsxbw	xmm0, xmm0
 	VPSLLW       $0x7, X0, X1           // <--                                  // vpsllw	xmm1, xmm0, 7
 	VPAND        LCPI14_2<>(SB), X1, X1 // <--                                  // vpand	xmm1, xmm1, xmmword ptr [rip + .LCPI14_2]
-	VPBROADCASTW LCPI14_11<>(SB), X2    // <--                                  // vpbroadcastw	xmm2, word ptr [rip + .LCPI14_11]
+	VPBROADCASTW LCPI14_17<>(SB), X2    // <--                                  // vpbroadcastw	xmm2, word ptr [rip + .LCPI14_17]
 	VPAND        X2, X0, X0             // <--                                  // vpand	xmm0, xmm0, xmm2
 	VPCMPEQW     X2, X0, X0             // <--                                  // vpcmpeqw	xmm0, xmm0, xmm2
 	VPAND        LCPI14_4<>(SB), X0, X0 // <--                                  // vpand	xmm0, xmm0, xmmword ptr [rip + .LCPI14_4]
@@ -2117,6 +2127,62 @@ LBB14_17:
 	NOP                                 // (skipped)                            // pop	rbp
 	VZEROUPPER                          // <--                                  // vzeroupper
 	RET                                 // <--                                  // ret
+
+LBB14_5:
+	VPBROADCASTD LCPI14_6<>(SB), Y0 // <--                                  // vpbroadcastd	ymm0, dword ptr [rip + .LCPI14_6]
+	VPBROADCASTD LCPI14_7<>(SB), Y1 // <--                                  // vpbroadcastd	ymm1, dword ptr [rip + .LCPI14_7]
+
+LBB14_10:
+	VEXTRACTI128 $0x1, Y1, X2  // <--                                  // vextracti128	xmm2, ymm1, 1
+	VPMINSD      X2, X1, X1    // <--                                  // vpminsd	xmm1, xmm1, xmm2
+	VPSHUFD      $0xee, X1, X2 // <--                                  // vpshufd	xmm2, xmm1, 238
+	VPMINSD      X2, X1, X1    // <--                                  // vpminsd	xmm1, xmm1, xmm2
+	VPSHUFD      $0x55, X1, X2 // <--                                  // vpshufd	xmm2, xmm1, 85
+	VEXTRACTI128 $0x1, Y0, X3  // <--                                  // vextracti128	xmm3, ymm0, 1
+	VPMAXSD      X3, X0, X0    // <--                                  // vpmaxsd	xmm0, xmm0, xmm3
+	VPSHUFD      $0xee, X0, X3 // <--                                  // vpshufd	xmm3, xmm0, 238
+	VPMAXSD      X3, X0, X0    // <--                                  // vpmaxsd	xmm0, xmm0, xmm3
+	VPSHUFD      $0x55, X0, X3 // <--                                  // vpshufd	xmm3, xmm0, 85
+	VPMAXSD      X3, X0, X0    // <--                                  // vpmaxsd	xmm0, xmm0, xmm3
+	VPMINSD      X2, X1, X1    // <--                                  // vpminsd	xmm1, xmm1, xmm2
+	VPUNPCKLDQ   X0, X1, X0    // <--                                  // vpunpckldq	xmm0, xmm1, xmm0
+	VPSRAD       $0x1f, X0, X1 // <--                                  // vpsrad	xmm1, xmm0, 31
+	VPSRLD       $0x1, X1, X1  // <--                                  // vpsrld	xmm1, xmm1, 1
+	VPXOR        X0, X1, X0    // <--                                  // vpxor	xmm0, xmm1, xmm0
+	VMOVQ        X0, 0(DI)     // <--                                  // vmovq	qword ptr [rdi], xmm0
+	NOP                        // (skipped)                            // mov	rsp, rbp
+	NOP                        // (skipped)                            // pop	rbp
+	VZEROUPPER                 // <--                                  // vzeroupper
+	RET                        // <--                                  // ret
+
+LBB14_7:
+	VPBROADCASTW LCPI14_16<>(SB), Y1 // <--                                  // vpbroadcastw	ymm1, word ptr [rip + .LCPI14_16]
+	VPBROADCASTW LCPI14_15<>(SB), Y0 // <--                                  // vpbroadcastw	ymm0, word ptr [rip + .LCPI14_15]
+
+LBB14_22:
+	VEXTRACTI128 $0x1, Y1, X2            // <--                                  // vextracti128	xmm2, ymm1, 1
+	VPMINSW      X2, X1, X1              // <--                                  // vpminsw	xmm1, xmm1, xmm2
+	VPXOR        LCPI14_11<>(SB), X1, X1 // <--                                  // vpxor	xmm1, xmm1, xmmword ptr [rip + .LCPI14_11]
+	VPHMINPOSUW  X1, X1                  // <--                                  // vphminposuw	xmm1, xmm1
+	VMOVD        X1, AX                  // <--                                  // vmovd	eax, xmm1
+	VEXTRACTI128 $0x1, Y0, X1            // <--                                  // vextracti128	xmm1, ymm0, 1
+	VPMAXSW      X1, X0, X0              // <--                                  // vpmaxsw	xmm0, xmm0, xmm1
+	VPXOR        LCPI14_12<>(SB), X0, X0 // <--                                  // vpxor	xmm0, xmm0, xmmword ptr [rip + .LCPI14_12]
+	XORL         $0x8000, AX             // <--                                  // xor	eax, 32768
+	VPHMINPOSUW  X0, X0                  // <--                                  // vphminposuw	xmm0, xmm0
+	VMOVD        X0, CX                  // <--                                  // vmovd	ecx, xmm0
+	XORL         $0x7fff, CX             // <--                                  // xor	ecx, 32767
+	VMOVD        AX, X0                  // <--                                  // vmovd	xmm0, eax
+	VPINSRW      $0x1, CX, X0, X0        // <--                                  // vpinsrw	xmm0, xmm0, ecx, 1
+	VPSRAW       $0xf, X0, X1            // <--                                  // vpsraw	xmm1, xmm0, 15
+	VPSRLW       $0x1, X1, X1            // <--                                  // vpsrlw	xmm1, xmm1, 1
+	VPXOR        X0, X1, X0              // <--                                  // vpxor	xmm0, xmm1, xmm0
+	VCVTPH2PS    X0, Y0                  // <--                                  // vcvtph2ps	ymm0, xmm0
+	VMOVLPS      X0, 0(DI)               // <--                                  // vmovlps	qword ptr [rdi], xmm0
+	NOP                                  // (skipped)                            // mov	rsp, rbp
+	NOP                                  // (skipped)                            // pop	rbp
+	VZEROUPPER                           // <--                                  // vzeroupper
+	RET                                  // <--                                  // ret
 
 DATA LCPI15_0<>+0x00(SB)/8, $0xbf80bf80bf80bf80
 DATA LCPI15_0<>+0x08(SB)/8, $0xbf80bf80bf80bf80

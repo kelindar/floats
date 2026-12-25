@@ -150,6 +150,28 @@ INLINE void minmaxLoop(float *out, const void *x, long n, int w) {
         out[0]=f[0]; out[1]=f[1];
         return;
     }
+    if (w==16) {
+        typedef int16_t signedWords __attribute__((ext_vector_type(16)));
+        signedWords lo=32767, hi=-32768;
+        for (long i=0;i<n;i+=16) {
+            signedWords a;
+            const uint16_t *src=(const uint16_t*)x+i;
+            if (i+16<=n) {
+                __builtin_memcpy(&a,src,32);
+            } else {
+                __builtin_memcpy(&a,src,16);
+                a.hi=a.lo;
+            }
+            signedWords key=a^((a>>15)&32767);
+            lo=__builtin_elementwise_min(lo,key);
+            hi=__builtin_elementwise_max(hi,key);
+        }
+        int a=__builtin_reduce_min(lo),b=__builtin_reduce_max(hi);
+        uint16_t codes[8]={a^((a>>15)&32767),b^((b>>15)&32767)};
+        floats8 f=load(codes,0,16);
+        out[0]=f[0]; out[1]=f[1];
+        return;
+    }
     lanes lo = 0x7fffffff, hi = -2147483647-1;
     for (long i=0; i<n; i+=8) {
         lanes bits = (lanes)load(x,i,w);

@@ -40,6 +40,16 @@ INLINE shorts pairs(const uint8_t *x, const uint8_t *y) {
     return wideUnits(a&15)*wideUnits(b&15) + wideUnits(a>>4)*wideUnits(b>>4);
 }
 
+// Squares of doubled E2M1 values fit in unsigned bytes, including
+// 12*12. Both signs share the same square. Widen before adding.
+INLINE shorts squares4(const uint8_t *x) {
+    const bytes16 table={0,1,4,9,16,36,64,144,0,1,4,9,16,36,64,144};
+    bytes16 a;
+    __builtin_memcpy(&a,x,16);
+    return __builtin_convertvector(lookup(table,a&15),shorts)
+         + __builtin_convertvector(lookup(table,a>>4),shorts);
+}
+
 INLINE float block4(const uint8_t *x, const uint8_t *y) {
 #ifdef __aarch64__
     return __builtin_reduce_add(pairs(x,y)) * 0.25f;
@@ -60,14 +70,19 @@ INLINE float total8(floats8 v) {
     return b[0]+b[1];
 }
 
-// gocc: packedDotSIMD(x unsafe.Pointer, y unsafe.Pointer, n int) float32
-float packedDotSIMD(const uint8_t *x, const uint8_t *y, long n) {
+INLINE float packedDot(const uint8_t *x,const uint8_t *y,long n,int self) {
     floats8 sum = 0;
     for (long i=0; i<n; i+=32) {
-        shorts p = pairs(x+i/2,y+i/2);
+        shorts p = self ? squares4(x+i/2) : pairs(x+i/2,y+i/2);
         sum += __builtin_convertvector(p.lo+p.hi, floats8);
     }
     return total8(sum)*0.25f;
+}
+
+// gocc: packedDotSIMD(x unsafe.Pointer, y unsafe.Pointer, n int) float32
+float packedDotSIMD(const uint8_t *x, const uint8_t *y, long n) {
+    if (x==y) return packedDot(x,x,n,1);
+    return packedDot(x,y,n,0);
 }
 
 INLINE floats8 read8(const float *src) {
@@ -199,18 +214,32 @@ INLINE double power(int exponent) {
     return v;
 }
 
-// gocc: mxDotSIMD(x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, sy unsafe.Pointer, blocks int, w int) float64
-double mxDotSIMD(const uint8_t *x,const uint8_t *sx,const uint8_t *y,const uint8_t *sy,long blocks,long w) {
+INLINE float squareBlock4(const uint8_t *x) {
+    return __builtin_reduce_add(squares4(x))*0.25f;
+}
+
+INLINE double dotBlocks(const uint8_t *x,const uint8_t *sx,const uint8_t *y,
+                        const uint8_t *sy,long blocks,int w,int self) {
     double sum=0;
     for (long b=0;b<blocks;b++) {
-        float partial = w==4 ? block4(x,y) : block8(x,y);
         if (sx[b]==255 || sy[b]==255) return asFloat(0x7fc00000);
+        float partial;
+        if (w==4) partial=self ? squareBlock4(x) : block4(x,y);
+        else partial=block8(x,y);
         // Each expanded FP8 operand carries a factor of 2^-8.
         sum += (double)partial*power(sx[b]+sy[b]-254+(w==8 ? 16 : 0));
         x+=w*4;
         y+=w*4;
     }
     return sum;
+}
+
+// gocc: mxDotSIMD(x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, sy unsafe.Pointer, blocks int, w int) float64
+double mxDotSIMD(const uint8_t *x,const uint8_t *sx,const uint8_t *y,const uint8_t *sy,long blocks,long w) {
+    // Norm and Normalize reuse the payload. Two views can share that
+    // payload but have distinct scales, so always apply both scales.
+    if (x==y) return dotBlocks(x,sx,x,sy,blocks,w,1);
+    return dotBlocks(x,sx,y,sy,blocks,w,0);
 }
 
 typedef double wide8 __attribute__((ext_vector_type(8)));
@@ -346,8 +375,37 @@ double compactDistanceSIMD(const uint8_t *x,const uint8_t *sx,const uint8_t *y,c
     return totalWide(&sum);
 }
 
+// Order the 16 E2M1 codes as signed bytes. The two zeros have
+// adjacent keys (-1 and 0), so ties preserve the sign of each extreme.
+INLINE void packedMinMax(float *out,const uint8_t *x,long groups) {
+    const bytes16 keys={0,1,2,3,4,5,6,7,-1,-2,-3,-4,-5,-6,-7,-8};
+    signed16 lo=7,hi=-8;
+    for (long i=0;i<groups;i+=4) {
+        bytes16 packed;
+        // The last load can overlap the preceding one. Min and max are
+        // idempotent, and the caller guarantees at least 16 bytes.
+        long start=i+4>groups ? groups-4 : i;
+        __builtin_memcpy(&packed,x+start*4,16);
+        signed16 a=(signed16)lookup(keys,packed&15);
+        signed16 b=(signed16)lookup(keys,packed>>4);
+        lo=__builtin_elementwise_min(lo,__builtin_elementwise_min(a,b));
+        hi=__builtin_elementwise_max(hi,__builtin_elementwise_max(a,b));
+    }
+    int a=__builtin_reduce_min(lo),b=__builtin_reduce_max(hi);
+    uint8_t low=(a^((a>>31)&7))&15;
+    uint8_t high=(b^((b>>31)&7))&15;
+    uint8_t pair[4]={low | (high<<4)};
+    floats8 v=elements(pair,4);
+    out[0]=v[0];
+    out[1]=v[1];
+}
+
 // gocc: compactMinMaxSIMD(out unsafe.Pointer, x unsafe.Pointer, sx unsafe.Pointer, groups int, w int)
 void compactMinMaxSIMD(float *out,const uint8_t *x,const uint8_t *sx,long groups,long w) {
+    if (!sx && groups>=4) {
+        packedMinMax(out,x,groups);
+        return;
+    }
     // Signed keys order negative zero before positive zero. Any NaN sorts
     // outside the numeric range, and the Go caller propagates it to both ends.
     lanes lo = 0x7fffffff, hi = -2147483647-1;
