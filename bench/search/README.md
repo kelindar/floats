@@ -270,6 +270,30 @@ GOMAXPROCS=1 go test ./search -run '^$' -bench 'Construction/.*/768/' -benchmem 
 GOMAXPROCS=1 go test ./search -run '^$' -bench 'Scan/Q8/768/(Batch16|Batch64|Batch256|Stream16K)/packed' -benchtime 100ms
 ```
 
+### Encoding vectors with partial SIMD groups
+
+In v0.2.0, an extra group of eight could switch a whole vector to AVX2.
+The encoder now keeps full groups on AVX-512 and handles only the
+remainder with narrower instructions. At 784 dimensions this affects
+FP4 alone, since 784 is divisible by 16 but not 32.
+
+Median ns per vector, v0.2.0 → updated, across 18 alternating runs of
+55 ms per case on one EPYC 9V74 logical CPU with Go 1.27.5 on Linux.
+All cases reused storage and allocated zero bytes. The shared host had
+high timing variance. The 768-dimensional control and FP8 and FP16 at
+784 showed no significant change. Other differences had p ≤ 0.001
+in benchstat.
+
+| Dimensions | FP4 | FP8 | FP16 |
+| ---: | ---: | ---: | ---: |
+| 392 | 164.1 → 110.1 | 164.3 → 95.8 | 75.2 → 49.8 |
+| 768 | 173.2 → 170.9 | 172.0 → 161.6 | 74.0 → 73.0 |
+| 784 | 293.7 → 182.6 | 181.1 → 166.3 | 73.8 → 70.4 |
+| 792 | 288.9 → 192.7 | 262.8 → 167.6 | 131.1 → 75.0 |
+
+Use the same benchmark file in both builds. From the bench module, run
+`GOMAXPROCS=1 go test ./search -run '^$' -bench 'Construction/FP.*/(392|768|784|792)/Encode$' -benchtime 55ms -benchmem`.
+
 ### Q4 and Q8 call overhead
 
 The Q methods now reuse the validated block count and dispatch directly

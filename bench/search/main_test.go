@@ -181,7 +181,7 @@ func scanCases[V floats.Vector](b *testing.B, n int, name string, x V) {
 
 // BenchmarkConstruction separates conversion, storage and validation costs.
 func BenchmarkConstruction(b *testing.B) {
-	for _, n := range []int{32, 768, 3072} {
+	for _, n := range []int{32, 40, 136, 392, 768, 784, 792, 3072} {
 		r := rand.New(rand.NewPCG(19, 42))
 		src := make([]float32, n)
 		for i := range src {
@@ -217,6 +217,9 @@ func BenchmarkConstruction(b *testing.B) {
 			func() { fp16 = floats.NewFP16(n, buf) },
 			func() { fp16 = floats.NewFP16(src, buf) },
 			func() { fp16 = floats.NewFP16(src) })
+		if n%floats.QBlockSize != 0 {
+			continue
+		}
 		q4 := floats.NewQ4(n, buf)
 		run("Q4",
 			func() { q4.Encode(src) },

@@ -66,9 +66,16 @@ func searchWide(out, x, y unsafe.Pointer, blocks, w int, cosine bool) bool {
 	return true
 }
 
+// The caller supplies a multiple of eight. Keep the wide prefix even
+// when the last group needs AVX2. Source offsets count float32 bytes,
+// destination offsets depend on the stored element width.
 func encodeHalf(d, s unsafe.Pointer, n int) {
-	if dotProd && n%16 == 0 {
-		fpsimd.Encode16Wide(d, s, n)
+	if dotProd && n >= 16 {
+		m := n &^ 15
+		fpsimd.Encode16Wide(d, s, m)
+		if m < n {
+			fpsimd.Encode16(unsafe.Add(d, 2*m), unsafe.Add(s, 4*m), n-m)
+		}
 		return
 	}
 	fpsimd.Encode16(d, s, n)
@@ -84,16 +91,24 @@ func cosineHalf(dst []float32, rows []FP16, q []float32, inv float64) {
 }
 
 func encodeByte(d, s unsafe.Pointer, n int) {
-	if dotProd && n%16 == 0 {
-		fpsimd.Encode8Wide(d, s, n)
+	if dotProd && n >= 16 {
+		m := n &^ 15
+		fpsimd.Encode8Wide(d, s, m)
+		if m < n {
+			fpsimd.Encode8(unsafe.Add(d, m), unsafe.Add(s, 4*m), n-m)
+		}
 		return
 	}
 	fpsimd.Encode8(d, s, n)
 }
 
 func encodePacked(d, s unsafe.Pointer, n int) {
-	if dotProd && n%32 == 0 {
-		fpsimd.Encode4Wide(d, s, n)
+	if dotProd && n >= 32 {
+		m := n &^ 31
+		fpsimd.Encode4Wide(d, s, m)
+		if m < n {
+			fpsimd.PackedEncode(unsafe.Add(d, m/2), unsafe.Add(s, 4*m), n-m)
+		}
 		return
 	}
 	fpsimd.PackedEncode(d, s, n)

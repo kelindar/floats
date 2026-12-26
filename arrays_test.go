@@ -131,6 +131,25 @@ func checkLayout(t *testing.T, out []float32, frac, bias, max int) {
 	}
 }
 
+func TestPackedEncodeTails(t *testing.T) {
+	for n := 32; n < 96; n++ {
+		src := make([]float32, n)
+		want := make([]byte, SizeFP4(n))
+		for i := range src {
+			src[i] = float32(i%27-13) / 2
+			want[i/2] |= New4(src[i]).Bits() << (4 * (i % 2))
+		}
+		buf := make([]byte, len(want)+2)
+		for i := range buf {
+			buf[i] = 0xff
+		}
+		v := NewFP4(src, buf[1:])
+		require.Equal(t, want, v.Bytes(), "length %d", n)
+		require.Equal(t, byte(0xff), buf[0])
+		require.Equal(t, byte(0xff), buf[len(buf)-1])
+	}
+}
+
 func TestVectorTails(t *testing.T) {
 	t.Run("Float8", checkTails[Float8])
 	t.Run("Float16", checkTails[Float16])
