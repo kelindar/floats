@@ -52,16 +52,19 @@ func qCode(b []byte, i, w int) int {
 	if w == 8 {
 		return int(int8(b[2+i]))
 	}
-	return int(b[2+(i&15)]>>uint((i>>4)*4)&15) - 8
+	return q4Code(b, i)
 }
 
-func (x qBlocks) at(i, w int) float32 {
-	stride := 2 + w*4
+// Bit 4 selects the high nibble for the second half of a block.
+func q4Code(b []byte, i int) int {
+	return int(b[2+(i&15)]>>uint((i&16)>>2)&15) - 8
+}
+
+func (x qBlocks) block(i, stride int) []byte {
 	if uint(i) >= uint(len(x.data)/stride*32) {
 		panic("floats: index out of range")
 	}
-	b := x.data[i/32*stride:]
-	return qScale(b) * float32(qCode(b, i%32, w))
+	return x.data[i/32*stride:]
 }
 
 func (x qBlocks) all(w int) iter.Seq2[int, float32] {
@@ -138,7 +141,10 @@ func qEncode(dst []byte, src []float32, w int) {
 			}
 		} else {
 			for i, a := range v {
-				b[i+2] = byte(int8(math.Round(float64(a * inv))))
+				// The product is binary32 in [-127,127]. Adding
+				// signed 0.5 in double preserves its side of every tie.
+				v := float64(a * inv)
+				b[i+2] = byte(int8(v + math.Copysign(.5, v)))
 			}
 		}
 	}
@@ -185,7 +191,10 @@ func (x Q4) Slice(start, end int) Q4 {
 }
 
 // At returns the decoded element at i.
-func (x Q4) At(i int) float32 { return qBlocks(x).at(i, 4) }
+func (x Q4) At(i int) float32 {
+	b := qBlocks(x).block(i, 18)
+	return qScale(b) * float32(q4Code(b, i))
+}
 
 // All yields indexes and decoded values in order.
 func (x Q4) All() iter.Seq2[int, float32] { return qBlocks(x).all(4) }
@@ -283,7 +292,10 @@ func (x Q8) Slice(start, end int) Q8 {
 }
 
 // At returns the decoded element at i.
-func (x Q8) At(i int) float32 { return qBlocks(x).at(i, 8) }
+func (x Q8) At(i int) float32 {
+	b := qBlocks(x).block(i, 34)
+	return qScale(b) * float32(int8(b[2+i%32]))
+}
 
 // All yields indexes and decoded values in order.
 func (x Q8) All() iter.Seq2[int, float32] { return qBlocks(x).all(8) }

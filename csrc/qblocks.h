@@ -79,28 +79,60 @@ INLINE acc dot(codes x,codes y) {return __builtin_reduce_add(product(x,y));}
 INLINE double finish(acc x) {return x;}
 #endif
 
-// 32 signed byte products need at most 20 bits. The two half scales
-// contribute at most another 22, so the scaled products fit in double.
+// Q4 magnitudes fit in signed bytes. Moving the sign onto b lets
+// maddubs combine two products with no saturation. Borrowed Q8 can
+// contain -128 and must keep using widening multiplication.
+INLINE acc pairDot(codes a, codes b, int w) {
+#ifdef __AVX512F__
+    if (w==4) {
+        __m256i u=_mm256_abs_epi8((__m256i)a);
+        __m256i v=_mm256_sign_epi8((__m256i)b,(__m256i)a);
+        __m256i pairs=_mm256_maddubs_epi16(u,v);
+        return _mm512_cvtepi32_pd(_mm256_madd_epi16(pairs,_mm256_set1_epi16(1)));
+    }
+#endif
+    return dot(a,b);
+}
+
+// Interleave the low and high nibbles so each sum of four products
+// covers the same i,i+1,i+16,i+17 as the widening kernel.
+INLINE codes pairCodes(const uint8_t *p, int w) {
+#ifdef __AVX512F__
+    if (w==4) {
+        __m256i x=_mm256_cvtepu8_epi16(_mm_loadu_si128((const __m128i *)(p+2)));
+        __m256i y=_mm256_or_si256(_mm256_slli_epi16(x,4),x);
+        return ((codes)y&15)-8;
+    }
+#endif
+    return unpack(p,w);
+}
+
+// Two half scales multiply exactly in float32 (22 significant bits).
+// The integer dot adds at most 20 more bits, so even the scaled product
+// is exact in double and the accumulation can use FMA.
 INLINE void pair(double *out,const uint8_t *x,const uint8_t *y,long n,int w,int op) {
+#ifdef __AVX512F__
+    #pragma clang fp contract(fast)
+#endif
     acc xy=0,xx=0,yy=0;
     int stride=4*w+2;
     for (long i=0;i<n;i++) {
-        codes a=unpack(x+i*stride,w);
-        double sx=scale(x+i*stride);
+        codes a=pairCodes(x+i*stride,w);
+        float sx=scale(x+i*stride);
         acc u=0;
-        if (op!=3) u=sx*sx*dot(a,a);
+        if (op!=3) u=sx*sx*pairDot(a,a,w);
         if (op==5) {
             xx+=u;
             continue;
         }
-        codes b=unpack(y+i*stride,w);
-        double sy=scale(y+i*stride);
-        acc d=sx*sy*dot(a,b);
+        codes b=pairCodes(y+i*stride,w);
+        float sy=scale(y+i*stride);
+        acc d=sx*sy*pairDot(a,b,w);
         if (op==3) {
             xy+=d;
             continue;
         }
-        acc v=sy*sy*dot(b,b);
+        acc v=sy*sy*pairDot(b,b,w);
         if (op==6) xy+=(u+v)-2*d;
         else {
             xy+=d;
@@ -116,5 +148,10 @@ INLINE void pair(double *out,const uint8_t *x,const uint8_t *y,long n,int w,int 
 INLINE void pairs(double *out,const uint8_t *x,const uint8_t *y,long n,int w,int op) {
     if (op==3) pair(out,x,y,n,w,3);
     else if (op==5) pair(out,x,y,n,w,5);
+#ifdef __AVX512F__
+    else if (op==4) pair(out,x,y,n,w,4);
+    else pair(out,x,y,n,w,6);
+#else
     else pair(out,x,y,n,w,op);
+#endif
 }

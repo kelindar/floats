@@ -18,8 +18,6 @@ timing variability. Use more samples for latency estimates.
 - Hot operations repeat groups of 128 calls for at least 4 ms. Effective
   bandwidth counts inputs and outputs, including both operands for Dot.
   ToFP16 and FromFP16 use generic Convert with preallocated storage.
-  Conversion rows were remeasured separately after grouping eight
-  quantization blocks per call, with the same sample counts.
 - Each scan visits distinct rows in a contiguous 64 MiB allocation.
   The rows repeat 64 Gaussian input patterns. DotBatch writes a score
   array. The other scans accumulate results into a scalar or pair.
@@ -44,27 +42,55 @@ Times in ns per vector. The last two rows use 64 MiB sequential scans.
 
 | Operation | Q4 SIMD | Q4 portable | Q8 SIMD | Q8 portable |
 | --- | ---: | ---: | ---: | ---: |
-| Encode | 602 | 3,717 | 427 | 7,842 |
-| Decode | 117 | 1,601 | 109 | 1,896 |
-| Dot | 220 | 7,940 | 212 | 7,159 |
-| Dot32 | 313 | 5,799 | 333 | 4,983 |
-| DotNorm32 | 507 | 6,402 | 498 | 5,371 |
-| Cosine32 | 499 | 6,901 | 631 | 6,480 |
-| ScanDot32 | 472 | 6,419 | 294 | 5,249 |
-| DotBatch | 410 | 6,571 | 303 | 4,738 |
+| Encode | 435 | 4,734 | 330 | 5,752 |
+| Decode | 115 | 1,766 | 80 | 1,851 |
+| Dot | 179 | 7,933 | 113 | 6,020 |
+| Dot32 | 301 | 2,855 | 266 | 2,851 |
+| DotNorm32 | 330 | 3,475 | 333 | 3,558 |
+| Cosine32 | 428 | 3,778 | 550 | 3,628 |
+| ScanDot32 | 337 | 2,093 | 265 | 2,258 |
+| DotBatch | 254 | 1,674 | 191 | 2,036 |
 
-Q4 DotBatch scored 2.44 million rows/s and Q8 scored 3.30 million.
-The Q8 batch time includes length validation and a score write per row.
-A plain Dot32 scan accumulating into one scalar was slightly faster.
+The 64 MiB DotBatch scans scored 3.94 million Q4 and 5.24 million Q8
+rows/s. Both numbers include validation and writing one score per row.
+AVX-512 widens the query once for at least 32 rows of up to 3,072
+elements. Aligning the stack buffer to 64 bytes keeps each vector load
+within one cache line. For other sizes Q4 shares query registers across
+two rows and Q8 processes one row at a time.
 
-On AVX-512, Q4 shares widened query lanes across two rows. With 64 hot
-rows, 31 paired samples of `go run . -n -size 1536 -samples 31 -bench DotBatch/Q`
-showed a 21% Q4 gain over a loop writing the same output. On a 64 MiB
-scan, sharing query lanes hurt Q8. Two runs of 31 samples each gave
-446–486 ns/row with paired rows and 256–257 ns/row processing rows
-sequentially (thread CPU time). Q8 therefore streams one row at a time
-within a single assembly call. The CSV and top-ten table include separate
-reruns of the Q8 scans with this change.
+### Paired comparison
+
+A separate check linked this checkout and `85be242` into one process.
+Times below are median thread CPU ns per 1,536-element vector on the same
+EPYC. Each of 65 samples rotated the order of 256-call groups on seeded
+Gaussian data (PCG 11, 12). The batch row used 17 samples of 89,600
+contiguous rows, including score writes. These CPU times and the CSV's
+elapsed times vary with load. Treat small differences as inconclusive.
+
+| Operation | Q4 before | Q4 after | Q8 before | Q8 after |
+| --- | ---: | ---: | ---: | ---: |
+| Encode | 503 | 419 | 387 | 328 |
+| Decode | 110 | 94 | 96 | 94 |
+| Dot | 168 | 136 | 147 | 132 |
+| Dot32 | 305 | 280 | 263 | 261 |
+| DotNorm32 | 385 | 383 | 334 | 317 |
+| Cosine | 369 | 306 | 305 | 278 |
+| Cosine32 | 461 | 410 | 372 | 337 |
+| Norm | 148 | 115 | 108 | 96 |
+| DistanceSquared | 357 | 313 | 299 | 271 |
+| Sum | 1,979 | 122 | 2,003 | 148 |
+| MinMax | 3,784 | 138 | 3,870 | 152 |
+| Normalize | 795 | 452 | 921 | 478 |
+| Axpy | 3,536 | 132 | 3,180 | 101 |
+| Scale | 123 | 37 | 111 | 35 |
+| Equal | 4,291 | 63 | 2,565 | 73 |
+| DotBatch | 293 | 233 | 260 | 204 |
+
+Equal used separate buffers with identical bytes. Scale used a factor of
+−1. The same batch comparison with the historical kernels at `b0ad39a`
+measured 141 ns for LMFP4 and 211 ns for LMFP8. Q4 still trails that
+four-bit kernel. Q8 was close to its eight-bit counterpart. Both Q
+formats keep full float32 queries and accumulate in float64.
 
 ## Scoring and selecting ten results
 
@@ -83,8 +109,8 @@ GOMAXPROCS=1 go run ./accuracy -scan -input "$work/fashion.f32" -dims 784 -queri
 
 | Format | GloVe batch | GloVe Cosine32 | Fashion batch | Fashion Cosine32 |
 | --- | ---: | ---: | ---: | ---: |
-| FP16 | 2.0 ms | 3.6 ms | 12.4 ms | 8.6 ms |
-| FP8 | 1.6 ms | 4.0 ms | 11.9 ms | 12.2 ms |
-| FP4 | 1.4 ms | 3.9 ms | 7.2 ms | 9.9 ms |
-| Q4 | 1.6 ms | 5.6 ms | 10.3 ms | 20.6 ms |
-| Q8 | 1.6 ms | 3.4 ms | 8.2 ms | 15.2 ms |
+| FP16 | 2.1 ms | 3.6 ms | 14.1 ms | 8.9 ms |
+| FP8 | 1.5 ms | 3.7 ms | 14.1 ms | 10.0 ms |
+| FP4 | 1.3 ms | 4.2 ms | 6.2 ms | 8.4 ms |
+| Q4 | 1.8 ms | 4.8 ms | 7.6 ms | 16.3 ms |
+| Q8 | 1.9 ms | 5.0 ms | 6.4 ms | 14.3 ms |

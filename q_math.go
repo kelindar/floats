@@ -1,6 +1,7 @@
 package floats
 
 import (
+	"bytes"
 	"encoding/binary"
 	"math"
 )
@@ -39,11 +40,14 @@ func qReduce(x, y []byte, q []float32, w, op int) (xy, xx, yy float64) {
 		s := float64(qScale(b))
 		if op <= qCosine32 {
 			var d, n float64
-			for i, v := range q[:32] {
-				a, r := float64(qCode(b, i, w)), float64(v)
-				if math.IsInf(s, 0) {
-					a *= s
-				}
+			// Fold finite scales into the block result. Infinite scales
+			// must multiply each code so zero times infinity stays NaN.
+			mult := 1.0
+			if math.IsInf(s, 0) {
+				mult, s = s, 1
+			}
+			add := func(code int, v float32) {
+				a, r := float64(code)*mult, float64(v)
 				d += a * r
 				if op != qDot32 {
 					n += a * a
@@ -52,8 +56,19 @@ func qReduce(x, y []byte, q []float32, w, op int) (xy, xx, yy float64) {
 					yy += r * r
 				}
 			}
-			if math.IsInf(s, 0) {
-				s = 1
+			query := q[:32]
+			if w == 4 {
+				// Keep the original summation order across the split halves.
+				for i, c := range b[2:18] {
+					add(int(c&15)-8, query[i])
+				}
+				for i, c := range b[2:18] {
+					add(int(c>>4)-8, query[16+i])
+				}
+			} else {
+				for i, c := range b[2:34] {
+					add(int(int8(c)), query[i])
+				}
 			}
 			xy += s * d
 			xx += s * s * n
@@ -103,14 +118,17 @@ func (x qBlocks) normalize(dst []float32, w int) {
 		clear(dst[:n])
 		return
 	}
+	x.normalizeInto(dst[:n], 1/length, w)
+}
+
+func (x qBlocks) normalizeGo(dst []float32, inv float64, w int) {
 	x.decode(dst, w)
-	inv := 1 / length
-	for i, v := range dst[:n] {
+	for i, v := range dst {
 		dst[i] = float32(float64(v) * inv)
 	}
 }
 
-func (x qBlocks) scale(factor float32, w int) {
+func (x qBlocks) scaleGo(factor float32, w int) {
 	for b := x.data; len(b) > 0; b = b[2+4*w:] {
 		binary.LittleEndian.PutUint16(b, New16(qScale(b)*factor).Bits())
 	}
@@ -120,6 +138,21 @@ func (x qBlocks) equal(y []byte, w int) bool {
 	if len(x.data) != len(y) {
 		return false
 	}
+
+	// Matching payloads with finite scales are equal. Nonfinite scales
+	// still need numeric comparison because Inf times zero is NaN.
+	if bytes.Equal(x.data, y) {
+		for b := x.data; len(b) > 0; b = b[2+4*w:] {
+			if b[1]&0x7c == 0x7c {
+				return x.equalGo(y, w)
+			}
+		}
+		return true
+	}
+	return x.equalGo(y, w)
+}
+
+func (x qBlocks) equalGo(y []byte, w int) bool {
 	for a := x.data; len(a) > 0; a = a[2+4*w:] {
 		s, t := qScale(a), qScale(y)
 		for i := range QBlockSize {
@@ -132,7 +165,7 @@ func (x qBlocks) equal(y []byte, w int) bool {
 	return true
 }
 
-func (x qBlocks) sum(w int) float32 {
+func (x qBlocks) sumGo(w int) float32 {
 	var sum float64
 	for b := x.data; len(b) > 0; b = b[2+4*w:] {
 		s := float64(qScale(b))
@@ -147,6 +180,10 @@ func (x qBlocks) minMax(w int) (float32, float32) {
 	if len(x.data) == 0 {
 		panic("floats: empty input")
 	}
+	return x.extrema(w)
+}
+
+func (x qBlocks) extremaGo(w int) (float32, float32) {
 	lo, hi := float32(math.Inf(1)), float32(math.Inf(-1))
 	for _, v := range x.all(w) {
 		lo = min(lo, v)
@@ -159,6 +196,10 @@ func (x qBlocks) axpy(dst []float32, alpha float32, w int) {
 	if len(dst) != len(x.data)/(2+w*4)*32 {
 		panic("floats: unequal lengths")
 	}
+	x.axpyInto(dst, alpha, w)
+}
+
+func (x qBlocks) axpyGo(dst []float32, alpha float32, w int) {
 	for i, v := range x.all(w) {
 		dst[i] += float32(alpha * v)
 	}

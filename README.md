@@ -263,8 +263,11 @@ allocations with preallocated buffers.
 
 | Format | Encode | Decode | Dot | Dot32 | Cosine32 | DotBatch |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Q4 | 602 | 117 | 220 | 313 | 499 | 410 |
-| Q8 | 427 | 109 | 212 | 333 | 631 | 303 |
+| FP16 | 133 | 78 | 94 | 80 | 180 | 351 |
+| FP8 | 347 | 153 | 255 | 158 | 245 | 343 |
+| FP4 | 323 | 136 | 35 | 122 | 209 | 240 |
+| Q4 | 435 | 115 | 179 | 301 | 428 | 254 |
+| Q8 | 330 | 80 | 113 | 266 | 550 | 191 |
 
 The shared host produced variable timings. See the [search report](bench/search/README.md)
 for portable results, bandwidth, sample variability and top-ten scans.
@@ -276,8 +279,10 @@ The Q kernels use AVX2 and F16C on amd64, wider lanes on supported
 AVX-512 processors, and NEON with optional signed dot products on arm64.
 Mixed search keeps queries in float32 and accumulates in float64.
 Compressed dot products use signed integer products with block scales.
-AVX-512 batch scoring shares widened query lanes across two Q4 rows
-and streams Q8 rows sequentially.
+For batches of at least 32 rows up to 3,072 dimensions, AVX-512
+widens the query once into a cache-line-aligned stack buffer. It then
+streams Q4 and Q8 rows sequentially. Smaller batches and longer queries
+widen query lanes as needed.
 The portable Go path is available with `-tags noasm`.
 
 ```sh

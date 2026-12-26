@@ -18,5 +18,5 @@ func qReduceNative(out, x, y unsafe.Pointer, n, w, op int) {
 	qReduceSIMD(out, x, y, n, w, op)
 }
 func qBatchNative(dst, rows, q unsafe.Pointer, n, count, w int) int {
-	return qBatchSIMD(dst, rows, q, n, count, w)
+	return qBatchSIMD(dst, rows, q, count, w, nil)
 }

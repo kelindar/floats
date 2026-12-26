@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <math.h>
+#include "../../csrc/qops.c"
 #include "../../csrc/qkernel.c"
 #ifdef __ARM_FEATURE_DOTPROD
 #include "../../csrc/qkernel_dot_arm64.c"
@@ -9,6 +10,7 @@ int main(void) {
     for (int w=4;w<=8;w+=4) {
         int stride=2+4*w;
         uint8_t data[103],*x=data+1;
+        double scratch[96];
         float src[96]={0},dst[96],scores[2];
         const row rows[]={{x,3*stride,3*stride},{x,3*stride,3*stride}};
         src[32]=-1;
@@ -18,8 +20,9 @@ int main(void) {
         qDecodeSIMD(dst,x,3,w);
         assert(dst[0]==0 && dst[80]==0);
         assert(dst[32]<-0.99f && dst[48]>0.86f);
-        assert(qBatchSIMD(scores,rows,src,3,2,w));
-        assert(qBatchSIMD(scores,rows,src,3,1,w));
+        assert(qBatchSIMD(scores,rows,src,2,w,scratch));
+        assert(qBatchSIMD(scores,rows,src,2,w,0));
+        assert(qBatchSIMD(scores,rows,src,1,w,0));
         assert(scores[0]==scores[1] && scores[0]>1.86f);
         for (int op=0;op<=6;op++) {
             double result[3]={0};
@@ -37,9 +40,21 @@ int main(void) {
             }
 #endif
         }
+        qNormalizeSIMD(dst,x,3,w,.5);
+        qAxpySIMD(dst,x,3,w,-.5);
+        assert(dst[32]==0);
+        qScaleSIMD(x,3,stride,2);
+        assert(qExtremaSIMD(dst,x,3,w));
+        assert(dst[0]<-1.9f && dst[1]>1.7f);
+        assert(isfinite(qSumSIMD(x,3,w)));
+
         src[33]=INFINITY;
         assert(!qEncodeSIMD(x,src,3,w));
-        assert(!qBatchSIMD(scores,rows,src,3,2,w));
-        assert(!qBatchSIMD(scores,rows,src,3,1,w));
+        x[1]=0x7c;
+        assert(!qExtremaSIMD(dst,x,3,w));
+        assert(isnan(qSumSIMD(x,3,w)));
+        assert(!qBatchSIMD(scores,rows,src,2,w,scratch));
+        assert(!qBatchSIMD(scores,rows,src,2,w,0));
+        assert(!qBatchSIMD(scores,rows,src,1,w,0));
     }
 }

@@ -83,7 +83,7 @@ func checkGGMLValue(t *testing.T, w, i int, want, got float32) {
 func TestQParity(t *testing.T) {
 	r := rand.New(rand.NewPCG(61, 23))
 	for _, w := range []int{4, 8} {
-		for blocks := 1; blocks <= 65; blocks++ {
+		for blocks := 1; blocks <= 97; blocks++ {
 			n := blocks * 32
 			src := make([]float32, n)
 			for b := range blocks {
@@ -163,10 +163,14 @@ func TestQSpecial(t *testing.T) {
 	for _, w := range []int{4, 8} {
 		stride := 2 + 4*w
 		b := qBlocks{make([]byte, 2*stride)}
+		at := Q4(b).At
+		if w == 8 {
+			at = Q8(b).At
+		}
 		var v [64]float32
 		v[0], v[33] = 1, float32(math.Inf(-1))
 		b.encode(v[:], w)
-		assert.Positive(t, b.at(0, w))
+		assert.Positive(t, at(0))
 		require.Equal(t, uint16(0x7e00), binary.LittleEndian.Uint16(b.data[stride:]))
 		assert.Equal(t, make([]byte, stride-2), b.data[stride+2:])
 		assert.False(t, b.equal(b.data, w))
@@ -174,14 +178,14 @@ func TestQSpecial(t *testing.T) {
 		b.encode(v[:], w)
 		// An infinite scale with a zero code produces a NaN, even in
 		// reductions where multiplying a final block sum would hide it.
-		assert.True(t, math.IsInf(float64(b.at(33, w)), 1))
-		assert.True(t, math.IsNaN(float64(b.at(32, w))))
+		assert.True(t, math.IsInf(float64(at(33)), 1))
+		assert.True(t, math.IsNaN(float64(at(32))))
 		d, n, _ := b.reduce(nil, v[:], w, qDotNorm32)
 		assert.True(t, math.IsNaN(d) && math.IsNaN(n))
 		assert.True(t, math.IsNaN(b.norm(w)))
 		v[33] = 0x1p-130
 		b.encode(v[:], w)
-		assert.Zero(t, b.at(33, w))
+		assert.Zero(t, at(33))
 		clear(v[:])
 		b.encode(v[:], w)
 		v[1] = 3
@@ -194,7 +198,7 @@ func TestQArithmetic(t *testing.T) {
 	r := rand.New(rand.NewPCG(72, 42))
 	for _, w := range []int{4, 8} {
 		stride := 2 + 4*w
-		for blocks := 1; blocks <= 65; blocks++ {
+		for blocks := 1; blocks <= 97; blocks++ {
 			x, y := make([]byte, blocks*stride+1)[1:], make([]byte, blocks*stride+3)[3:]
 			q := make([]float32, blocks*32+1)[1:]
 			for i := range q {
@@ -226,10 +230,16 @@ func TestQArithmetic(t *testing.T) {
 }
 
 func checkQBatch[V Vector](t *testing.T, x, y V, q []float32) {
-	rows := []V{x, y, x}
-	var dst [3]float32
-	DotBatch(dst[:], rows, q)
-	assert.Equal(t, [3]float32{x.Dot32(q), y.Dot32(q), x.Dot32(q)}, dst)
+	var rows [33]V
+	var dst, want [33]float32
+	for i := range rows {
+		rows[i] = [2]V{x, y}[i%2]
+		want[i] = rows[i].Dot32(q)
+	}
+	for _, n := range []int{3, len(rows)} {
+		DotBatch(dst[:n], rows[:n], q)
+		assert.Equal(t, want[:n], dst[:n])
+	}
 }
 
 func FuzzQ(f *testing.F) {
@@ -245,6 +255,10 @@ func FuzzQ(f *testing.F) {
 		}
 		for _, w := range []int{4, 8} {
 			x := qBlocks{make([]byte, 3*(2+w*4))}
+			at := Q4(x).At
+			if w == 8 {
+				at = Q8(x).At
+			}
 			ref := make([]byte, len(x.data))
 			qEncode(ref, v[:], w)
 			x.encode(v[:], w)
@@ -252,8 +266,62 @@ func FuzzQ(f *testing.F) {
 			var dst [96]float32
 			x.decode(dst[:], w)
 			for i, d := range dst {
-				checkGGMLValue(t, w, i, x.at(i, w), d)
+				checkGGMLValue(t, w, i, at(i), d)
 			}
 		}
 	})
+}
+
+func TestQBatchStorage(t *testing.T) {
+	const n = 3072
+	q := make([]float32, n)
+	for i := range q {
+		q[i] = float32(i%23) - 11
+	}
+	a, b := NewQ4(n), NewQ8(n)
+	a.Encode(q)
+	b.Encode(q)
+	var x [32]Q4
+	var y [32]Q8
+	for i := range x {
+		x[i], y[i] = a, b
+	}
+	var out [32]float32
+	require.Zero(t, testing.AllocsPerRun(10, func() {
+		DotBatch(out[:], x[:], q)
+		DotBatch(out[:], y[:], q)
+	}))
+	// The prepared path must still fall back on nonfinite input.
+	q[n-1] = float32(math.NaN())
+	DotBatch(out[:], x[:], q)
+	assert.True(t, math.IsNaN(float64(out[31])))
+	DotBatch(out[:], y[:], q)
+	assert.True(t, math.IsNaN(float64(out[31])))
+}
+
+// A reciprocal that overflows forces zero codes (8 for Q4). The next
+// representable scale still has a finite reciprocal, even though both
+// scales round to zero in binary16.
+func TestQReciprocalBoundary(t *testing.T) {
+	for _, w := range []int{4, 8} {
+		divisor, zero, full := float32(8), byte(8), byte(0)
+		if w == 8 {
+			divisor, zero, full = 127, 0, 127
+		}
+		var src [96]float32
+		for j := range 3 {
+			d := math.Float32frombits(math.Float32bits(0x1p-128) + uint32(j) - 1)
+			src[j*32] = d * divisor
+		}
+		stride := 2 + w*4
+		b := qBlocks{make([]byte, 3*stride)}
+		b.encode(src[:], w)
+		for j, want := range []byte{zero, zero, full} {
+			code := b.data[j*stride+2]
+			if w == 4 {
+				code &= 15
+			}
+			assert.Equal(t, want, code, "Q%d block %d", w, j)
+		}
+	}
 }

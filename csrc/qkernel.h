@@ -27,15 +27,15 @@ INLINE float first(const float *x,uints a,uints b,unsigned peak) {
 #endif
 }
 
-INLINE packed quantize(values a,int w) {
+INLINE ints quantize(values a,int w) {
     if (w==4) {
         ints v=__builtin_convertvector(a+8.5f,ints);
-        return __builtin_convertvector(__builtin_elementwise_min(v,(ints)15),packed);
+        return __builtin_elementwise_min(v,(ints)15);
     }
     // roundf ties away from zero. Adding the predecessor of 0.5
     // keeps the predecessor of 0.5 itself from rounding up to 1.
     values bias=(values)(((uints)a&0x80000000u)|0x3effffffu);
-    return __builtin_convertvector(__builtin_convertvector(a+bias,ints),packed);
+    return __builtin_convertvector(a+bias,ints);
 }
 
 INLINE long encode(uint8_t *dst,const float *x,long n,int w) {
@@ -46,18 +46,25 @@ INLINE long encode(uint8_t *dst,const float *x,long n,int w) {
         uints u=(uints)a&0x7fffffff,v=(uints)b&0x7fffffff;
         unsigned peak=__builtin_reduce_max(__builtin_elementwise_max(u,v));
         if (peak>=0x7f800000u) return 0;
-        float d=w==4 ? first(x,u,v,peak)/-8 : __builtin_bit_cast(float,peak)/127;
-        float id=d ? 1.0f/d : 0;
-        if (__builtin_isinf(id)) id=0;
-        _Float16 h=d;
-        __builtin_memcpy(dst,&h,2);
-        packed lo=quantize(a*id,w),hi=quantize(b*id,w);
+        // Compute the reciprocal while Q4 resolves the first signed peak.
+        // 2^-128 is the largest binary32 value whose reciprocal overflows.
+        float d=__builtin_bit_cast(float,peak)/(w==4 ? 8 : 127);
+        float id=d>0x1p-128f ? 1.0f/d : 0;
         if (w==4) {
-            packed p=lo|(hi<<4);
+            d=first(x,u,v,peak)/-8;
+            id=__builtin_copysignf(id,d);
+        }
+        _Float16 scale16=d;
+        __builtin_memcpy(dst,&scale16,2);
+        ints lo=quantize(a*id,w),hi=quantize(b*id,w);
+        if (w==4) {
+            // Pair positions i and i+16 before narrowing once.
+            packed p=__builtin_convertvector(lo|(hi<<4),packed);
             __builtin_memcpy(dst+2,&p,16);
         } else {
-            __builtin_memcpy(dst+2,&lo,16);
-            __builtin_memcpy(dst+18,&hi,16);
+            packed l=__builtin_convertvector(lo,packed),h=__builtin_convertvector(hi,packed);
+            __builtin_memcpy(dst+2,&l,16);
+            __builtin_memcpy(dst+18,&h,16);
         }
     }
     return 1;
@@ -65,9 +72,26 @@ INLINE long encode(uint8_t *dst,const float *x,long n,int w) {
 
 INLINE void decode(float *dst,const uint8_t *x,long n,int w) {
     for (long i=0;i<n;i++,x+=4*w+2,dst+=32) {
-        codes a=unpack(x,w);
         float d=scale(x);
-        values lo=__builtin_convertvector(a.lo,values)*d,hi=__builtin_convertvector(a.hi,values)*d;
+        values lo,hi;
+#ifdef __AVX512F__
+        if (w==4) {
+            // Scale the sixteen possible values once. VPERMPS uses
+            // only the low four bits of each lane as the lookup index.
+            const values table={-8,-7,-6,-5,-4,-3,-2,-1,0,1,2,3,4,5,6,7};
+            packed p;
+            __builtin_memcpy(&p,x+2,16);
+            uints ix=__builtin_convertvector(p,uints);
+            values lut=table*d;
+            lo=_mm512_permutexvar_ps((__m512i)ix,lut);
+            hi=_mm512_permutexvar_ps((__m512i)(ix>>4),lut);
+        } else
+#endif
+        {
+            codes a=unpack(x,w);
+            lo=__builtin_convertvector(a.lo,values)*d;
+            hi=__builtin_convertvector(a.hi,values)*d;
+        }
         __builtin_memcpy(dst,&lo,64);
         __builtin_memcpy(dst+16,&hi,64);
     }
@@ -79,24 +103,63 @@ INLINE wide query(const float *p) {
     return __builtin_convertvector(a,wide);
 }
 
-// Contraction is confined to mixed reductions. In particular, encoding
+#ifdef __AVX512F__
+// Load only the bytes needed for one vector of doubles.
+INLINE parts packed8(const uint8_t *x) {
+    typedef uint8_t bytes8 __attribute__((ext_vector_type(8)));
+    bytes8 a;
+    __builtin_memcpy(&a,x,8);
+    return __builtin_convertvector(a,parts);
+}
+
+INLINE wide signed8(const uint8_t *x) {
+    typedef int8_t bytes8 __attribute__((ext_vector_type(8)));
+    bytes8 a;
+    __builtin_memcpy(&a,x,8);
+    return __builtin_convertvector(a,wide);
+}
+#endif
+
+// Contraction is confined to reductions. In particular, encoding
 // must round the product before adding the GGML decision bias.
-INLINE wide addBlock(wide sum,codes a,double d,wide p,wide r,wide s,wide t) {
+INLINE wide addBlock(wide sum,const uint8_t *x,int w,wide p,wide r,wide s,wide t,acc *xx) {
 #pragma clang fp contract(fast)
-    wide c=__builtin_convertvector(a.lo.lo,wide)*p+__builtin_convertvector(a.lo.hi,wide)*r;
-    wide e=__builtin_convertvector(a.hi.lo,wide)*s+__builtin_convertvector(a.hi.hi,wide)*t;
-    return sum+(c+e)*d;
+    double d=scale(x);
+    wide a,b,c,e;
+#ifdef __AVX512F__
+    // Widen each packed byte once. Its two nibbles line up with
+    // query lanes 16 elements apart, with no cross-lane shuffles.
+    if (w==4) {
+        parts u=packed8(x+2),v=packed8(x+10);
+        a=__builtin_convertvector((u&15)-8,wide);
+        b=__builtin_convertvector((v&15)-8,wide);
+        c=__builtin_convertvector((u>>4)-8,wide);
+        e=__builtin_convertvector((v>>4)-8,wide);
+    } else {
+        a=signed8(x+2);
+        b=signed8(x+10);
+        c=signed8(x+18);
+        e=signed8(x+26);
+    }
+    if (xx) *xx+=((a*a+b*b)+(c*c+e*e))*(d*d);
+#else
+    codes k=unpack(x,w);
+    a=__builtin_convertvector(k.lo.lo,wide);
+    b=__builtin_convertvector(k.lo.hi,wide);
+    c=__builtin_convertvector(k.hi.lo,wide);
+    e=__builtin_convertvector(k.hi.hi,wide);
+    if (xx) *xx+=dot(k,k)*(d*d);
+#endif
+    return sum+((a*p+b*r)+(c*s+e*t))*d;
 }
 
 INLINE double mixed(double *out,const uint8_t *x,const float *q,long n,int w,int op) {
+#pragma clang fp contract(fast)
     wide xy=0,yy=0;
     acc xx=0;
     for (long i=0;i<n;i++,x+=4*w+2,q+=32) {
-        codes a=unpack(x,w);
-        double d=scale(x);
         wide p=query(q),r=query(q+8),s=query(q+16),t=query(q+24);
-        xy=addBlock(xy,a,d,p,r,s,t);
-        if (op) xx+=dot(a,a)*(d*d);
+        xy=addBlock(xy,x,w,p,r,s,t,op?&xx:0);
         if (op==2) yy+=(p*p+r*r)+(s*s+t*t);
     }
     if (op) {
@@ -108,16 +171,34 @@ INLINE double mixed(double *out,const uint8_t *x,const float *q,long n,int w,int
 
 INLINE void score(double *out,const uint8_t *x,const void *y,long n,int w,int op) {
     if (op==0) out[0]=mixed(out,x,y,n,w,0);
-    else if (op<3) out[0]=mixed(out,x,y,n,w,op);
+    else if (op==1) out[0]=mixed(out,x,y,n,w,1);
+    else if (op==2) out[0]=mixed(out,x,y,n,w,2);
     else pairs(out,x,y,n,w,op);
 }
 
 typedef struct { const uint8_t *data; long len,cap; } row;
-INLINE long batch(float *out,const row *rows,const float *q,long n,long count,int w) {
+INLINE long batch(float *out,const row *rows,const float *q,long n,long count,int w,double *scratch) {
     long i=0;
 #ifdef __AVX512F__
-    // Q4 benefits from sharing the widened query across two rows.
-    // Keep the larger Q8 payloads in a single sequential stream.
+    // Widen a bounded query once. Keep each row sequential so the
+    // hardware prefetcher sees one stream even on large scans.
+    if (scratch) {
+        for (long j=0;j<n*32;j++) scratch[j]=q[j];
+        for (;i<count;i++) {
+            const uint8_t *x=rows[i].data;
+            wide sum=0;
+            for (long j=0;j<n;j++,x+=4*w+2) {
+                wide lanes[4];
+                __builtin_memcpy(lanes,scratch+j*32,sizeof(lanes));
+                sum=addBlock(sum,x,w,lanes[0],lanes[1],lanes[2],lanes[3],0);
+            }
+            double v=total(sum);
+            if (!__builtin_isfinite(v)) return 0;
+            out[i]=v;
+        }
+        return 1;
+    }
+    // Small batches can share query registers across two Q4 rows.
     if (w==4) {
         for (;i+1<count;i+=2) {
             wide a=0,b=0;
@@ -125,8 +206,8 @@ INLINE long batch(float *out,const row *rows,const float *q,long n,long count,in
             for (long j=0;j<n;j++,u+=4*w+2,v+=4*w+2) {
                 const float *f=q+j*32;
                 wide p=query(f),r=query(f+8),s=query(f+16),t=query(f+24);
-                a=addBlock(a,unpack(u,w),scale(u),p,r,s,t);
-                b=addBlock(b,unpack(v,w),scale(v),p,r,s,t);
+                a=addBlock(a,u,w,p,r,s,t,0);
+                b=addBlock(b,v,w,p,r,s,t,0);
             }
             double x=total(a),y=total(b);
             if (!__builtin_isfinite(x+y)) return 0;

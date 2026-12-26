@@ -26,7 +26,21 @@ func qReduceNative(out, x, y unsafe.Pointer, n, w, op int) {
 }
 func qBatchNative(dst, rows, q unsafe.Pointer, n, count, w int) int {
 	if dotProd {
-		return qBatchSIMDWide(dst, rows, q, n, count, w)
+		if count >= 32 && n <= qBatchMax/QBlockSize {
+			return qBatchPrepared(dst, rows, q, count, w)
+		}
+		return qBatchSIMDWide(dst, rows, q, count, w, nil)
 	}
-	return qBatchSIMD(dst, rows, q, n, count, w)
+	return qBatchSIMD(dst, rows, q, count, w, nil)
+}
+
+// Keep the widened query on the stack and leave room for the row in L1.
+const qBatchMax = 3072
+
+func qBatchPrepared(dst, rows, q unsafe.Pointer, count, w int) int {
+	// Avoid a split cache-line load on every 512-bit memory operand.
+	var scratch [qBatchMax + 7]float64
+	p := unsafe.Pointer(&scratch[0])
+	p = unsafe.Add(p, -uintptr(p)&63)
+	return qBatchSIMDWide(dst, rows, q, count, w, p)
 }
