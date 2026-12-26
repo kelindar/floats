@@ -125,3 +125,34 @@ func checkCosineBatch[V Vector](t *testing.T, newV func(int, ...[]byte) V, size 
 		check(dst[i], x.Cosine32(q))
 	}
 }
+
+// Every byte exercises a pair of split-half Q4 codes. In particular,
+// two -8 codes produce a sum of squares of 128, outside signed int8.
+func TestQ4Pairs(t *testing.T) {
+	var rows [256]Q4
+	var scores [256]float32
+	var query [32]float32
+	query[0], query[16] = 3, -4
+	for i := range rows {
+		x := NewQ4(32)
+		rows[i] = x
+		raw := x.Bytes()
+		binary.LittleEndian.PutUint16(raw, 0xbc00) // -1
+		for j := range raw[2:] {
+			raw[2+j] = byte(i)
+		}
+	}
+	CosineBatch(scores[:], rows[:], query[:])
+	for i, x := range rows {
+		a, b := float64(8-i%16), float64(8-i/16)
+		dot, norm := x.DotNorm32(query[:])
+		wantDot, wantNorm := 3*a-4*b, 16*(a*a+b*b)
+		require.Equal(t, float32(wantDot), dot)
+		require.Equal(t, float32(wantNorm), norm)
+		if wantNorm == 0 {
+			require.True(t, math.IsNaN(float64(scores[i])))
+			continue
+		}
+		require.InDelta(t, wantDot/(5*math.Sqrt(wantNorm)), scores[i], 1e-7)
+	}
+}

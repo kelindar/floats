@@ -158,9 +158,25 @@ INLINE wide addBlock(wide sum,const uint8_t *x,int w,wide p,wide r,wide s,wide t
     double d=scale(x);
     wide a,b,c,e;
 #ifdef __AVX512F__
-    // Widen each packed byte once. Its two nibbles line up with
-    // query lanes 16 elements apart, with no cross-lane shuffles.
-    if (w==4) {
+    if (w==4 && xx) {
+        // Each nibble indexes (code-8)^2. Two squares fit in one
+        // unsigned byte, including the pair (-8,-8).
+        __m128i lut=_mm_setr_epi8(64,49,36,25,16,9,4,1,0,1,4,9,16,25,36,49);
+        packed u;
+        __builtin_memcpy(&u,x+2,16);
+        packed lo=u&15,hi=u>>4;
+        __m128i squares=_mm_add_epi8(_mm_shuffle_epi8(lut,(__m128i)lo),
+                                     _mm_shuffle_epi8(lut,(__m128i)hi));
+        __m128i sums=_mm_sad_epu8(squares,_mm_setzero_si128());
+        *xx+=_mm512_cvtepi32_pd(_mm256_zextsi128_si256(sums))*(d*d);
+        // Clang shares the nibble extraction with the lookup above.
+        codes k=unpack(x,4);
+        a=__builtin_convertvector(k.lo.lo,wide);
+        b=__builtin_convertvector(k.lo.hi,wide);
+        c=__builtin_convertvector(k.hi.lo,wide);
+        e=__builtin_convertvector(k.hi.hi,wide);
+    } else if (w==4) {
+        // Dot alone can widen directly without cross-lane shuffles.
         parts u=packed8(x+2),v=packed8(x+10);
         a=__builtin_convertvector((u&15)-8,wide);
         b=__builtin_convertvector((v&15)-8,wide);
@@ -171,12 +187,7 @@ INLINE wide addBlock(wide sum,const uint8_t *x,int w,wide p,wide r,wide s,wide t
         b=signed8(x+10);
         c=signed8(x+18);
         e=signed8(x+26);
-    }
-    if (xx) {
-        // Integer squares and their sums are exact. Use a longer FMA
-        // chain for Q8, which has fewer unpacking dependencies.
-        wide squares=w==8?a*a+(b*b+(c*c+e*e)):(a*a+b*b)+(c*c+e*e);
-        *xx+=squares*(d*d);
+        if (xx) *xx+=(a*a+(b*b+(c*c+e*e)))*(d*d);
     }
 #else
     codes k=unpack(x,w);

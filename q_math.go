@@ -36,6 +36,33 @@ func qReduce(x, y []byte, q []float32, w, op int) (xy, xx, yy float64) {
 	for j := 0; j < len(x); j += stride {
 		b := x[j : j+stride]
 		s := float64(qScale(b))
+		if op == qDotNorm32 && !math.IsInf(s, 0) {
+			// For finite scales, accumulate exact code squares without
+			// testing the operation or scaling individual query terms.
+			var d float64
+			var squares int
+			query := q[:32]
+			add := func(code int, v float32) {
+				d += float64(code) * float64(v)
+				squares += code * code
+			}
+			if w == 4 {
+				for i, c := range b[2:18] {
+					add(int(c&15)-8, query[i])
+				}
+				for i, c := range b[2:18] {
+					add(int(c>>4)-8, query[16+i])
+				}
+			} else {
+				for i, c := range b[2:34] {
+					add(int(int8(c)), query[i])
+				}
+			}
+			xy += s * d
+			xx += s * s * float64(squares)
+			q = q[32:]
+			continue
+		}
 		if op <= qCosine32 {
 			var d, n float64
 			// Fold finite scales into the block result. Infinite scales
