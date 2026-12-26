@@ -1,8 +1,6 @@
 #include "lm_base.h"
 
-#if defined(__AVX512F__)
-#define WIDTH 16
-#elif defined(__aarch64__)
+#ifdef __aarch64__
 #define WIDTH 4
 #else
 #define WIDTH 8
@@ -16,9 +14,7 @@ typedef uint16_t pairs __attribute__((ext_vector_type(WIDTH/2)));
 typedef uint8_t packed __attribute__((ext_vector_type(WIDTH/2)));
 
 INLINE indices bins8(const uint32_t *table,indices ix) {
-#if defined(__AVX512F__)
-    return (indices)_mm512_i32gather_epi32((__m512i)ix,table,4);
-#elif defined(__aarch64__)
+#ifdef __aarch64__
     return (indices){table[ix[0]],table[ix[1]],table[ix[2]],table[ix[3]]};
 #else
     return (indices)_mm256_i32gather_epi32((const int*)table,(__m256i)ix,4);
@@ -26,9 +22,7 @@ INLINE indices bins8(const uint32_t *table,indices ix) {
 }
 
 INLINE indices bins4(const uint32_t *table,indices ix) {
-#if defined(__AVX512F__)
-    return (indices)_mm512_permutexvar_epi32((__m512i)ix,_mm512_loadu_si512(table));
-#elif defined(__aarch64__)
+#ifdef __aarch64__
     indices offsets=ix*0x04040404u+0x03020100u;
     return (indices)vqtbl4q_u8(vld1q_u8_x4((const uint8_t*)table),(uint8x16_t)offsets);
 #else

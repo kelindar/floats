@@ -13,6 +13,49 @@ affected timings, especially the portable run. Small differences between
 formats or runs are inconclusive. All LM cases reported zero median
 allocations per operation.
 
+## Encoding, decoding and compressed search
+
+These paired results use commit `69281f8` as the baseline. Both builds
+used the same Gaussian inputs and preallocated buffers on the EPYC 9V74.
+The hot measurements are median thread CPU times over 39 samples with
+256 calls per batch, using kelindar/bench on one logical CPU. Each
+operation measured zero allocations. Times are nanoseconds per row.
+
+| 1,536 dimensions | Before | After | Speedup |
+| --- | ---: | ---: | ---: |
+| AVX-512 LMFP4 Encode | 752.1 | 627.4 | 1.20× |
+| AVX-512 LMFP4 Decode | 127.4 | 101.1 | 1.26× |
+| AVX-512 LMFP8 Encode | 1502.9 | 960.9 | 1.56× |
+| AVX-512 LMFP8 Decode | 289.1 | 142.6 | 2.03× |
+| AVX-512 LMFP8 Dot | 539.9 | 243.2 | 2.22× |
+| AVX-512 LMFP8 Cosine | 944.7 | 579.1 | 1.63× |
+| AVX-512 LMFP8 Norm | 454.2 | 293.5 | 1.55× |
+| AVX-512 LMFP8 DistanceSquared | 910.1 | 544.7 | 1.67× |
+| AVX-512 MXFP8 Decode | 195.0 | 174.9 | 1.12× |
+| Portable LMFP4 Encode | 14183.2 | 9275.5 | 1.53× |
+| Portable LMFP4 Decode | 3623.3 | 1729.0 | 2.10× |
+| Portable LMFP4 DotNorm32 | 8489.1 | 2763.7 | 3.07× |
+| Portable LMFP4 Cosine32 | 5822.6 | 2088.8 | 2.79× |
+| Portable LMFP8 Encode | 13846.5 | 8433.8 | 1.64× |
+| Portable LMFP8 Decode | 3367.0 | 1870.5 | 1.80× |
+| Portable LMFP8 DotNorm32 | 7486.4 | 2590.2 | 2.89× |
+| Portable LMFP8 Cosine32 | 7223.7 | 2814.0 | 2.57× |
+
+A separate 64 MiB sequential scan used the same LMFP8 bytes in both
+builds and one compressed query. Median wall times across 41 samples
+fell from 640 to 286 ns/row for Dot (3.50 M rows/s, 5.39 GB/s) and
+from 1,037 to 626 ns/row for Cosine (1.60 M rows/s, 2.46 GB/s).
+These are descriptive medians on a shared host. The benchmark's
+confidence checks were inconclusive.
+
+The baseline already used VBMI for float32 queries. Hot LMFP8 Dot32
+and Cosine32 were 13% and 9% lower in throughput in the first run,
+then within 1% of baseline in a 71-sample repeat on another logical
+CPU. Scan DotNorm32 took 466 vs 470 ns/row. There was no clear
+improvement for native mixed search. MXFP8 now expands a complete
+32-value block together. Repeat decode speedups ranged from 1.07×
+to 1.13× at 384, 768, 1,536 and 3,072 dimensions.
+
 ## LMFP8 mixed search with AVX-512 VBMI
 
 For an LMFP8 row, the optimized path looks up 64 indices at once. It uses

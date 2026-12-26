@@ -7,4 +7,10 @@ package floats
 import "unsafe"
 
 //go:noescape
-func lmMixed8VBMI(out unsafe.Pointer, x unsafe.Pointer, q unsafe.Pointer, table unsafe.Pointer, n int, op int)
+func lmDecode8VBMI(dst unsafe.Pointer, x unsafe.Pointer, table unsafe.Pointer, n int, scale float32)
+
+//go:noescape
+func lmSearch8VBMI(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, table unsafe.Pointer, n int, op int)
+
+//go:noescape
+func lmDecode4VBMI(dst unsafe.Pointer, x unsafe.Pointer, book unsafe.Pointer, n int, scale float32)

@@ -145,6 +145,7 @@ func TestLMCodebooks(t *testing.T) {
 		if x.w == 8 {
 			cuts = lmCuts8[:]
 		}
+		assert.Equal(t, byte(len(book)/2-1), x.code(math.Float32frombits(1<<31)))
 		for i, c := range book {
 			assert.Equal(t, c, -book[len(book)-1-i])
 			assert.Equal(t, byte(i), x.code(c))
@@ -285,6 +286,12 @@ func TestLMSpecial(t *testing.T) {
 		src[16] = -math.MaxFloat32
 		x.Bytes()[16*x.w/8] = x.data[0]
 		assert.Zero(t, x.Dot32(src[:]))
+		src[0], src[32] = math.Float32frombits(0x7fc00001), math.Float32frombits(0x7fc00002)
+		dot, norm2 := x.DotNorm32(src[:])
+		assert.True(t, math.IsNaN(float64(dot)))
+		assert.True(t, norm2 > 0)
+		assert.True(t, math.IsNaN(float64(x.Dot32(src[:]))))
+		assert.True(t, math.IsNaN(float64(x.Cosine32(src[:]))))
 		x.Scale(float32(math.Inf(1)))
 		assert.True(t, math.IsNaN(float64(x.cosine(x))))
 	}

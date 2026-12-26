@@ -59,7 +59,7 @@ int main(void) {
                 switch (m%3) {
                     case 0: int8Score(out,x,q,n,op); break;
                     case 1: lmSearch8Wide(out,x,(const uint8_t*)q,book,n,op); break;
-                    case 2: lmMixed8VBMI(out,x,q,planes,n,op); break;
+                    case 2: lmSearch8VBMI(out,x,q,planes,n,op); break;
                 }
                 total+=out[0]+out[1]+out[2];
             }

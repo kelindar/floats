@@ -353,7 +353,9 @@ index. The [generator](testdata/lloyd/main.go) computes Gaussian cell
 means in float64, mirrors the positive half and stops when the largest
 centroid update is below `1e-12`. Run `go generate ./...` to reproduce
 the tables and gocc kernels. Encoding uses float32 midpoints and chooses
-the lower index on ties, including zero.
+the lower index on ties, including zero. The AVX-512 encoder uses a
+polynomial to locate a candidate midpoint, then compares the normalized
+input against the original table to resolve the index exactly.
 
 The scale is the larger of RMS and the absolute peak divided by 5.5
 for LMFP4 or 4.6 for LMFP8. The peak guard limits the effect of outliers
@@ -366,12 +368,13 @@ and marks the whole row with a NaN scale.
 LM dot products apply scales after accumulation. Cosine cancels the
 magnitudes while preserving signs. Tiny scales use decoded rounding when
 subnormals are possible. Distance subtracts decoded values before squaring.
-AVX-512 looks up LMFP4 in one register. For LMFP8 it folds the symmetric
-table into eight registers and restores signs after lookup. On AVX-512
-VBMI processors, LMFP8 `Dot32`, `DotNorm32` and `Cosine32` reconstruct
-64 values at a time using byte lookups when the 16-element SIMD prefix
-is a multiple of 64. Other lengths use the previous lookup. AVX2 and
-ARM64 NEON have separate kernels. See [timings and scan bandwidth](bench/search/LM.md).
+AVX-512 looks up LMFP4 in one register. With VBMI, decode scales the
+16 centroids once before unpacking the indices. LMFP8 decode and search
+use byte lookups for 64 values at a time when VBMI is available and
+the 16-element SIMD prefix is a multiple of 64. Otherwise the AVX-512
+path folds the symmetric table into eight registers and restores signs
+after lookup. AVX2 and ARM64 NEON have separate kernels.
+See [timings and scan bandwidth](bench/search/LM.md).
 
 </details>
 

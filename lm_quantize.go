@@ -18,12 +18,13 @@ func (x lm) Encode(src []float32) {
 
 func lmStats(src []float32, sums *[8]float64) float32 {
 	n, peak := lmStatsVector(src, sums)
+	bits := math.Float32bits(peak)
 	for i := n; i < len(src); i++ {
 		v := float64(src[i])
 		sums[i&7] += v * v
-		peak = max(peak, float32(math.Abs(v)))
+		bits = max(bits, math.Float32bits(src[i])&0x7fffffff)
 	}
-	return peak
+	return math.Float32frombits(bits)
 }
 
 // RMS fits the Gaussian tables. A peak guard limits clipping when a
@@ -63,41 +64,39 @@ func (x lm) chooseScale(sums [8]float64, peak float32) float32 {
 // Decision boundaries are rounded once to float32. Ties select the
 // lower index, including both signs of zero.
 func (x lm) code(v float32) byte {
-	// Reflect negatives around the middle pair. On the positive side
-	// use the predecessor to make the same inclusive lookup resolve ties.
-	bits := math.Float32bits(v) & 0x7fffffff
-	if v > 0 {
-		bits--
-	}
-	a := math.Float32frombits(bits)
-	var entry uint32
 	if x.w == 4 {
-		entry = lmBins4[min(int(a*4), 15)]
-	} else {
-		entry = lmBins8[min(int(a*64), 319)]
+		return lmCode(v, lmBins4[:], 4, 15)
 	}
-	idx := byte(entry >> 24)
-	if bits&0xffffff < entry&0xffffff {
-		idx--
-	}
-	if v <= 0 {
-		return idx ^ byte(1<<x.w-1)
-	}
-	return idx
+	return lmCode(v, lmBins8[:], 64, 255)
+}
+
+func lmCode(v float32, bins []uint32, step float32, mask byte) byte {
+	// Negative values and both zeros select the reflected half of the
+	// table. Positive values use their predecessor for lower-index ties.
+	raw := math.Float32bits(v)
+	negative := (raw | (raw - 1)) >> 31
+	bits := raw&0x7fffffff - (1 - negative)
+	entry := bins[min(int(math.Float32frombits(bits)*step), len(bins)-1)]
+
+	// The low 24 bits store the cut. A borrow decrements the index.
+	borrow := (bits&0xffffff - entry&0xffffff) >> 31
+	return byte((entry>>24)-borrow) ^ (byte(-negative) & mask)
 }
 
 func (x lm) pack(src []float32, s float32) {
 	i := lmEncodeVector(x.data, src, s, x.w)
 	if x.w == 4 {
 		for ; i+1 < len(src); i += 2 {
-			x.data[i/2] = x.code(src[i]/s) | x.code(src[i+1]/s)<<4
+			lo := lmCode(src[i]/s, lmBins4[:], 4, 15)
+			hi := lmCode(src[i+1]/s, lmBins4[:], 4, 15)
+			x.data[i/2] = lo | hi<<4
 		}
 		if i < len(src) {
 			x.data[i/2] = x.code(src[i] / s)
 		}
 	} else {
 		for ; i < len(src); i++ {
-			x.data[i] = x.code(src[i] / s)
+			x.data[i] = lmCode(src[i]/s, lmBins8[:], 64, 255)
 		}
 	}
 }
@@ -111,8 +110,19 @@ func (x lm) Decode(dst []float32) {
 }
 
 func (x lm) expand(dst []float32, s float32) {
-	c := x.book()
-	for i := lmDecodeVector(dst, x.data, c, s, x.w); i < x.n; i++ {
-		dst[i] = c[x.index(i)] * s
+	i := lmDecodeVector(dst, x.data, x.book(), s, x.w)
+	if x.w == 4 {
+		for ; i+1 < x.n; i += 2 {
+			v := x.data[i/2]
+			dst[i] = lmBook4[v&15] * s
+			dst[i+1] = lmBook4[v>>4] * s
+		}
+		if i < x.n {
+			dst[i] = lmBook4[x.data[i/2]&15] * s
+		}
+	} else {
+		for ; i < x.n; i++ {
+			dst[i] = lmBook8[x.data[i]] * s
+		}
 	}
 }

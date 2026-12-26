@@ -45,50 +45,102 @@ func (x lm) reduce(y lm, q []float32, op int) (float64, float64, float64) {
 	if i == x.n {
 		return xy, xx, yy
 	}
-	// The portable mixed path can read two query values per packed byte.
-	if op == lmDot32 && !tinyX {
+
+	// A SIMD prefix ends on a byte boundary. Read pairs of nibbles
+	// together and keep the original summation order.
+	switch {
+	case tinyX || tinyY:
+		// Use the scalar loop below for the entire input.
+	case op == lmDot32:
 		if x.w == 4 {
 			for ; i+1 < x.n; i += 2 {
-				v := x.data[i/2]
-				xy += float64(lmBook4[v&15]) * float64(q[i])
-				xy += float64(lmBook4[v>>4]) * float64(q[i+1])
+				p := x.data[i/2]
+				xy += float64(lmBook4[p&15]) * float64(q[i])
+				xy += float64(lmBook4[p>>4]) * float64(q[i+1])
 			}
 		} else {
 			for ; i < x.n; i++ {
 				xy += float64(lmBook8[x.data[i]]) * float64(q[i])
 			}
 		}
+	case op <= lmCosine32:
+		if x.w == 4 {
+			for ; i+1 < x.n; i += 2 {
+				p := x.data[i/2]
+				xy, xx, yy = lmMixed(xy, xx, yy, float64(lmBook4[p&15]), float64(q[i]), op)
+				xy, xx, yy = lmMixed(xy, xx, yy, float64(lmBook4[p>>4]), float64(q[i+1]), op)
+			}
+		} else {
+			for ; i < x.n; i++ {
+				xy, xx, yy = lmMixed(xy, xx, yy, float64(lmBook8[x.data[i]]), float64(q[i]), op)
+			}
+		}
+	case x.w == 4:
+		for ; i+1 < x.n; i += 2 {
+			p := x.data[i/2]
+			u, v := float64(lmBook4[p&15]), float64(lmBook4[p>>4])
+			if op == lmNorm {
+				xx += u * u
+				xx += v * v
+				continue
+			}
+			r := y.data[i/2]
+			xy, xx, yy = lmPair(xy, xx, yy, u, float64(lmBook4[r&15]), sx, sy, op)
+			xy, xx, yy = lmPair(xy, xx, yy, v, float64(lmBook4[r>>4]), sx, sy, op)
+		}
+	default:
+		for ; i < x.n; i++ {
+			a := float64(lmBook8[x.data[i]])
+			if op == lmNorm {
+				xx += a * a
+				continue
+			}
+			xy, xx, yy = lmPair(xy, xx, yy, a, float64(lmBook8[y.data[i]]), sx, sy, op)
+		}
 	}
+
+	// The remaining input is a low nibble or a vector with a tiny scale.
 	for ; i < x.n; i++ {
 		a := float64(c[x.index(i)])
 		if tinyX {
 			a = float64(float32(a)*sx) / float64(sx)
 		}
-		if op == lmNorm {
+		switch {
+		case op == lmDot32:
+			xy += a * float64(q[i])
+		case op <= lmCosine32:
+			xy, xx, yy = lmMixed(xy, xx, yy, a, float64(q[i]), op)
+		case op == lmNorm:
 			xx += a * a
-			continue
-		}
-		var b float64
-		if op <= lmCosine32 {
-			b = float64(q[i])
-		} else {
-			b = float64(c[y.index(i)])
+		default:
+			b := float64(c[y.index(i)])
 			if tinyY {
 				b = float64(float32(b)*sy) / float64(sy)
 			}
+			xy, xx, yy = lmPair(xy, xx, yy, a, b, sx, sy, op)
 		}
-		if op == lmDistance {
-			d := float64(float32(a)*sx) - float64(float32(b)*sy)
-			xy += d * d
-			continue
-		}
-		xy += a * b
-		if op != lmDot && op != lmDot32 {
-			xx += a * a
-			if op != lmDotNorm32 {
-				yy += b * b
-			}
-		}
+	}
+	return xy, xx, yy
+}
+
+func lmMixed(xy, xx, yy, a, b float64, op int) (float64, float64, float64) {
+	xy += a * b
+	xx += a * a
+	if op == lmCosine32 {
+		yy += b * b
+	}
+	return xy, xx, yy
+}
+
+func lmPair(xy, xx, yy, a, b float64, sx, sy float32, op int) (float64, float64, float64) {
+	if op == lmDistance {
+		d := float64(float32(a)*sx) - float64(float32(b)*sy)
+		return xy + d*d, xx, yy
+	}
+	xy += a * b
+	if op == lmCosine {
+		xx += a * a
+		yy += b * b
 	}
 	return xy, xx, yy
 }

@@ -26,10 +26,14 @@ func TestLMByteLookup(t *testing.T) {
 		}
 		x.Encode(q)
 		x.Scale(-1.25)
-		scores := func(enabled bool) [4]uint32 {
+		y := x.Clone()
+		scores := func(enabled bool) [8]uint32 {
 			lmVBMI = enabled
 			d, s := x.DotNorm32(q)
-			return [4]uint32{math.Float32bits(x.Dot32(q)), math.Float32bits(d), math.Float32bits(s), math.Float32bits(x.Cosine32(q))}
+			return [8]uint32{
+				math.Float32bits(x.Dot32(q)), math.Float32bits(d), math.Float32bits(s), math.Float32bits(x.Cosine32(q)),
+				math.Float32bits(x.Dot(y)), math.Float32bits(x.Cosine(y)), math.Float32bits(x.Norm()), math.Float32bits(x.DistanceSquared(y)),
+			}
 		}
 		for k := range 12 {
 			for i := range q {

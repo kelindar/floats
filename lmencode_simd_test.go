@@ -34,7 +34,12 @@ func TestLMEncodeSIMD(t *testing.T) {
 				src = append(src, math.Nextafter32(a, -10), a, math.Nextafter32(a, 10), -a)
 			}
 			r := rand.New(rand.NewPCG(27, 63))
-			for len(src) < 4096 {
+			// Sweep between cuts too, including both ends of the
+			// AVX-512 candidate polynomials' clamped domains.
+			for i := -5120; i <= 5120; i++ {
+				src = append(src, float32(i)/1024)
+			}
+			for len(src) < 16384 {
 				src = append(src, float32(r.NormFloat64()))
 			}
 			dst := make([]byte, len(src)*w/8+2)

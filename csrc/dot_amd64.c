@@ -387,8 +387,14 @@ INLINE void mxExpand(const uint8_t *x,int e,int w,__m512 *lo,__m512 *hi) {
         unpack32(x,lo,hi);
         s=e<2 ? (e==0 ? 0x1p-128f : 0x1p-127f) : asFloat((uint32_t)(e-1)<<23);
     } else {
-        *lo=_mm512_cvtph_ps((__m256i)expand8x16(x));
-        *hi=_mm512_cvtph_ps((__m256i)expand8x16(x+16));
+        // Expand both halves of this E4M3FN block together. As in
+        // expand8x16, the intermediate binary16 values are scaled by 1/256.
+        __m512i v=_mm512_cvtepi8_epi16(_mm256_loadu_si256((const __m256i*)x));
+        __m512i mask=_mm512_set1_epi16(127);
+        __mmask32 nan=_mm512_cmpeq_epi16_mask(v&mask,mask);
+        __m512i h=(_mm512_slli_epi16(v,7)&_mm512_set1_epi16(0xbfff))^_mm512_maskz_set1_epi16(nan,0x4180);
+        *lo=_mm512_cvtph_ps(_mm512_castsi512_si256(h));
+        *hi=_mm512_cvtph_ps(_mm512_extracti64x4_epi64(h,1));
         if (e<=246) s=asFloat((uint32_t)(e+8)<<23);
         else {
             *lo*=256;
