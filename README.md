@@ -2,6 +2,7 @@
 
 <p align="center">
     <img src="https://img.shields.io/github/go-mod/go-version/kelindar/floats" alt="Go version">
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT license"></a>
     <a href="https://pkg.go.dev/github.com/kelindar/floats"><img src="https://pkg.go.dev/badge/github.com/kelindar/floats.svg" alt="Go reference"></a>
 </p>
 
@@ -155,30 +156,46 @@ editing a row independently.
 
 ## Benchmarks
 
-The following scans use one Go worker on an Intel Core i7-13700K with
-AVX2, Windows amd64 and Go 1.27.0. Each scan reads 64 MiB of encoded
-rows with 768 values per row and a float32 query. Times are medians
-of three scans, in nanoseconds per row. Both batch operations reported
-zero allocations per scan.
+[kelindar/bench](https://github.com/kelindar/bench) measured 768-dimensional
+vectors on an Intel Core i7-13700K with AVX2, Windows amd64 and Go 1.27.0.
+Both the benchmark and its reference ran with one Go worker and SIMD enabled.
 
-| Format | DotBatch (AVX2) | DotBatch (Go) | CosineBatch (AVX2) | CosineBatch (Go) |
-| --- | ---: | ---: | ---: | ---: |
-| Q8 | 110 | 607 | 136 | 433 |
-| Q4 | 103 | 530 | 129 | 466 |
-| FP16 | 75 | 309 | 138 | 569 |
-| FP8 | 86 | 313 | 158 | 563 |
-| FP4 | 57 | 338 | 143 | 625 |
+- `DotNorm32` scores one row against a float32 query. The reference calls
+  `row.Dot(query)` and `row.Dot(row)` separately.
+- `DotBatch` and `CosineBatch` score 64 rows per operation. The reference
+  loops over the same rows and calls `Dot` or `Cosine` for each one.
 
-Run the same comparison on your machine with `GOMAXPROCS=1`.
-
-```sh
-cd bench
-go run ./search -samples 7 -scans 3 -mib 64 -csv native-local.csv
-go run -tags noasm ./search -samples 7 -scans 3 -mib 64 -csv portable-local.csv
+```text
+name                 time/op      ops/s        allocs/op    vs ref
+-------------------- ------------ ------------ ------------ ------------------
+DotNorm32/FP4/768    142.7 ns     7.0M         0             ❌ -50%
+DotNorm32/FP8/768    156.7 ns     6.4M         0             ✅ +9%
+DotNorm32/FP16/768   113.6 ns     8.8M         0             ❌ -40%
+DotNorm32/Q4/768     148.4 ns     6.7M         0             ✅ +23%
+DotNorm32/Q8/768     136.8 ns     7.3M         0             ✅ +19%
+DotBatch/FP4/768     3.4 µs       293.5K       0             ❔ uncertain
+DotBatch/FP8/768     4.4 µs       226.2K       0             ❔ uncertain
+DotBatch/FP16/768    1.6 µs       643.9K       0             ✅ +40%
+DotBatch/Q4/768      6.8 µs       147.8K       0             ✅ +10%
+DotBatch/Q8/768      6.6 µs       151.7K       0             ❔ uncertain
+CosineBatch/FP4/768  9.4 µs       106.1K       0             ✅ +20%
+CosineBatch/FP8/768  10.5 µs      95.5K        0             ✅ +15%
+CosineBatch/FP16/768 7.9 µs       127.3K       0             ✅ +21%
+CosineBatch/Q4/768   8.7 µs       114.7K       0             ✅ +34%
+CosineBatch/Q8/768   8.4 µs       118.8K       0             ✅ +20%
 ```
 
-See [search benchmarks](bench/search/README.md) for other dimensions and
-[the benchmark guide](bench/README.md) for individual operations.
+Run the comparisons from the `bench` directory with `GOMAXPROCS=1`.
+The `-n` flag leaves saved results unchanged.
+
+```sh
+go run . -size 768 -bench DotNorm32 -n
+go run . -size 768 -bench DotBatch -n
+go run . -size 768 -bench CosineBatch -n
+```
+
+See [search benchmarks](bench/search/README.md) for 64 MiB scans and
+[the benchmark guide](bench/README.md) for other operations.
 
 ## Reference
 
@@ -186,3 +203,7 @@ See [search benchmarks](bench/search/README.md) for other dimensions and
 - [GGML block layout](REFERENCE.md#ggml-block-layout) and [saving and loading vectors](REFERENCE.md#save-and-load-vectors)
 - [Scalar arithmetic with Float4, Float8 and Float16](REFERENCE.md#scalars)
 - [Building and testing](REFERENCE.md#implementation-and-validation) and [migration](REFERENCE.md#migration)
+
+## License
+
+Floats is available under the [MIT license](LICENSE). Copyright © 2026 Roman Atachiants.
