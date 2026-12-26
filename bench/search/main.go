@@ -63,11 +63,14 @@ func main() {
 		bench.Run(func(b *bench.B) {
 			for _, n := range []int{384, 768, 1536, 3072} {
 				add := func(m []measurement) { cases = append(cases, m...) }
-				add(run(b, scan, n, "FP4", floats.NewFP4, n/2))
-				add(run(b, scan, n, "FP8", floats.NewFP8, n))
-				add(run(b, scan, n, "FP16", floats.NewFP16, n*2))
-				add(run(b, scan, n, "MXFP4", floats.NewMXFP4, n/2+n/floats.MXBlockSize))
-				add(run(b, scan, n, "MXFP8", floats.NewMXFP8, n+n/floats.MXBlockSize))
+
+				// Keep the same harness compilable against the one-argument
+				// constructors in the historical baseline and the variadic API.
+				add(run(b, scan, n, "FP4", func(n int) floats.FP4 { return floats.NewFP4(n) }, n/2))
+				add(run(b, scan, n, "FP8", func(n int) floats.FP8 { return floats.NewFP8(n) }, n))
+				add(run(b, scan, n, "FP16", func(n int) floats.FP16 { return floats.NewFP16(n) }, n*2))
+				add(run(b, scan, n, "MXFP4", func(n int) floats.MXFP4 { return floats.NewMXFP4(n) }, n/2+n/floats.MXBlockSize))
+				add(run(b, scan, n, "MXFP8", func(n int) floats.MXFP8 { return floats.NewMXFP8(n) }, n+n/floats.MXBlockSize))
 			}
 		}, bench.WithFile(file), bench.WithSamples(count), bench.WithDuration(4*time.Millisecond), bench.WithSeed(42))
 		if err := report(out, file, cases); err != nil {

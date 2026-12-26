@@ -6,38 +6,26 @@ import (
 	"unsafe"
 )
 
-// WrapFP16Bytes borrows native-endian binary16 words and panics on an odd
-// byte count. On amd64 and arm64 the words are little-endian and may start
-// at any byte. On other architectures provide two-byte aligned storage.
-// Use FP16.UnmarshalBinary for portable little-endian decoding.
-func WrapFP16Bytes(data []byte) FP16 {
-	if len(data)%2 != 0 {
-		panic("floats: incomplete binary16 word")
+// storage isolates the vector from any trailing bytes in a shared buffer.
+func storage(size int, src [][]byte) []byte {
+	switch len(src) {
+	case 0:
+		return make([]byte, size)
+	case 1:
+		if len(src[0]) < size {
+			panic("floats: short vector buffer")
+		}
+		return src[0][:size:size]
+	default:
+		panic("floats: expected at most one vector buffer")
 	}
-	return unsafe.Slice((*Float16)(unsafe.Pointer(unsafe.SliceData(data))), len(data)/2)
 }
 
-// WrapMXFP4Bytes borrows all packed E2M1 bytes followed by all E8M0 scales,
-// as written by MXFP4.MarshalBinary. It panics on an invalid length.
-func WrapMXFP4Bytes(data []byte) MXFP4 { return MXFP4(wrapMXBytes(data, 4)) }
-
-// WrapMXFP8Bytes borrows all E4M3FN bytes followed by all E8M0 scales,
-// as written by MXFP8.MarshalBinary. It panics on an invalid length.
-func WrapMXFP8Bytes(data []byte) MXFP8 { return MXFP8(wrapMXBytes(data, 8)) }
-
-func wrapMXBytes(data []byte, width int) mxBlocks {
-	n, ok := mxBinaryLen(len(data), width)
-	if !ok {
-		panic("floats: invalid MX payload length")
-	}
-	return splitMXBytes(data, n)
-}
-
-func splitMXBytes(data []byte, n int) mxBlocks {
+func splitMXBytes(data []byte, n int) ([]byte, []E8M0) {
 	blocks := n / MXBlockSize
 	end := len(data) - blocks
 	scales := unsafe.Slice((*E8M0)(unsafe.Pointer(unsafe.SliceData(data[end:]))), blocks)
-	return mxBlocks{Data: data[:end:end], Scales: scales}
+	return data[:end:end], scales
 }
 
 // rawBytes borrows the native representation of pointer-free elements.
@@ -65,7 +53,7 @@ func (x MXFP8) Bytes() []byte {
 }
 
 // Clone copies the packed bytes, including any unused high nibble.
-func (x FP4) Clone() FP4 { return WrapFP4(bytes.Clone(x.data), x.n) }
+func (x FP4) Clone() FP4 { return NewFP4(x.n, bytes.Clone(x.data)) }
 
 // Clone returns an independent copy of x.
 func (x FP8) Clone() FP8 { return slices.Clone(x) }
@@ -94,7 +82,7 @@ func (x FP4) Slice(start, end int) FP4 {
 	case start%2 != 0 || end%2 != 0 && end != x.n:
 		panic("floats: slice splits a packed byte")
 	}
-	return WrapFP4(x.data[start/2:], end-start)
+	return NewFP4(end-start, x.data[start/2:])
 }
 
 // Slice borrows x[start:end] with no spare capacity. Invalid bounds panic.

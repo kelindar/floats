@@ -1,6 +1,7 @@
 package floats_test
 
 import (
+	"encoding/binary"
 	"iter"
 	"math"
 	"math/rand/v2"
@@ -38,7 +39,7 @@ func TestVectors(t *testing.T) {
 	t.Run("MXFP8", func(t *testing.T) { checkVector(t, floats.NewMXFP8) })
 }
 
-func checkVector[V vector[V]](t *testing.T, newVector func(int) V) {
+func checkVector[V vector[V]](t *testing.T, newVector func(int, ...[]byte) V) {
 	const n = 96
 	x, y := newVector(n), newVector(n)
 	require.Equal(t, n, x.Len())
@@ -135,9 +136,9 @@ func checkVector[V vector[V]](t *testing.T, newVector func(int) V) {
 	}))
 }
 
-func TestWrapping(t *testing.T) {
+func TestBorrowedStorage(t *testing.T) {
 	data := []byte{0xf2, 0x41}
-	a := floats.WrapFP4(data, 3)
+	a := floats.NewFP4(3, data)
 	a.Set(0, -1)
 	assert.Equal(t, byte(0xfa), data[0])
 	a.Set(1, 2)
@@ -148,21 +149,22 @@ func TestWrapping(t *testing.T) {
 	assert.Equal(t, []byte{0xc2, 7}, data)
 	a.Bytes()[0] = 0
 	assert.Zero(t, data[0])
-	b := floats.WrapFP8(data)
+	b := floats.NewFP8(len(data), data)
 	b.Set(1, 1)
 	assert.Equal(t, byte(0x38), data[1])
 	data[0] = 0x40
 	assert.Equal(t, float32(2), b.At(0))
-	words := []uint16{0}
-	c := floats.WrapFP16(words)
+	words := make([]byte, 2)
+	c := floats.NewFP16(1, words)
 	c.Set(0, 1)
-	assert.Equal(t, uint16(0x3c00), words[0])
-	words[0] = 0xc000
+	assert.Equal(t, uint16(0x3c00), binary.NativeEndian.Uint16(words))
+	binary.NativeEndian.PutUint16(words, 0xc000)
 	assert.Equal(t, float32(-2), c.At(0))
 	var buf [32]byte
+	var buf8 [33]byte
 	scales := []floats.E8M0{128}
-	mx4 := floats.WrapMXFP4(buf[:16], scales)
-	mx8 := floats.WrapMXFP8(buf[:], scales)
+	mx4 := floats.MXFP4{Data: buf[:16], Scales: scales}
+	mx8 := floats.MXFP8{Data: buf[:], Scales: scales}
 	buf[0] = 2
 	assert.Equal(t, float32(2), mx4.At(0))
 	buf[0] = 0x38
@@ -178,14 +180,14 @@ func TestWrapping(t *testing.T) {
 	assert.Equal(t, floats.E8M0(122), scales[0])
 	assert.Panics(t, func() { floats.NewMXFP4(31) })
 	assert.Panics(t, func() { floats.NewMXFP8(33) })
-	assert.Panics(t, func() { floats.WrapMXFP4(buf[:], scales) })
-	assert.Panics(t, func() { floats.WrapMXFP8(buf[:16], scales) })
+	assert.Panics(t, func() { floats.NewMXFP4(64, buf[:]) })
+	assert.Panics(t, func() { floats.NewMXFP8(32, buf[:16]) })
 	assert.Zero(t, testing.AllocsPerRun(100, func() {
-		floats.WrapFP4(data, 3).Set(0, 1)
-		floats.WrapFP8(data).Set(0, 1)
-		floats.WrapFP16(words).Set(0, 1)
-		floats.WrapMXFP4(buf[:16], scales).At(0)
-		floats.WrapMXFP8(buf[:], scales).At(0)
+		floats.NewFP4(3, data).Set(0, 1)
+		floats.NewFP8(len(data), data).Set(0, 1)
+		floats.NewFP16(1, words).Set(0, 1)
+		floats.NewMXFP4(32, buf[:]).At(0)
+		floats.NewMXFP8(32, buf8[:]).At(0)
 	}))
 }
 
@@ -258,7 +260,7 @@ func TestScalarBits(t *testing.T) {
 
 func TestAll(t *testing.T) {
 	data := []byte{0x18, 0xfa}
-	x := floats.WrapFP4(data, 3)
+	x := floats.NewFP4(3, data)
 	seq := x.All()
 	x.Set(1, 2)
 	var got []uint32
@@ -308,7 +310,7 @@ func TestPackedExtrema(t *testing.T) {
 	for n := 1; n <= 97; n++ {
 		data := make([]byte, (n+1)/2+2)
 		data[0], data[len(data)-1] = 0x7f, 0x7f
-		x := floats.WrapFP4(data[1:], n)
+		x := floats.NewFP4(n, data[1:])
 		for code := range 16 {
 			for i := range x.Bytes() {
 				x.Bytes()[i] = byte(code * 17)

@@ -46,13 +46,13 @@ Use `MXFP4` or `MXFP8` when the range of values varies across the vector.
 Each block of 32 values shares one scale byte. For example, `FP4` rounds 8
 down to 6, while `MXFP4` can represent 8 using a block scale of 2.
 
-| Vector | Layout | Allocate | Wrap without copying | Bytes per 32 values |
-| --- | --- | --- | --- | ---: |
-| `FP16` | IEEE 754 binary16 | `NewFP16(n)` | `WrapFP16(words)` | 64 |
-| `FP8` | E4M3FN | `NewFP8(n)` | `WrapFP8(data)` | 32 |
-| `FP4` | E2M1 | `NewFP4(n)` | `WrapFP4(data, n)` | 16 |
-| `MXFP8` | E4M3FN + E8M0 | `NewMXFP8(n)` | `WrapMXFP8(data, scales)` | 33 |
-| `MXFP4` | E2M1 + E8M0 | `NewMXFP4(n)` | `WrapMXFP4(data, scales)` | 17 |
+| Vector | Layout | Allocate | Borrow bytes | Storage size | Bytes per 32 values |
+| --- | --- | --- | --- | --- | ---: |
+| `FP16` | IEEE 754 binary16 | `NewFP16(n)` | `NewFP16(n, buf)` | `SizeFP16(n)` | 64 |
+| `FP8` | E4M3FN | `NewFP8(n)` | `NewFP8(n, buf)` | `SizeFP8(n)` | 32 |
+| `FP4` | E2M1 | `NewFP4(n)` | `NewFP4(n, buf)` | `SizeFP4(n)` | 16 |
+| `MXFP8` | E4M3FN + E8M0 | `NewMXFP8(n)` | `NewMXFP8(n, buf)` | `SizeMXFP8(n)` | 33 |
+| `MXFP4` | E2M1 + E8M0 | `NewMXFP4(n)` | `NewMXFP4(n, buf)` | `SizeMXFP4(n)` | 17 |
 
 **`n` counts values.** MX lengths must be multiples of `floats.MXBlockSize`
 (32). If needed, pad both the vector and the query with zeros.
@@ -163,12 +163,32 @@ recomputes the scale of each block.
 Invalid indices, mismatched lengths, short destinations, invalid storage
 and `MinMax` on an empty vector panic. Methods check lengths before writing.
 
-## Wrap existing storage
+## Allocate or borrow storage
 
-`New` constructors allocate zero-filled storage. `Wrap` constructors borrow
-the supplied slices. Assigning a vector to another variable also shares
-storage, so writes through either view change the same data. Use `v.Clone()`
-for an independent copy, including any scales.
+The optional buffer replaces the former `Wrap` constructors. Existing
+one-argument calls still work. If you pass a constructor as a function
+value, its type now includes `...[]byte`, as in `func(int, ...[]byte) floats.FP4`.
+
+Omit the buffer for a zero-filled vector. Pass one `[]byte` to use existing
+storage without allocating, copying or clearing it. Each constructor
+borrows exactly the prefix reported by its size function. Extra bytes
+stay outside the view, so rows can share a larger buffer.
+
+```go
+const n = 768
+stride := floats.SizeMXFP4(n) // 408 bytes, including 24 scales
+buf := make([]byte, 2*stride)
+first := floats.NewMXFP4(n, buf)
+second := floats.NewMXFP4(n, buf[stride:])
+```
+
+Lengths must be nonnegative, MX lengths must be multiples of 32, and
+the byte count must fit in an `int`. Both size functions and constructors
+panic on invalid lengths. Constructors also panic on a short buffer or
+more than one buffer. An explicit `nil` has length zero.
+
+Assigning a vector shares its storage. Writes through either view change
+the same data. Use `v.Clone()` for an independent copy, including scales.
 
 `v.Slice(start, end)` borrows a range of elements. FP8 and FP16 accept any
 valid range. A nonempty FP4 range must start on an even index and end on
@@ -177,7 +197,7 @@ Invalid ranges panic.
 
 ```go
 data := []byte{0xc2, 0x07}
-v := floats.WrapFP4(data, 3) // [1, -2, 6]
+v := floats.NewFP4(3, data) // [1, -2, 6]
 v.Set(0, -1)
 fmt.Printf("% x\n", data) // ca 07
 ```
@@ -185,31 +205,18 @@ fmt.Printf("% x\n", data) // ca 07
 - **FP4** stores the even index in the low four bits of each byte. An odd
   length leaves the final high four bits unused. Reads ignore them and
   `Encode` clears them. `Bytes()` exposes the backing bytes.
-- **FP8 and FP16** wrap `[]byte` and `[]uint16`, respectively. Both support
-  indexing and slicing. For typed slices, use `floats.FP8(values8)` or
-  `floats.FP16(values16)`. `Bytes()` exposes FP16 words in native byte order.
-- **MXFP4 and MXFP8** store `Data []byte` and `Scales []floats.E8M0` separately.
-  Supply one scale per 16 bytes of MXFP4 data or 32 bytes of MXFP8 data.
-
-### Borrow a byte buffer
-
-| Format | Constructor | Buffer layout |
-| --- | --- | --- |
-| FP4 | `WrapFP4(buf, n)` | Packed payload for `n` elements. Skip the 8-byte count in serialized data. |
-| FP8 | `WrapFP8(buf)` | One byte per element |
-| FP16 | `WrapFP16Bytes(buf)` | Even length, native byte order |
-| MXFP4 | `WrapMXFP4Bytes(buf)` | All payload bytes, then all scales. Total length divisible by 17. |
-| MXFP8 | `WrapMXFP8Bytes(buf)` | All payload bytes, then all scales. Total length divisible by 33. |
-
-These views allocate nothing. The MX constructors accept the entire
-`MarshalBinary` output. FP16 can borrow serialized words directly on
-little-endian systems, including amd64 and arm64. These two architectures
-accept any byte offset. Elsewhere align FP16 to two bytes and use
-`UnmarshalBinary` on big-endian machines. Other formats require no alignment.
+- **FP8** uses one byte per element. **FP16** uses two bytes in native
+  order. For typed slices use `floats.FP8(values8)` or `floats.FP16(values16)`.
+  On amd64 and arm64, FP16 accepts any byte offset. On other architectures
+  align FP16 to two bytes. Other formats require no alignment.
+- **MXFP4 and MXFP8** store all payload bytes followed by all scale
+  bytes, matching `MarshalBinary`. For separate buffers, use
+  `floats.MXFP4{Data: data, Scales: scales}` or the equivalent MXFP8
+  literal. Supply one E8M0 scale per 16 MXFP4 or 32 MXFP8 payload bytes.
 
 Keep the buffer valid for the lifetime of every view. Finish using all
 views before unmapping memory or returning a buffer to a pool. Only use
-read operations on a read-only mapping. Invalid buffer lengths panic.
+read operations on a read-only mapping.
 
 Keep data, scales and float32 buffers disjoint. Concurrent reads are safe.
 Synchronize writes, including writes to adjacent FP4 elements that share a
@@ -234,7 +241,10 @@ a length error. The caller supplies the type and message boundary.
 | MXFP4, MXFP8 | All data bytes followed by all scale bytes |
 
 The FP4 count and MX array ordering are package serialization conventions.
-Use `Wrap` for zero-copy access to existing raw storage.
+For zero-copy access to serialized FP4, validate the element count and
+pass `buf[8:]` to `NewFP4(n, buf[8:])`. `SizeFP4(n)` excludes that header.
+FP16 can borrow serialized words directly on little-endian machines.
+Use `UnmarshalBinary` for little-endian decoding on big-endian machines.
 
 ## Scalars
 
@@ -323,7 +333,7 @@ For a nonzero finite block, the scale exponent is `max(-127, floor(log2(maxAbs))
 <details>
 <summary>Migrating from the slice API</summary>
 
-- Replace `Packed4` and `View4` with `FP4` and `WrapFP4`. Use `Encode` and `Decode` directly instead of packing intermediate scalar slices.
+- Replace `Packed4` and `View4` with `FP4` and `NewFP4(n, buf)`. Use `Encode` and `Decode` directly instead of packing intermediate scalar slices.
 - Replace `Quantize` and `Dequantize` with `Encode` and `Decode` on MX vectors.
 - Move package-level slice operations onto the vector. For example, `floats.Dot32(x, q)` becomes `x.Dot32(q)`. `Scale` now mutates the receiver.
 - Replace generic `New[T]` with the appropriate scalar constructor. Raw-bit constructors now use `FromBits4`, `FromBits8`, and `FromBits16`.

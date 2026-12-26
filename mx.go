@@ -192,22 +192,27 @@ func (x mxBlocks) dot32Portable(y []float32, w int) float32 {
 	return float32(sum)
 }
 
-func newMX(n, width int) mxBlocks {
+func sizeMX(n, width int) int {
 	if n < 0 || n%MXBlockSize != 0 {
 		panic("floats: MX length must be a nonnegative multiple of 32")
 	}
-	blocks := n / MXBlockSize
-	return mxBlocks{make([]byte, blocks*width*4), make([]E8M0, blocks)}
+	blocks, stride := n/MXBlockSize, width*4+1
+	if blocks > math.MaxInt/stride {
+		panic("floats: MX size overflow")
+	}
+	return blocks * stride
 }
 
-// NewMXFP4 allocates n zero elements. The length must be a multiple of MXBlockSize.
-func NewMXFP4(n int) MXFP4 { return MXFP4(newMX(n, 4)) }
+// SizeMXFP4 returns the bytes for n elements including one scale per block.
+// It panics unless n is a nonnegative multiple of MXBlockSize and the size fits in int.
+func SizeMXFP4(n int) int { return sizeMX(n, 4) }
 
-// WrapMXFP4 borrows data and scales without copying. Invalid block sizes panic.
-func WrapMXFP4(data []byte, scales []E8M0) MXFP4 {
-	x := MXFP4{data, scales}
-	mxBlocks(x).validate(4)
-	return x
+// NewMXFP4 allocates n zero elements or borrows the first SizeMXFP4(n)
+// bytes of one buffer unchanged, with all data followed by all scales.
+// Invalid lengths, a short buffer or multiple buffers panic.
+func NewMXFP4(n int, src ...[]byte) MXFP4 {
+	data, scales := splitMXBytes(storage(SizeMXFP4(n), src), n)
+	return MXFP4{Data: data, Scales: scales}
 }
 
 // Len returns the number of elements.
@@ -221,14 +226,16 @@ func (x MXFP4) At(i int) float32 {
 	return nibble(x.Data, i) * x.Scales[i/MXBlockSize].Float32()
 }
 
-// NewMXFP8 allocates n zero elements. The length must be a multiple of MXBlockSize.
-func NewMXFP8(n int) MXFP8 { return MXFP8(newMX(n, 8)) }
+// SizeMXFP8 returns the bytes for n elements including one scale per block.
+// It panics unless n is a nonnegative multiple of MXBlockSize and the size fits in int.
+func SizeMXFP8(n int) int { return sizeMX(n, 8) }
 
-// WrapMXFP8 borrows data and scales without copying. Invalid block sizes panic.
-func WrapMXFP8(data []byte, scales []E8M0) MXFP8 {
-	x := MXFP8{data, scales}
-	mxBlocks(x).validate(8)
-	return x
+// NewMXFP8 allocates n zero elements or borrows the first SizeMXFP8(n)
+// bytes of one buffer unchanged, with all data followed by all scales.
+// Invalid lengths, a short buffer or multiple buffers panic.
+func NewMXFP8(n int, src ...[]byte) MXFP8 {
+	data, scales := splitMXBytes(storage(SizeMXFP8(n), src), n)
+	return MXFP8{Data: data, Scales: scales}
 }
 
 // Len returns the number of elements.

@@ -10,6 +10,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func newMX(n, width int) mxBlocks {
+	if width == 4 {
+		return mxBlocks(NewMXFP4(n))
+	}
+	return mxBlocks(NewMXFP8(n))
+}
+
 func TestPackedDots(t *testing.T) {
 	r := rand.New(rand.NewPCG(52, 38))
 	for n := range 130 {
@@ -18,7 +25,7 @@ func TestPackedDots(t *testing.T) {
 			a[i] = byte(r.Uint32())
 			b[i] = byte(r.Uint32())
 		}
-		x, y := WrapFP4(a, n), WrapFP4(b, n)
+		x, y := NewFP4(n, a), NewFP4(n, b)
 		var want, mixed float32
 		z := make([]float32, n)
 		for i := range z {
@@ -39,7 +46,7 @@ func TestPackedDots(t *testing.T) {
 				b[k] = byte(j * 17)
 			}
 			for _, n := range []int{32, 64, 96, 128, 224} {
-				assert.Equal(t, float32(n)*Float4(i).Float32()*Float4(j).Float32(), WrapFP4(a[:], n).Dot(WrapFP4(b[:], n)))
+				assert.Equal(t, float32(n)*Float4(i).Float32()*Float4(j).Float32(), NewFP4(n, a[:]).Dot(NewFP4(n, b[:])))
 			}
 		}
 	}
@@ -186,10 +193,10 @@ func TestMXBuffers(t *testing.T) {
 	empty.Decode(nil)
 	assert.Zero(t, empty.Dot(empty))
 	assert.Zero(t, empty.Dot32(nil))
-	assert.Panics(t, func() { WrapFP4(nil, -1) })
-	assert.Panics(t, func() { WrapFP4([]byte{1}, 3) })
-	assert.Panics(t, func() { WrapFP4(nil, 0).Dot(WrapFP4([]byte{1}, 1)) })
-	assert.Panics(t, func() { WrapFP4(nil, 0).Dot32([]float32{1}) })
+	assert.Panics(t, func() { NewFP4(-1, nil) })
+	assert.Panics(t, func() { NewFP4(3, []byte{1}) })
+	assert.Panics(t, func() { NewFP4(0, nil).Dot(NewFP4(1, []byte{1})) })
+	assert.Panics(t, func() { NewFP4(0, nil).Dot32([]float32{1}) })
 	x := MXFP4{make([]byte, 16), []E8M0{5}}
 	assert.Panics(t, func() { x.Encode(make([]float32, 31)) })
 	assert.Equal(t, E8M0(5), x.Scales[0])
@@ -212,7 +219,7 @@ func TestMXAllocations(t *testing.T) {
 		y.Decode(dst[:])
 		y.Dot(y)
 		y.Dot32(src[:])
-		p := WrapFP4(x.Data, 63)
+		p := NewFP4(63, x.Data)
 		p.Dot(p)
 		p.Dot32(src[:63])
 	}))
@@ -221,8 +228,8 @@ func TestMXAllocations(t *testing.T) {
 func TestInvalidStorage(t *testing.T) {
 	assert.Panics(t, func() { NewFP4(-1) })
 	assert.Panics(t, func() { NewMXFP4(-32) })
-	assert.Panics(t, func() { WrapMXFP4(make([]byte, 17), make([]E8M0, 1)) })
-	assert.Panics(t, func() { WrapMXFP8(make([]byte, 32), nil) })
+	assert.Panics(t, func() { (MXFP4{Data: make([]byte, 17), Scales: make([]E8M0, 1)}).Len() })
+	assert.Panics(t, func() { (MXFP8{Data: make([]byte, 32)}).Len() })
 	x := NewMXFP4(32)
 	x.Data[0] = 0xab
 	x.Scales[0] = 128
@@ -534,7 +541,7 @@ func FuzzPackedDot(f *testing.F) {
 		if odd && n > 0 {
 			n--
 		}
-		x, y := WrapFP4(raw, n), WrapFP4(raw[1:], n)
+		x, y := NewFP4(n, raw), NewFP4(n, raw[1:])
 		// Bounded integer queries make every partial sum exact in float32,
 		// regardless of the number of SIMD lanes or the reduction order.
 		q := make([]float32, n)

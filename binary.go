@@ -31,7 +31,7 @@ func (x *FP4) UnmarshalBinary(src []byte) error {
 		return errors.New("floats: invalid FP4 payload length")
 	}
 
-	*x = WrapFP4(slices.Clone(data), int(n))
+	*x = NewFP4(int(n), slices.Clone(data))
 	return nil
 }
 
@@ -45,7 +45,7 @@ func (x FP8) AppendBinary(dst []byte) ([]byte, error) {
 
 // UnmarshalBinary replaces x with an independent copy of the E4M3FN bytes.
 func (x *FP8) UnmarshalBinary(src []byte) error {
-	*x = WrapFP8(slices.Clone(src))
+	*x = NewFP8(len(src), slices.Clone(src))
 	return nil
 }
 
@@ -137,6 +137,6 @@ func (x *mxBlocks) unmarshalBinary(src []byte, width int) error {
 
 	buf := make([]byte, len(src))
 	copy(buf, src)
-	*x = splitMXBytes(buf, n)
+	x.Data, x.Scales = splitMXBytes(buf, n)
 	return nil
 }

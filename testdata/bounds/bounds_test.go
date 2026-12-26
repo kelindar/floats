@@ -56,16 +56,15 @@ func TestGuardedDots(t *testing.T) {
 		}
 		for n := 1; n <= limit; n++ {
 			a, b := take(left, (n+1)/2), take(right, (n+1)/2)
-			x, y := floats.WrapFP4(a, n), floats.WrapFP4(b, n)
+			x, y := floats.NewFP4(n, a), floats.NewFP4(n, b)
 			q := unsafe.Slice((*float32)(unsafe.Pointer(&take(query, 4*n)[0])), n)
 			if x.Dot(y) != -float32(n) || x.Dot(x) != float32(n) || x.Dot32(q) != 0 {
 				t.Fatalf("FP4 length %d end=%t", n, end)
 			}
 			if n <= 257 || n%128 == 0 || n >= limit-1 {
 				checkKernels(t, x, q, dst[:n], half[:n])
-				checkKernels(t, floats.WrapFP8(take(left, n)), q, dst[:n], half[:n])
-				words := unsafe.Slice((*uint16)(unsafe.Pointer(&take(left, 2*n)[0])), n)
-				checkKernels(t, floats.WrapFP16(words), q, dst[:n], half[:n])
+				checkKernels(t, floats.NewFP8(n, take(left, n)), q, dst[:n], half[:n])
+				checkKernels(t, floats.NewFP16(n, take(left, 2*n)), q, dst[:n], half[:n])
 				if x.Cosine(y) != -1 {
 					t.Fatalf("cosine at length %d", n)
 				}
@@ -75,11 +74,11 @@ func TestGuardedDots(t *testing.T) {
 			}
 			blocks := n / floats.MXBlockSize
 			scales := unsafe.Slice((*floats.E8M0)(unsafe.Pointer(&take(scale, blocks)[0])), blocks)
-			u, v := floats.WrapMXFP4(a, scales), floats.WrapMXFP4(b, scales)
+			u, v := floats.MXFP4{Data: a, Scales: scales}, floats.MXFP4{Data: b, Scales: scales}
 			if u.Dot(v) != -float32(n) || u.Dot(u) != float32(n) || u.Dot32(q) != 0 {
 				t.Fatalf("MXFP4 length %d end=%t", n, end)
 			}
-			m, o := floats.WrapMXFP8(take(left, n), scales), floats.WrapMXFP8(take(right, n), scales)
+			m, o := floats.MXFP8{Data: take(left, n), Scales: scales}, floats.MXFP8{Data: take(right, n), Scales: scales}
 			checkKernels(t, u, q, dst[:n], half[:n])
 			checkKernels(t, m, q, dst[:n], half[:n])
 			want := float32(n) * floats.Float8(0x22).Float32() * floats.Float8(0xaa).Float32()

@@ -21,7 +21,7 @@ func TestBinary(t *testing.T) {
 	})
 	t.Run("FP4", func(t *testing.T) {
 		for _, n := range []int{3, 4} {
-			x := WrapFP4([]byte{0x82, 0xf7}, n)
+			x := NewFP4(n, []byte{0x82, 0xf7})
 			checkBinary(t, x, []byte{byte(n), 0, 0, 0, 0, 0, 0, 0, 0x82, 0xf7})
 		}
 	})
@@ -38,8 +38,8 @@ func TestBinary(t *testing.T) {
 			data[i] = byte(i)
 		}
 		scales := []E8M0{0, 255}
-		checkBinary(t, WrapMXFP4(data[:32], scales), append(bytes.Clone(data[:32]), 0, 255))
-		checkBinary(t, WrapMXFP8(data, scales), append(bytes.Clone(data), 0, 255))
+		checkBinary(t, MXFP4{Data: data[:32], Scales: scales}, append(bytes.Clone(data[:32]), 0, 255))
+		checkBinary(t, MXFP8{Data: data, Scales: scales}, append(bytes.Clone(data), 0, 255))
 		for _, v := range []encoding.BinaryUnmarshaler{&MXFP4{}, &MXFP8{}} {
 			buf := make([]byte, 17*33)
 			assert.Equal(t, 1.0, testing.AllocsPerRun(100, func() {
@@ -87,7 +87,7 @@ func checkBinary[V binaryVector[V], P interface {
 
 func TestBinaryErrors(t *testing.T) {
 	t.Run("FP4", func(t *testing.T) {
-		x := WrapFP4([]byte{0x72}, 2)
+		x := NewFP4(2, []byte{0x72})
 		for _, bad := range [][]byte{
 			nil,
 			make([]byte, 7),
@@ -152,12 +152,12 @@ func FuzzBinary(f *testing.F) {
 			switch v := v.(type) {
 			case *FP16:
 				if binary.NativeEndian.Uint16([]byte{1, 0}) == 1 {
-					assert.True(t, v.EqualBits(WrapFP16Bytes(got)))
+					assert.True(t, v.EqualBits(NewFP16(v.Len(), got)))
 				}
 			case *MXFP4:
-				assert.True(t, v.EqualBits(WrapMXFP4Bytes(src)))
+				assert.True(t, v.EqualBits(NewMXFP4(v.Len(), src)))
 			case *MXFP8:
-				assert.True(t, v.EqualBits(WrapMXFP8Bytes(src)))
+				assert.True(t, v.EqualBits(NewMXFP8(v.Len(), src)))
 			}
 		}
 	})

@@ -7,6 +7,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -56,6 +57,7 @@ func main() {
 	}
 	bench.Run(func(b *bench.B) {
 		scalar(b)
+		borrow(b, *length)
 		x, q := inputs(*length)
 		measure(b, "FP4", floats.NewFP4, x, q)
 		measure(b, "FP8", floats.NewFP8, x, q)
@@ -86,7 +88,29 @@ func inputs(size int) ([]float32, []float32) {
 	return x, q
 }
 
-func measure[V vector[V]](b *bench.B, name string, newVector func(int) V, a, q []float32) {
+// Call each constructor directly so the compiler can see the lifetime
+// of its variadic argument. An indirect call can make that argument escape.
+func borrow(b *bench.B, n int) {
+	if !strings.HasPrefix("Borrow/", *prefix) && !strings.HasPrefix(*prefix, "Borrow/") {
+		return
+	}
+	buf := make([]byte, floats.SizeFP16(n))
+	run := func(name string, construct func()) {
+		b.RunN(label("Borrow/"+name, n), func(int) int {
+			for range 128 {
+				construct()
+			}
+			return 128
+		})
+	}
+	run("FP4", func() { runtime.KeepAlive(floats.NewFP4(n, buf)) })
+	run("FP8", func() { runtime.KeepAlive(floats.NewFP8(n, buf)) })
+	run("FP16", func() { runtime.KeepAlive(floats.NewFP16(n, buf)) })
+	run("MXFP4", func() { runtime.KeepAlive(floats.NewMXFP4(n, buf)) })
+	run("MXFP8", func() { runtime.KeepAlive(floats.NewMXFP8(n, buf)) })
+}
+
+func measure[V vector[V]](b *bench.B, name string, newVector func(int, ...[]byte) V, a, q []float32) {
 	size := len(a)
 	x, y := newVector(size), newVector(size)
 	x.Encode(a)

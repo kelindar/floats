@@ -73,7 +73,7 @@ func TestBuffers(t *testing.T) {
 
 func TestLayouts(t *testing.T) {
 	// Independent reconstruction from exponent, fraction and bias.
-	x := WrapFP4([]byte{0x10, 0x32, 0x54, 0x76, 0x98, 0xba, 0xdc, 0xfe}, 16)
+	x := NewFP4(16, []byte{0x10, 0x32, 0x54, 0x76, 0x98, 0xba, 0xdc, 0xfe})
 	var out [16]float32
 	x.Decode(out[:])
 	checkLayout(t, out[:], 1, 1, 7)

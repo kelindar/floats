@@ -145,13 +145,13 @@ func checkScaledSearch[V Vector](t *testing.T, x V, q []float32, v float64, e E8
 }
 
 func TestSearchUnaligned(t *testing.T) {
-	checkSearch(t, WrapFP4(make([]byte, 34)[1:], 65))
-	checkSearch(t, WrapFP8(make([]byte, 66)[1:]))
+	checkSearch(t, NewFP4(65, make([]byte, 34)[1:]))
+	checkSearch(t, NewFP8(65, make([]byte, 66)[1:]))
 	if runtime.GOARCH == "amd64" || runtime.GOARCH == "arm64" {
-		checkSearch(t, WrapFP16Bytes(make([]byte, 131)[1:]))
+		checkSearch(t, NewFP16(65, make([]byte, 131)[1:]))
 	}
-	checkSearch(t, WrapMXFP4Bytes(make([]byte, 35)[1:]))
-	checkSearch(t, WrapMXFP8Bytes(make([]byte, 67)[1:]))
+	checkSearch(t, NewMXFP4(64, make([]byte, 35)[1:]))
+	checkSearch(t, NewMXFP8(64, make([]byte, 67)[1:]))
 }
 
 func FuzzSearch(f *testing.F) {

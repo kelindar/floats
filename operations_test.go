@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func checkRows[V Vector](t *testing.T, newVector func(int) V, n int) {
+func checkRows[V Vector](t *testing.T, newVector func(int, ...[]byte) V, n int) {
 	r := rand.New(rand.NewPCG(9, 11))
 	rows := make([]V, 9)
 	q, src := make([]float32, n), make([]float32, n)
@@ -123,7 +123,7 @@ func TestBatchSpecial(t *testing.T) {
 func checkFormat[D interface {
 	Vector
 	EqualBits(D) bool
-}, S Vector](t *testing.T, makeDst func(int) D, src S) {
+}, S Vector](t *testing.T, makeDst func(int, ...[]byte) D, src S) {
 	dst, want := makeDst(src.Len()), makeDst(src.Len())
 	buf := make([]float32, src.Len())
 	src.Decode(buf)

@@ -12,16 +12,6 @@ type FP4 struct {
 	n    int
 }
 
-// WrapFP4 borrows the first n elements of data without copying. A negative length
-// or insufficient data panics. A final unused high nibble is ignored.
-func WrapFP4(data []byte, n int) FP4 {
-	if n < 0 || n/2+n%2 > len(data) {
-		panic("floats: invalid packed length")
-	}
-	size := n/2 + n%2
-	return FP4{data[:size:size], n}
-}
-
 func nibble(data []byte, i int) float32 {
 	return Float4(data[i/2] >> uint(i%2*4)).Float32()
 }
@@ -86,12 +76,20 @@ func (x FP4) dot32Retry(y []float32) float32 {
 	return float32(sum + correction)
 }
 
-// NewFP4 allocates n zero elements in ceil(n/2) bytes.
-func NewFP4(n int) FP4 {
+// SizeFP4 returns the bytes needed for n elements. Invalid lengths panic.
+// The byte count excludes the serialized element count.
+func SizeFP4(n int) int {
 	if n < 0 {
-		panic("floats: negative length")
+		panic("floats: invalid FP4 length")
 	}
-	return FP4{make([]byte, n/2+n%2), n}
+	return n/2 + n%2
+}
+
+// NewFP4 allocates n zero elements or borrows the first SizeFP4(n)
+// bytes of one buffer without clearing it. Invalid lengths, a short
+// buffer or multiple buffers panic.
+func NewFP4(n int, src ...[]byte) FP4 {
+	return FP4{storage(SizeFP4(n), src), n}
 }
 
 // Len returns the number of elements, excluding any padding.
@@ -145,13 +143,20 @@ func (x FP4) Decode(dst []float32) {
 // FP8 is a vector of E4M3FN bytes. Slicing shares the backing storage.
 type FP8 []Float8
 
-// NewFP8 allocates n zero elements.
-func NewFP8(n int) FP8 { return make(FP8, n) }
+// SizeFP8 returns the bytes needed for n elements. Invalid lengths panic.
+func SizeFP8(n int) int {
+	if n < 0 {
+		panic("floats: invalid FP8 length")
+	}
+	return n
+}
 
-// WrapFP8 borrows data without copying. Mutations are visible through both views.
-func WrapFP8(data []byte) FP8 {
-	// Float8 and byte have the same size, alignment and pointer-free layout.
-	return unsafe.Slice((*Float8)(unsafe.Pointer(unsafe.SliceData(data))), len(data))
+// NewFP8 allocates n zero elements or borrows the first SizeFP8(n)
+// bytes of one buffer without clearing it. Invalid lengths, a short
+// buffer or multiple buffers panic.
+func NewFP8(n int, src ...[]byte) FP8 {
+	data := storage(SizeFP8(n), src)
+	return unsafe.Slice((*Float8)(unsafe.Pointer(unsafe.SliceData(data))), n)
 }
 
 // Len returns the number of elements.
@@ -204,13 +209,23 @@ func (x FP8) Normalize(dst []float32) { normalize(dst, x) }
 // FP16 is a vector of native binary16 words. Slicing shares the backing storage.
 type FP16 []Float16
 
-// NewFP16 allocates n zero elements.
-func NewFP16(n int) FP16 { return make(FP16, n) }
+// SizeFP16 returns the bytes needed for n elements. Invalid lengths panic.
+// The size must fit in an int.
+func SizeFP16(n int) int {
+	if n < 0 || n > math.MaxInt/2 {
+		panic("floats: invalid FP16 length")
+	}
+	return 2 * n
+}
 
-// WrapFP16 borrows data without copying. Mutations are visible through both views.
-func WrapFP16(data []uint16) FP16 {
-	// Float16 and uint16 have the same size, alignment and pointer-free layout.
-	return unsafe.Slice((*Float16)(unsafe.Pointer(unsafe.SliceData(data))), len(data))
+// NewFP16 allocates n zero elements or borrows the first SizeFP16(n)
+// bytes of one buffer without clearing it. Invalid lengths, a short
+// buffer or multiple buffers panic.
+// Words use native byte order. Any byte offset works on amd64 and arm64.
+// Elsewhere, supply two-byte aligned storage.
+func NewFP16(n int, src ...[]byte) FP16 {
+	data := storage(SizeFP16(n), src)
+	return unsafe.Slice((*Float16)(unsafe.Pointer(unsafe.SliceData(data))), n)
 }
 
 // Len returns the number of elements.
@@ -281,7 +296,7 @@ func (x compact) block(i int) mxBlocks {
 func (x compact) read(i int, dst []float32) int {
 	n := min(MXBlockSize, x.n-i)
 	if x.scales == nil {
-		WrapFP4(x.data[i/2:], n).Decode(dst)
+		NewFP4(n, x.data[i/2:]).Decode(dst)
 	} else {
 		x.block(i).dequantize(dst, x.width)
 	}
@@ -296,7 +311,7 @@ func (x compact) scale(factor float32) {
 			buf[j] *= factor
 		}
 		if x.scales == nil {
-			WrapFP4(x.data[i/2:], n).Encode(buf[:n])
+			NewFP4(n, x.data[i/2:]).Encode(buf[:n])
 		} else {
 			x.block(i).quantize(buf[:], x.width)
 		}

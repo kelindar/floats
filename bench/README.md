@@ -7,6 +7,7 @@ It keeps the benchmarking dependencies out of the library.
 ```sh
 cd bench  # from the repository root
 go run .                                 # save a local baseline in bench.gob
+go run . -bench Borrow -size 768 -n      # construct views over preallocated bytes
 go run . -bench Dot32                    # compare and update matching rows
 go run . -bench Dot -size 768 -n         # Dot and Dot32 at embedding length 768
 go run . -bench DotBatch -n              # score up to 64 rows per call
@@ -19,6 +20,12 @@ go run . -bench Scalar/weights -n        # per-value conversion costs
 go run . -bench All -n                   # compare iteration with indexed reads
 go run -tags noasm . -file portable.gob  # separate portable baseline
 ```
+
+`Borrow` times direct calls to `NewFP4(n, buf)` and its four counterparts.
+The same buffer, sized with `SizeFP16(n)` to fit all five layouts, is allocated
+before timing. Each constructor borrows its required prefix. The timer covers
+groups of 128 calls and reports per-call results. Expect zero allocations in
+the `allocs/op` column.
 
 Use `-samples` and `-duration` to control sampling. The default is 20 samples
 of 10 ms. The `vs prev` column compares with saved data. The `vs ref` column

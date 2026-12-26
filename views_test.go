@@ -1,7 +1,9 @@
 package floats_test
 
 import (
+	"bytes"
 	"encoding/binary"
+	"math"
 	"runtime"
 	"testing"
 
@@ -29,7 +31,7 @@ func TestViews(t *testing.T) {
 	t.Run("MXFP8", func(t *testing.T) { checkViews(t, floats.NewMXFP8, 32) })
 }
 
-func checkViews[V vectorView[V]](t *testing.T, makeVector func(int) V, stride int) {
+func checkViews[V vectorView[V]](t *testing.T, makeVector func(int, ...[]byte) V, stride int) {
 	x := makeVector(96)
 	data := make([]float32, 96)
 	for i := range data {
@@ -69,7 +71,7 @@ func checkViews[V vectorView[V]](t *testing.T, makeVector func(int) V, stride in
 }
 
 func TestPackedView(t *testing.T) {
-	x := floats.WrapFP4([]byte{0x12, 0xa2}, 3)
+	x := floats.NewFP4(3, []byte{0x12, 0xa2})
 	assert.Panics(t, func() { x.Slice(1, 2) })
 	assert.Panics(t, func() { x.Slice(0, 1) })
 	assert.Zero(t, x.Slice(1, 1).Len())
@@ -82,8 +84,8 @@ func TestPackedView(t *testing.T) {
 	assert.Equal(t, []byte{0x12, 0x02}, x.Bytes())
 	assert.True(t, tail.Equal(clone))
 	assert.False(t, tail.EqualBits(clone))
-	assert.False(t, tail.EqualBits(floats.WrapFP4(tail.Bytes(), 2)))
-	assert.True(t, floats.WrapFP4([]byte{0x88}, 2).Equal(floats.NewFP4(2)))
+	assert.False(t, tail.EqualBits(floats.NewFP4(2, tail.Bytes())))
+	assert.True(t, floats.NewFP4(2, []byte{0x88}).Equal(floats.NewFP4(2)))
 }
 
 func TestWordViews(t *testing.T) {
@@ -137,7 +139,7 @@ func TestScaledViews(t *testing.T) {
 
 func TestEqualLanes(t *testing.T) {
 	for n := 0; n <= 99; n++ {
-		a := floats.WrapFP4(make([]byte, (n+1)/2+1)[1:], n)
+		a := floats.NewFP4(n, make([]byte, (n+1)/2+1)[1:])
 		b := a.Clone()
 		c := floats.NewFP8(n + 1)[1:]
 		d := c.Clone()
@@ -190,10 +192,10 @@ func TestEqualScales(t *testing.T) {
 	}
 }
 
-func TestWrapFP16Bytes(t *testing.T) {
-	assert.Nil(t, floats.WrapFP16Bytes(nil))
-	assert.Empty(t, floats.WrapFP16Bytes([]byte{}))
-	assert.Panics(t, func() { floats.WrapFP16Bytes(make([]byte, 3)) })
+func TestBorrowFP16Bytes(t *testing.T) {
+	assert.Nil(t, floats.NewFP16(0, nil))
+	assert.Empty(t, floats.NewFP16(0, []byte{}))
+	assert.Panics(t, func() { floats.NewFP16(2, make([]byte, 3)) })
 
 	// Start with word-aligned storage, then exercise every SIMD alignment.
 	step := 2
@@ -209,7 +211,7 @@ func TestWrapFP16Bytes(t *testing.T) {
 	}
 	for offset := 0; offset < 64; offset += step {
 		data := buf[offset : offset+2*n]
-		x := floats.WrapFP16Bytes(data)
+		x := floats.NewFP16(n, data)
 		require.Len(t, x, n)
 		assert.Equal(t, n, cap(x))
 		assert.Same(t, &data[0], &x.Bytes()[0])
@@ -223,37 +225,37 @@ func TestWrapFP16Bytes(t *testing.T) {
 		assert.Equal(t, x.Dot(x), x.Dot32(src))
 	}
 	assert.Zero(t, testing.AllocsPerRun(100, func() {
-		floats.WrapFP16Bytes(buf)[0] = 1
+		floats.NewFP16(n, buf)[0] = 1
 	}))
 }
 
-func TestWrapMXBytes(t *testing.T) {
+func TestBorrowMXBytes(t *testing.T) {
 	t.Run("MXFP4", func(t *testing.T) {
-		checkMXBytes(t, 16, func(buf []byte) ([]byte, []floats.E8M0) {
-			v := floats.WrapMXFP4Bytes(buf)
+		checkMXBytes(t, 16, func(n int, buf []byte) ([]byte, []floats.E8M0) {
+			v := floats.NewMXFP4(n, buf)
 			return v.Data, v.Scales
 		})
 	})
 	t.Run("MXFP8", func(t *testing.T) {
-		checkMXBytes(t, 32, func(buf []byte) ([]byte, []floats.E8M0) {
-			v := floats.WrapMXFP8Bytes(buf)
+		checkMXBytes(t, 32, func(n int, buf []byte) ([]byte, []floats.E8M0) {
+			v := floats.NewMXFP8(n, buf)
 			return v.Data, v.Scales
 		})
 	})
 }
 
-func checkMXBytes(t *testing.T, stride int, wrap func([]byte) ([]byte, []floats.E8M0)) {
+func checkMXBytes(t *testing.T, stride int, borrow func(int, []byte) ([]byte, []floats.E8M0)) {
 	t.Helper()
-	data, scales := wrap(nil)
+	data, scales := borrow(0, nil)
 	assert.Nil(t, data)
 	assert.Nil(t, scales)
 	for n := 1; n <= stride; n++ {
-		assert.Panics(t, func() { wrap(make([]byte, n)) })
+		assert.Panics(t, func() { borrow(32, make([]byte, n)) })
 	}
 	size := 2 * stride
 	buf := make([]byte, size+4)[1 : size+3]
 	buf[size], buf[size+1] = 127, 255
-	data, scales = wrap(buf)
+	data, scales = borrow(64, buf)
 	require.Len(t, data, size)
 	require.Len(t, scales, 2)
 	assert.Equal(t, size, cap(data))
@@ -265,6 +267,55 @@ func checkMXBytes(t *testing.T, stride int, wrap func([]byte) ([]byte, []floats.
 	buf[size+1] = 0
 	assert.Zero(t, scales[1])
 	assert.Zero(t, testing.AllocsPerRun(100, func() {
-		data, scales = wrap(buf)
+		data, scales = borrow(64, buf)
 	}))
+}
+
+func TestStorageSizes(t *testing.T) {
+	t.Run("FP4", func(t *testing.T) {
+		checkStorage(t, floats.NewFP4, floats.SizeFP4, 65, 33)
+		assert.Equal(t, math.MaxInt/2+1, floats.SizeFP4(math.MaxInt))
+	})
+	t.Run("FP8", func(t *testing.T) {
+		checkStorage(t, floats.NewFP8, floats.SizeFP8, 65, 65)
+		assert.Equal(t, math.MaxInt, floats.SizeFP8(math.MaxInt))
+	})
+	t.Run("FP16", func(t *testing.T) {
+		checkStorage(t, floats.NewFP16, floats.SizeFP16, 65, 130)
+		assert.Equal(t, math.MaxInt-1, floats.SizeFP16(math.MaxInt/2))
+		assert.Panics(t, func() { floats.SizeFP16(math.MaxInt/2 + 1) })
+	})
+	t.Run("MXFP4", func(t *testing.T) {
+		checkStorage(t, floats.NewMXFP4, floats.SizeMXFP4, 64, 34)
+		assert.Equal(t, math.MaxInt/32*17, floats.SizeMXFP4(math.MaxInt/32*32))
+		assert.Panics(t, func() { floats.SizeMXFP4(33) })
+	})
+	t.Run("MXFP8", func(t *testing.T) {
+		checkStorage(t, floats.NewMXFP8, floats.SizeMXFP8, 64, 66)
+		assert.Equal(t, math.MaxInt/33*33, floats.SizeMXFP8(math.MaxInt/33*32))
+		assert.Panics(t, func() { floats.SizeMXFP8((math.MaxInt/33 + 1) * 32) })
+		assert.Panics(t, func() { floats.SizeMXFP8(31) })
+	})
+}
+
+func checkStorage[V vectorView[V]](t *testing.T, newVector func(int, ...[]byte) V, size func(int) int, n, want int) {
+	t.Helper()
+	require.Equal(t, want, size(n))
+	assert.Zero(t, size(0))
+	assert.Zero(t, newVector(0, nil).Len())
+	assert.Panics(t, func() { size(-1) })
+	assert.Panics(t, func() { newVector(-1) })
+	assert.Panics(t, func() { newVector(n, nil) })
+	buf := bytes.Repeat([]byte{0x7f}, want+1)
+	assert.Panics(t, func() { newVector(n, buf[:want-1]) })
+	assert.Panics(t, func() { newVector(n, buf, buf) })
+	x := newVector(n, buf)
+	require.Equal(t, n, x.Len())
+	assert.Equal(t, bytes.Repeat([]byte{0x7f}, want+1), buf)
+	assert.Same(t, &buf[0], &x.Bytes()[0])
+	assert.Equal(t, len(x.Bytes()), cap(x.Bytes()))
+	x.Encode(make([]float32, n))
+	assert.Equal(t, make([]byte, want), buf[:want])
+	assert.Equal(t, byte(0x7f), buf[want])
+	assert.True(t, x.EqualBits(newVector(n)))
 }
