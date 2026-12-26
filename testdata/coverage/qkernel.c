@@ -12,12 +12,19 @@
 int main(void) {
     uint8_t values[64]={0};
     double sums[3];
+    float query32[32]={3};
     int strides[]={16,32,64,18,34};
     for (int i=0;i<5;i++) {
         Pair(sums,values,values,1,strides[i],strides[i]);
         assert(sums[0]==0);
+        Distance(sums,values,values,1,strides[i],strides[i]);
+        assert(sums[0]==0);
+        Distance(sums,values,(uint8_t*)query32,1,strides[i],128);
+        assert(sums[0]==9);
     }
     values[31]=127;
+    Distance(sums,values,values,1,32,16);
+    assert(isnan(sums[0]));
     Pair(sums,values,values,1,32,32);
     assert(isnan(sums[0]) && isnan(sums[1]) && isnan(sums[2]));
     for (int w=4;w<=8;w+=4) {

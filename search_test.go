@@ -162,13 +162,15 @@ func FuzzSearch(f *testing.F) {
 
 func fuzzSearch[V Vector](t *testing.T, x V, src, q []float32) {
 	x.Encode(src)
-	var xy, xx, yy float64
+	var xy, xx, yy, distance float64
 	for i, v := range q {
 		a, b := float64(x.At(i)), float64(v)
+		distance += (a - b) * (a - b)
 		xy += a * b
 		xx += a * a
 		yy += b * b
 	}
+	require.InDelta(t, distance, Quadrance(x, q), distance*2e-7)
 	d, s := DotNorm(x, q)
 	length := math.Sqrt(xx * yy)
 	require.InDelta(t, xy, d, length*2e-6)

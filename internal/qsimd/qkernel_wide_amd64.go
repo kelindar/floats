@@ -23,3 +23,6 @@ func ConvertWide(dst unsafe.Pointer, x unsafe.Pointer, n int, dw int, sw int)
 
 //go:noescape
 func PairWide(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, n int, sx int, sy int)
+
+//go:noescape
+func DistanceWide(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, n int, sx int, sy int)

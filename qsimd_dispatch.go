@@ -84,12 +84,28 @@ func pairStride[V Vector](v V) int {
 	}
 }
 
-func pairVector[X, Y Vector](x X, y Y, n int) (int, float64, float64, float64) {
+func pairVector[X, Y Vector](x X, y Y, n, op int) (int, float64, float64, float64) {
 	if !vector || n < QBlockSize {
 		return 0, 0, 0, 0
 	}
 	blocks := n / QBlockSize
 	var sums [3]float64
-	pairNative(unsafe.Pointer(&sums[0]), unsafe.Pointer(&x.Bytes()[0]), unsafe.Pointer(&y.Bytes()[0]), blocks, pairStride(x), pairStride(y))
+	out := unsafe.Pointer(&sums[0])
+	a, b := unsafe.Pointer(&x.Bytes()[0]), unsafe.Pointer(&y.Bytes()[0])
+	if op == ggml.Distance {
+		distanceNative(out, a, b, blocks, pairStride(x), pairStride(y))
+	} else {
+		pairNative(out, a, b, blocks, pairStride(x), pairStride(y))
+	}
 	return blocks * QBlockSize, sums[0], sums[1], sums[2]
+}
+
+func distanceQueryVector[X Vector](x X, q []float32) (int, float64) {
+	if !vector || len(q) < QBlockSize {
+		return 0, 0
+	}
+	blocks := len(q) / QBlockSize
+	var sum float64
+	distanceNative(unsafe.Pointer(&sum), unsafe.Pointer(&x.Bytes()[0]), unsafe.Pointer(&q[0]), blocks, pairStride(x), 4*QBlockSize)
+	return blocks * QBlockSize, sum
 }

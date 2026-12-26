@@ -60,11 +60,10 @@ func TestNew(t *testing.T) {
 	}
 }
 
-func TestArithmetic(t *testing.T) {
-	assert.Equal(t, "2", New4(-1).Abs().Add(New4(1)).String())
-	assert.Equal(t, "2", New8(9).Sqrt().Sub(New8(1)).String())
-	assert.Equal(t, "2", New16(4).Mul(New16(2)).Div(New16(4)).String())
-	assert.True(t, New16(-1).Div(0).IsInf(-1))
+func TestScalarString(t *testing.T) {
+	assert.Equal(t, "-0", FromBits4(8).String())
+	assert.Equal(t, "1.5", New8(1.5).String())
+	assert.Equal(t, "-Inf", FromBits16(0xfc00).String())
 }
 
 func BenchmarkScalar(b *testing.B) {
@@ -111,43 +110,6 @@ func BenchmarkScalar(b *testing.B) {
 	})
 }
 
-func TestFloat4Math(t *testing.T) {
-	for i := range 16 {
-		x := Float4(i)
-		assert.Equal(t, New4(float32(math.Sqrt(float64(x.Float32())))), x.Sqrt())
-		for j := range 16 {
-			y := Float4(j)
-			a, b := x.Float32(), y.Float32()
-			assert.Equal(t, New4(a+b), x.Add(y))
-			assert.Equal(t, New4(a-b), x.Sub(y))
-			assert.Equal(t, New4(a*b), x.Mul(y))
-			assert.Equal(t, New4(a/b), x.Div(y))
-		}
-	}
-}
-
-func BenchmarkFloat4Mul(b *testing.B) {
-	var x, y, out [256]Float4
-	for i := range x {
-		x[i] = Float4(i >> 4)
-		y[i] = Float4(i & 15)
-	}
-	b.Run("table", func(b *testing.B) {
-		for b.Loop() {
-			for i := range x {
-				out[i] = x[i].Mul(y[i])
-			}
-		}
-	})
-	b.Run("arithmetic", func(b *testing.B) {
-		for b.Loop() {
-			for i := range x {
-				out[i] = New4(x[i].Float32() * y[i].Float32())
-			}
-		}
-	})
-}
-
 func TestClassifications(t *testing.T) {
 	for i := range 256 {
 		a, b := FromBits4(byte(i)), FromBits8(byte(i))
@@ -167,37 +129,6 @@ func TestClassifications(t *testing.T) {
 			assert.Equal(t, math.IsInf(float64(x.Float32()), sign), x.IsInf(sign))
 		}
 	}
-}
-
-func TestArithmeticEdges(t *testing.T) {
-	// IEEE arithmetic leaves the sign of a NaN result unspecified.
-	check := func(want, got Float8) {
-		if want.IsNaN() {
-			assert.True(t, got.IsNaN())
-			return
-		}
-		assert.Equal(t, want, got)
-	}
-	// E4M3FN uses saturation for infinities and a reserved code for NaNs.
-	for i := range 256 {
-		a := Float8(i)
-		for j := range 256 {
-			b := Float8(j)
-			x, y := a.Float32(), b.Float32()
-			check(New8(x+y), a.Add(b))
-			check(New8(x-y), a.Sub(b))
-			check(New8(x*y), a.Mul(b))
-			check(New8(x/y), a.Div(b))
-		}
-	}
-	assert.Equal(t, New8(448), New8(448).Add(New8(448)))
-	assert.Equal(t, New8(-448), New8(-1).Div(0))
-	assert.True(t, New8(0).Div(0).IsNaN())
-	assert.True(t, New16(65504).Add(New16(65504)).IsInf(1))
-	assert.Equal(t, FromBits16(1), FromBits16(0x400).Sub(FromBits16(0x3ff)))
-	assert.True(t, New16(-1).Sqrt().IsNaN())
-	assert.Equal(t, FromBits16(0x8000), FromBits16(0x8000).Sqrt())
-	assert.Equal(t, New16(2), New16(4).Sqrt())
 }
 
 // nearest searches the positive representable values independently of the

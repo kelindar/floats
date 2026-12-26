@@ -1,7 +1,7 @@
 // Copyright (c) Roman Atachiants and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root
 
-// Package ocp implements E2M1 and E4M3FN conversions and E2M1 arithmetic.
+// Package ocp implements E2M1 and E4M3FN conversions.
 package ocp
 
 import "math"
@@ -37,27 +37,12 @@ func Encode8(b uint32) uint8 {
 	return uint8(b>>24&128 | v)
 }
 
-// Every pair of E2M1 inputs fits in a byte. Precompute arithmetic with
-// the same float32 intermediates and rounding as the wider formats.
 var (
-	add4, sub4, mul4, div4 [256]uint8
-	sqrt4                  [16]uint8
-	table4                 = [16]float32{0, .5, 1, 1.5, 2, 3, 4, 6, math.Float32frombits(1 << 31), -.5, -1, -1.5, -2, -3, -4, -6}
-	table8                 [256]float32
+	table4 = [16]float32{0, .5, 1, 1.5, 2, 3, 4, 6, math.Float32frombits(1 << 31), -.5, -1, -1.5, -2, -3, -4, -6}
+	table8 [256]float32
 )
 
 func init() {
-	for i, x := range table4 {
-		sqrt4[i] = Encode4(math.Float32bits(float32(math.Sqrt(float64(x)))))
-		for j, y := range table4 {
-			k := i<<4 | j
-			add4[k] = Encode4(math.Float32bits(x + y))
-			sub4[k] = Encode4(math.Float32bits(x - y))
-			mul4[k] = Encode4(math.Float32bits(x * y))
-			div4[k] = Encode4(math.Float32bits(x / y))
-		}
-	}
-
 	for i := range table8 {
 		a := uint32(i & 127)
 		v := (a + 120*8) << 20
@@ -76,8 +61,3 @@ func Decode4(bits uint8) float32 { return table4[bits&15] }
 
 // Decode8 widens E4M3FN, preserving the sign of NaNs.
 func Decode8(bits uint8) float32 { return table8[bits] }
-func Add4(x, y uint8) uint8      { return add4[x<<4|y&15] }
-func Sub4(x, y uint8) uint8      { return sub4[x<<4|y&15] }
-func Mul4(x, y uint8) uint8      { return mul4[x<<4|y&15] }
-func Div4(x, y uint8) uint8      { return div4[x<<4|y&15] }
-func Sqrt4(x uint8) uint8        { return sqrt4[x&15] }

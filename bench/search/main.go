@@ -23,8 +23,6 @@ import (
 type vector[V any] interface {
 	floats.Vector
 	Slice(int, int) V
-	Norm() float32
-	DistanceSquared(V) float32
 }
 
 var (
@@ -130,7 +128,7 @@ func run[V vector[V]](b *bench.B, scan bool, n int, name string, newVector func(
 		hot("DotNorm", mixed, func() { sink, second = floats.DotNorm(x, q) })
 		hot("Cosine32", mixed, func() { sink = floats.Cosine(x, q) })
 		hot("Cosine", 2*size, func() { sink = floats.Cosine(x, y) })
-		hot("DistanceSquared", 2*size, func() { sink = x.DistanceSquared(y) })
+		hot("Quadrance", 2*size, func() { sink = floats.Quadrance(x, y) })
 		return cases
 	}
 	count := ((*mib << 20) + size - 1) / size

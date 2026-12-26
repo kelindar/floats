@@ -37,6 +37,26 @@ func DotNorm[X Vector, Y operand](x X, y Y) (dot, norm2 float32) {
 	return compressed(x, y, ggml.DotNorm)
 }
 
+// Quadrance returns the squared Euclidean (L2) distance between x and y.
+// It sums the squared coordinate differences without taking a square root.
+// The right operand may be any vector or []float32. Unequal lengths panic.
+// Neither input is retained or modified.
+func Quadrance[X Vector, Y operand](x X, y Y) float32 {
+	if q, ok := any(y).([]float32); ok {
+		if x.Len() != len(q) {
+			panic("floats: unequal lengths")
+		}
+		i, sum := distanceQueryVector(x, q)
+		for ; i < len(q); i++ {
+			d := float64(x.At(i)) - float64(q[i])
+			sum += d * d
+		}
+		return float32(sum)
+	}
+	d, _ := compressed(x, y, ggml.Distance)
+	return d
+}
+
 func compressed[X Vector, Y operand](x X, y Y, op int) (float32, float32) {
 	switch v := any(y).(type) {
 	case FP4:
@@ -56,9 +76,12 @@ func scoreFP[X Vector, Y interface {
 	Vector
 	dot(Y) float32
 	cosine(Y) float32
+	distance(Y) float32
 }](x X, y Y, op int) (float32, float32) {
 	if a, ok := any(x).(Y); ok {
 		switch op {
+		case ggml.Distance:
+			return a.distance(y), 0
 		case ggml.Dot:
 			return a.dot(y), 0
 		case ggml.Cosine:
@@ -78,6 +101,13 @@ func scoreQ[X, Y Vector](x X, y Y, w, op int) (float32, float32) {
 		a, width = qBlocks(v), 8
 	default:
 		return scoreValues(x, y, op)
+	}
+	if op == ggml.Distance {
+		if width != w {
+			return scoreValues(x, y, op)
+		}
+		d, _, _ := a.reduce(y.Bytes(), nil, w, ggml.Distance)
+		return float32(d), 0
 	}
 	b := qBlocks{y.Bytes()}
 	// The mixed kernel takes Q4 first. DotNorm needs the caller's norm.
@@ -107,9 +137,14 @@ func scoreValues[X, Y Vector](x X, y Y, op int) (float32, float32) {
 	if n != y.Len() {
 		panic("floats: unequal lengths")
 	}
-	i, xy, xx, yy := pairVector(x, y, n)
+	i, xy, xx, yy := pairVector(x, y, n, op)
 	for ; i < n; i++ {
 		a, b := float64(x.At(i)), float64(y.At(i))
+		if op == ggml.Distance {
+			d := a - b
+			xy += d * d
+			continue
+		}
 		xy += a * b
 		if op != ggml.Dot {
 			xx += a * a

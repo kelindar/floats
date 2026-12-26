@@ -16,4 +16,6 @@ func (x qBlocks) reduce(y []byte, query []float32, w, op int) (float64, float64,
 
 func qBatchVector[V Q4 | Q8]([]float32, []V, []float32, int, float64) int { return 0 }
 
-func pairVector[X, Y Vector](x X, y Y, n int) (int, float64, float64, float64) { return 0, 0, 0, 0 }
+func pairVector[X, Y Vector](x X, y Y, n, op int) (int, float64, float64, float64) { return 0, 0, 0, 0 }
+
+func distanceQueryVector[X Vector](x X, q []float32) (int, float64) { return 0, 0 }

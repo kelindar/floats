@@ -17,6 +17,7 @@ func TestPortableDispatch(t *testing.T) {
 	previous := vector
 	vector = false
 	t.Cleanup(func() { vector = previous })
+	t.Run("flat", TestFlatDots)
 	t.Run("ggml", TestGGML)
 	t.Run("arithmetic", TestQArithmetic)
 	t.Run("mixed-blocks", TestQCross)
@@ -43,7 +44,7 @@ func TestPortableDispatch(t *testing.T) {
 	x.Decode(dst[:])
 	x.Scale(2)
 	assert.Equal(t, float32(6), x.Sum())
-	assert.Equal(t, float32(0), x.DistanceSquared(x))
+	assert.Equal(t, float32(0), x.Quadrance(x))
 	lo, hi := x.MinMax()
 	assert.Zero(t, lo)
 	assert.Equal(t, float32(4), hi)
@@ -85,7 +86,7 @@ func TestFlatDots(t *testing.T) {
 		a, b := NewFP8(n + 1)[1:], NewFP8(n + 1)[1:]
 		x, y := NewFP16(n + 1)[1:], NewFP16(n + 1)[1:]
 		q := make([]float32, n+1)[1:]
-		var want float32
+		var want, distance float32
 		for i := range n {
 			v := float32(i%11-5) * .5
 			q[i] = float32(i%17 - 8)
@@ -94,7 +95,10 @@ func TestFlatDots(t *testing.T) {
 			x.Set(i, v)
 			y.Set(i, q[i])
 			want += v * q[i]
+			distance += (v - q[i]) * (v - q[i])
 		}
+		assert.Equal(t, distance, a.Quadrance(y))
+		assert.Equal(t, distance, x.Quadrance(q))
 		assert.Equal(t, want, a.Dot(b))
 		assert.Equal(t, want, x.Dot(y))
 		assert.Equal(t, want, a.Dot(q))

@@ -32,3 +32,7 @@ func qConvertNative(dst, x unsafe.Pointer, n, dw, sw int) {
 func pairNative(out, x, y unsafe.Pointer, n, sx, sy int) {
 	qsimd.Pair(out, x, y, n, sx, sy)
 }
+
+func distanceNative(out, x, y unsafe.Pointer, n, sx, sy int) {
+	qsimd.Distance(out, x, y, n, sx, sy)
+}

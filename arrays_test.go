@@ -230,7 +230,7 @@ func FuzzVectors(f *testing.F) {
 		}
 		assert.Equal(t, want, x.Dot(y))
 		assert.Equal(t, mixed, x.Dot(b))
-		assert.Equal(t, distance, x.DistanceSquared(y))
+		assert.Equal(t, distance, x.Quadrance(y))
 		assert.Equal(t, sum, x.Sum())
 		x.Decode(b)
 		for i, v := range a {

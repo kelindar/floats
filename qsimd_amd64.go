@@ -89,3 +89,11 @@ func pairNative(out, x, y unsafe.Pointer, n, sx, sy int) {
 	}
 	qsimd.Pair(out, x, y, n, sx, sy)
 }
+
+func distanceNative(out, x, y unsafe.Pointer, n, sx, sy int) {
+	if dotProd {
+		qsimd.DistanceWide(out, x, y, n, sx, sy)
+		return
+	}
+	qsimd.Distance(out, x, y, n, sx, sy)
+}

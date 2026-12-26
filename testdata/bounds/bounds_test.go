@@ -82,7 +82,7 @@ func TestGuardedDots(t *testing.T) {
 			checkKernels(t, q8, q, nonzero, dst[:n], half[:n])
 			// The 0x22 payload represents negative Q4 and positive Q8 codes.
 			d, _ := q8.DotNorm(q4)
-			if x.Cosine(q4) != -1 || q8.Cosine(floats.NewFP16(n, take(left, 2*n))) != 1 || d >= 0 || q4.Dot(q8) != d || q4.Cosine(q8) != -1 {
+			if q4.Quadrance(q8) != q8.Quadrance(q4) || x.Cosine(q4) != -1 || q8.Cosine(floats.NewFP16(n, take(left, 2*n))) != 1 || d >= 0 || q4.Dot(q8) != d || q4.Cosine(q8) != -1 {
 				t.Fatalf("mixed Q length %d end=%t", n, end)
 			}
 		}
@@ -92,14 +92,16 @@ func TestGuardedDots(t *testing.T) {
 func checkKernels[V interface {
 	floats.Vector
 	Equal(V) bool
-	Normalize([]float32)
 }](t *testing.T, x V, q, nonzero, dst []float32, half floats.FP16) {
 	var scores [4]float32
 	floats.DotBatch(scores[:], []V{x, x, x, x}, q)
 	x.Axpy(dst, 1)
 	x.Normalize(dst)
 	dot, norm := floats.DotNorm(x, q)
-	if dot != 0 || norm <= 0 || !math.IsNaN(float64(floats.Cosine(x, q))) {
+	// The guard pages contain a repeated value and the query is zero.
+	value := float64(x.At(0))
+	want := float32(value * value * float64(len(q)))
+	if floats.Quadrance(x, q) != want || dot != 0 || norm <= 0 || !math.IsNaN(float64(floats.Cosine(x, q))) {
 		t.Fatalf("%T search length %d", x, len(q))
 	}
 	floats.Convert(half, x)

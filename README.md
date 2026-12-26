@@ -10,7 +10,7 @@ A million 1,536-dimensional embeddings take 6.14 GB as `[]float32`. With
 `floats.Q8` the same rows take 1.63 GB, or 864 MB with `floats.Q4`.
 You can keep your query in float32 and search the compressed rows directly.
 
-- **Vector operations.** Compute dot products, cosine similarity and distances, or compare vectors in different formats with `Dot` and `Cosine`.
+- **Vector operations.** Compute dot products, cosine similarity and squared Euclidean distance (`Quadrance`) across formats.
 - **Batch search.** Score a collection of rows without allocating a decompression buffer or storing a norm per row.
 - **GGML compatibility.** Read Q4_0 and Q8_0 blocks directly from an existing byte slice.
 - **SIMD.** The package selects kernels at runtime on amd64 and arm64 and falls back to portable Go. No cgo or external libraries required.
@@ -95,7 +95,24 @@ row := floats.NewQ8(input)
 
 compact := floats.NewQ4(row.Len())
 floats.Convert(compact, row)
-fmt.Println(row.Cosine(compact)) // Compare the two compressed versions.
+fmt.Println(row.Cosine(compact))
+fmt.Println(row.Quadrance(compact)) // Compare the compressed versions.
+fmt.Println(row.Quadrance(input))   // Measure reconstruction error.
+```
+
+`Dot`, `DotNorm`, `Cosine` and `Quadrance` accept any vector format or an
+equal-length `[]float32` on the right. `Quadrance` sums the squared differences between
+coordinates. Smaller values mean closer neighbors. The SIMD kernels read the stored values
+directly without allocating a decoded vector.
+
+For generic code, use the matching package functions and the `floats.Vector`
+constraint. It also exposes iteration, `Norm`, `Sum`, `MinMax`, `Scale`,
+`Normalize` and `Axpy` on all five formats.
+
+```go
+func squaredError[V floats.Vector](row V, original []float32) float32 {
+    return floats.Quadrance(row, original)
+}
 ```
 
 ## Batch search
@@ -205,11 +222,19 @@ go run . -size 768 -bench CosineBatch -n
 See [search benchmarks](bench/search/README.md) for 64 MiB scans and
 [the benchmark guide](bench/README.md) for other operations.
 
+## Upgrading from v0.2.2
+
+Scalar `Add`, `Sub`, `Mul`, `Div` and `Sqrt` methods have been removed.
+Compute with `float32` and round when storing the result, for example
+`floats.New16(x.Float32() + y.Float32())`. Replace `v.DistanceSquared(y)`
+with `v.Quadrance(y)`. See the [migration guide](REFERENCE.md#migration)
+for method values and interfaces.
+
 ## Reference
 
 - [Go API](https://pkg.go.dev/github.com/kelindar/floats) and [vector operations](REFERENCE.md#vector-operations)
 - [GGML block layout](REFERENCE.md#ggml-block-layout) and [saving and loading vectors](REFERENCE.md#save-and-load-vectors)
-- [Scalar arithmetic with Float4, Float8 and Float16](REFERENCE.md#scalars)
+- [Scalar conversions for Float4, Float8 and Float16](REFERENCE.md#scalars)
 - [Building and testing](REFERENCE.md#implementation-and-validation) and [migration](REFERENCE.md#migration)
 
 ## License

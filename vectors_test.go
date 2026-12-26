@@ -5,7 +5,7 @@ package floats_test
 
 import (
 	"encoding/binary"
-	"iter"
+
 	"math"
 	"math/rand/v2"
 	"slices"
@@ -16,19 +16,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Compile every vector against the same caller contract without introducing
-// a runtime interface in the package.
-type vector[V any] interface {
-	floats.Vector
-	All() iter.Seq2[int, float32]
-	DistanceSquared(V) float32
-	Norm() float32
-	Sum() float32
-	MinMax() (float32, float32)
-	Normalize([]float32)
-	Scale(float32)
-}
-
 func TestVectors(t *testing.T) {
 	t.Run("FP4", func(t *testing.T) { checkVector(t, floats.NewFP4) })
 	t.Run("FP8", func(t *testing.T) { checkVector(t, floats.NewFP8) })
@@ -37,7 +24,7 @@ func TestVectors(t *testing.T) {
 	t.Run("Q8", func(t *testing.T) { checkVector(t, floats.NewQ8) })
 }
 
-func checkVector[V vector[V]](t *testing.T, newVector func(int, ...[]byte) V) {
+func checkVector[V floats.Vector](t *testing.T, newVector func(int, ...[]byte) V) {
 	const n = 96
 	x, y := newVector(n), newVector(n)
 	require.Equal(t, n, x.Len())
@@ -89,7 +76,7 @@ func checkVector[V vector[V]](t *testing.T, newVector func(int, ...[]byte) V) {
 	assert.Equal(t, float32(xy), floats.Dot(x, y))
 	assert.Equal(t, float32(xy), floats.Dot(x, b))
 	assert.Equal(t, float32(s), x.Sum())
-	assert.Equal(t, float32(d), x.DistanceSquared(y))
+	assert.Equal(t, float32(d), floats.Quadrance(x, y))
 	assert.InDelta(t, math.Sqrt(xx), x.Norm(), 1e-6)
 	assert.InDelta(t, xy/math.Sqrt(xx*yy), floats.Cosine(x, y), 1e-6)
 	lo, hi := x.MinMax()
@@ -118,7 +105,7 @@ func checkVector[V vector[V]](t *testing.T, newVector func(int, ...[]byte) V) {
 	assert.Panics(t, func() { floats.Dot(x, empty) })
 	assert.Panics(t, func() { floats.Dot(x, []float32(nil)) })
 	assert.Panics(t, func() { floats.Cosine(x, empty) })
-	assert.Panics(t, func() { x.DistanceSquared(empty) })
+	assert.Panics(t, func() { floats.Quadrance(x, empty) })
 	assert.Panics(t, func() { x.Encode(a[:n-1]) })
 	assert.Panics(t, func() { x.Decode(out[:n-1]) })
 	assert.Panics(t, func() { x.Normalize(out[:n-1]) })
@@ -130,7 +117,7 @@ func checkVector[V vector[V]](t *testing.T, newVector func(int, ...[]byte) V) {
 		floats.Dot(x, y)
 		floats.Dot(x, b)
 		floats.Cosine(x, y)
-		x.DistanceSquared(y)
+		floats.Quadrance(x, y)
 		x.MinMax()
 		x.Sum()
 		x.Norm()
@@ -212,7 +199,7 @@ func TestVectorExtremes(t *testing.T) {
 		b := floats.NewFP4(n)
 		a.Set(n-1, -2)
 		assert.Equal(t, float32(-2), a.Sum())
-		assert.Equal(t, float32(4), a.DistanceSquared(b))
+		assert.Equal(t, float32(4), a.Quadrance(b))
 		lo, _ := a.MinMax()
 		assert.Equal(t, float32(-2), lo)
 	}

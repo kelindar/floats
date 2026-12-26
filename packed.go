@@ -50,8 +50,10 @@ func (x FP4) MinMax() (float32, float32) {
 	return lo, hi
 }
 
-// DistanceSquared returns the squared Euclidean distance.
-func (x FP4) DistanceSquared(y FP4) float32 {
+// Quadrance returns the squared Euclidean (L2) distance to a vector or []float32.
+func (x FP4) Quadrance[Y operand](y Y) float32 { return Quadrance(x, y) }
+
+func (x FP4) distance(y FP4) float32 {
 	if x.n != y.n {
 		panic("floats: unequal lengths")
 	}

@@ -74,7 +74,7 @@ func TestPackedDistanceLimit(t *testing.T) {
 			x.data[i] = 0x77
 			y.data[i] = 0xff
 		}
-		assert.Equal(t, float32(n*144), x.DistanceSquared(y))
+		assert.Equal(t, float32(n*144), x.Quadrance(y))
 		assert.Equal(t, float32(n*6), x.Sum())
 	}
 }

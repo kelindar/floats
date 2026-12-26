@@ -1,5 +1,6 @@
 # Vector search benchmarks
 
+The archived CSVs label `Quadrance` as `DistanceSquared`.
 Benchmark labels ending in `32` identify float32 queries. The labels
 for fused query scores are `DotNorm` and `ScanDotNorm`. `Cosine32`
 measures `floats.Cosine(row, query)`.
@@ -23,7 +24,7 @@ timing variability. Use more samples for latency estimates.
   bandwidth counts inputs and outputs, including both operands for Dot.
   ToFP16 and FromFP16 use generic Convert with preallocated storage.
   Q rows for SIMD conversion, encoding and decoding and for portable
-  Dot, Cosine, DistanceSquared and Norm were refreshed separately with
+  Dot, Cosine, Quadrance and Norm were refreshed separately with
   the same sample counts.
 - Each scan visits distinct rows in a contiguous 64 MiB allocation.
   Pass `-scattered` to shuffle the row views before timing the scans.
@@ -138,7 +139,7 @@ Times in ns per vector. The last two rows use 64 MiB sequential scans.
 | Dot | 179 | 2,755 | 113 | 2,180 |
 | Norm | 143 | 1,297 | 120 | 1,697 |
 | Cosine | 328 | 2,912 | 286 | 2,437 |
-| DistanceSquared | 337 | 3,135 | 309 | 1,956 |
+| Quadrance | 337 | 3,135 | 309 | 1,956 |
 | Dot32 | 301 | 2,855 | 266 | 2,851 |
 | DotNorm | 330 | 3,475 | 333 | 3,558 |
 | Cosine32 | 428 | 3,778 | 550 | 3,628 |
@@ -399,7 +400,7 @@ elapsed times vary with load. Treat small differences as inconclusive.
 | Cosine | 369 | 306 | 305 | 278 |
 | Cosine32 | 461 | 410 | 372 | 337 |
 | Norm | 148 | 115 | 108 | 96 |
-| DistanceSquared | 357 | 313 | 299 | 271 |
+| Quadrance | 357 | 313 | 299 | 271 |
 | Sum | 1,979 | 122 | 2,003 | 148 |
 | MinMax | 3,784 | 138 | 3,870 | 152 |
 | Normalize | 795 | 452 | 921 | 478 |

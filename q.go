@@ -163,11 +163,8 @@ func (x Q4) cosine32(y []float32) float32 {
 	return similarity(qBlocks(x).reduce(nil, y, 4, ggml.Cosine32))
 }
 
-// DistanceSquared returns the squared Euclidean distance.
-func (x Q4) DistanceSquared(y Q4) float32 {
-	d, _, _ := qBlocks(x).reduce(y.data, nil, 4, ggml.Distance)
-	return float32(d)
-}
+// Quadrance returns the squared Euclidean (L2) distance to a vector or []float32.
+func (x Q4) Quadrance[Y operand](y Y) float32 { return Quadrance(x, y) }
 
 // Norm returns the Euclidean length.
 func (x Q4) Norm() float32 { return float32(qBlocks(x).norm(4)) }
@@ -260,11 +257,8 @@ func (x Q8) cosine32(y []float32) float32 {
 	return similarity(qBlocks(x).reduce(nil, y, 8, ggml.Cosine32))
 }
 
-// DistanceSquared returns the squared Euclidean distance.
-func (x Q8) DistanceSquared(y Q8) float32 {
-	d, _, _ := qBlocks(x).reduce(y.data, nil, 8, ggml.Distance)
-	return float32(d)
-}
+// Quadrance returns the squared Euclidean (L2) distance to a vector or []float32.
+func (x Q8) Quadrance[Y operand](y Y) float32 { return Quadrance(x, y) }
 
 // Norm returns the Euclidean length.
 func (x Q8) Norm() float32 { return float32(qBlocks(x).norm(8)) }

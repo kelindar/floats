@@ -258,12 +258,19 @@ func FuzzQ(f *testing.F) {
 		}
 		if len(data) >= 52 {
 			x, y := NewQ4(32, data[:18]), NewQ8(32, data[18:52])
-			var xy, xx, yy float64
+			var xy, xx, yy, distance float64
 			for i := range 32 {
 				a, b := float64(x.At(i)), float64(y.At(i))
+				distance += (a - b) * (a - b)
 				xy += a * b
 				xx += a * a
 				yy += b * b
+			}
+			got := x.Quadrance(y)
+			if math.IsNaN(distance) || math.IsInf(distance, 1) {
+				checkGGMLValue(t, 4, 0, float32(distance), got)
+			} else {
+				require.InDelta(t, distance, got, distance*2e-7)
 			}
 			// One block has a single pair of scales, so finite products
 			// and their sum are exact in float64 regardless of lane order.

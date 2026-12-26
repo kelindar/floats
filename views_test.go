@@ -144,6 +144,7 @@ func TestEqualLanes(t *testing.T) {
 func TestBorrowFP16Bytes(t *testing.T) {
 	assert.Nil(t, floats.NewFP16(0, nil))
 	assert.Empty(t, floats.NewFP16(0, []byte{}))
+	assert.NotNil(t, floats.NewFP16(0, make([]byte, 1)[1:]))
 	assert.Panics(t, func() { floats.NewFP16(2, make([]byte, 3)) })
 
 	// Start with word-aligned storage, then exercise every SIMD alignment.

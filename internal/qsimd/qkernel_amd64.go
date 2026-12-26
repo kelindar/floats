@@ -23,3 +23,6 @@ func Convert(dst unsafe.Pointer, x unsafe.Pointer, n int, dw int, sw int)
 
 //go:noescape
 func Pair(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, n int, sx int, sy int)
+
+//go:noescape
+func Distance(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, n int, sx int, sy int)

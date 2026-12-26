@@ -3,19 +3,29 @@
 
 package floats
 
+import "iter"
+
 // Vector constrains generic algorithms to the supported storage formats.
-// The methods read or update caller-owned buffers without retaining them.
+// Bytes and All expose the underlying storage. Keep it valid while using
+// the view or iterator. Computations do not retain input or output slices.
 type Vector interface {
 	formats
 	Len() int
 	Bytes() []byte
 	At(int) float32
+	All() iter.Seq2[int, float32]
 	Encode([]float32)
 	Decode([]float32)
+	Norm() float32
+	Sum() float32
+	MinMax() (float32, float32)
+	Normalize([]float32)
+	Scale(float32)
+	Axpy([]float32, float32)
+
 	dot32([]float32) float32
 	dotNorm32([]float32) (dot, norm2 float32)
 	cosine32([]float32) float32
-	Axpy([]float32, float32)
 }
 
 // DotBatch writes rows[i].Dot(query) to dst[i]. It checks every row

@@ -83,7 +83,7 @@ memory when you supply the buffers. Pairwise operations require equal lengths.
 | Dot product | `v.Dot(y)` | Inner product with any vector or a `[]float32` |
 | Dot and squared norm | `v.DotNorm(y)` | Returns `v·y` and `v·v` in one pass |
 | Similarity | `v.Cosine(y)` | Cosine similarity, or NaN if either norm is zero |
-| Distance | `v.DistanceSquared(other)` | Sum of squared differences |
+| Squared Euclidean distance | `v.Quadrance(y)` | Sum of squared differences, also called squared L2 distance |
 | Magnitude | `v.Norm()` | Euclidean length |
 | Summation | `v.Sum()` | Sum of all values |
 | Extrema | `v.MinMax()` | Minimum and maximum, preserving signed zeros. Any NaN gives two NaNs |
@@ -94,7 +94,7 @@ memory when you supply the buffers. Pairwise operations require equal lengths.
 
 ### Choosing a scoring operation
 
-`Dot`, `DotNorm` and `Cosine` accept any of the five vector types or a
+`Dot`, `DotNorm`, `Cosine` and `Quadrance` accept any of the five vector types or a
 `[]float32` as the right operand. The argument type selects the implementation.
 
 ```go
@@ -102,9 +102,10 @@ memory when you supply the buffers. Pairwise operations require equal lengths.
 score := row.Cosine(query)
 cross := row.Cosine(other)
 dot, norm2 := row.DotNorm(query)
+d2 := row.Quadrance(other)
 ```
 
-Q4 and Q8 can be paired in either order. Their SIMD kernels accumulate
+Q4 and Q8 can be paired in either order. Their dot and cosine kernels accumulate
 integer products directly from each block and apply its scales once.
 `x.DotNorm(y)` always reports the squared norm of `x`. Float32 queries
 retain their full precision.
@@ -112,6 +113,10 @@ retain their full precision.
 Same-format FP dot and cosine also use specialized kernels. Mixed pairs
 involving an FP format and compressed `DotNorm` with an FP operand use
 SIMD float64 sums for groups of 32 and Go for the remainder.
+Mixed-format and float32-query squared distances subtract coordinates in
+float64 before squaring, preserving small differences between large values.
+They use SIMD for complete groups of 32 on supported CPUs and portable Go
+for the tail. Same-format distances use the existing specialized kernels.
 All paths read both inputs directly without allocating a decoded vector.
 
 When writing generic Go code, use the package functions. Go interfaces
@@ -181,7 +186,7 @@ to a scalar type when you already have the encoded bits.
 
 ```go
 x := floats.New16(1.5)
-fmt.Println(x.Mul(floats.New16(2)))              // 3
+fmt.Println(floats.New16(x.Float32() * 2))       // 3
 fmt.Printf("%04x\n", x.Bits())                   // 3e00
 fmt.Println(floats.FromBits16(0x3e00).Float32()) // 1.5
 ```
@@ -192,7 +197,7 @@ fmt.Println(floats.FromBits16(0x3e00).Float32()) // 1.5
 | `Float8` | `New8(x)` | `FromBits8(b)` | 448 | 2⁻⁹ |
 | `Float16` | `New16(x)` | `FromBits16(b)` | 65,504 | 2⁻²⁴ |
 
-All three support `Add`, `Sub`, `Mul`, `Div`, `Neg`, `Abs`, `Sqrt`, `Signbit`,
+All three support `Neg`, `Abs`, `Signbit`,
 `IsZero`, `IsFinite`, `IsNaN` and `IsInf`.
 
 Conversions preserve signed zero and round to nearest with ties to even.
@@ -281,7 +286,7 @@ selection and tails. Each internal package can be tested directly with
 | Package | Responsibility |
 | --- | --- |
 | [internal/half](internal/half) | IEEE binary16 conversion |
-| [internal/ocp](internal/ocp) | E2M1 and E4M3FN conversion and E2M1 arithmetic tables |
+| [internal/ocp](internal/ocp) | E2M1 and E4M3FN conversion |
 | [internal/ggml](internal/ggml) | Portable Q4_0 and Q8_0 codecs, iteration and reductions |
 | [internal/fpsimd](internal/fpsimd) | FP4, FP8 and FP16 SIMD kernels |
 | [internal/qsimd](internal/qsimd) | GGML SIMD kernels and mixed pairs that share the same unpacking code |
@@ -296,6 +301,16 @@ Clang and LLVM 19 and gocc v0.4.0. Changes to the shared vector headers in
 for architecture-specific checks.
 
 ## Migration
+
+Replace `v.DistanceSquared(y)` with `v.Quadrance(y)`. Use `v.Quadrance[Q8]`
+for a method value taking a Q8 operand or `v.Quadrance[[]float32]`
+for a query. Replace interfaces requiring `DistanceSquared(V) float32`
+with a `floats.Vector` constraint and call `floats.Quadrance(x, y)`.
+Use a typed nil slice for empty inputs.
+
+For scalar arithmetic, convert with `Float32()` and use Go operators in
+place of `Add`, `Sub`, `Mul` and `Div`. To replace `x.Sqrt()` on a Float16,
+use `floats.New16(float32(math.Sqrt(float64(x.Float32()))))`.
 
 For exact storage equality between vectors of the same type, replace
 `x.EqualBits(y)` with `x.Len() == y.Len() && bytes.Equal(x.Bytes(), y.Bytes())`.

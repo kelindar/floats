@@ -201,8 +201,10 @@ func (x FP8) Norm() float32 { return norm(x) }
 
 func (x FP8) cosine(y FP8) float32 { return cosine(x, y) }
 
-// DistanceSquared returns the squared Euclidean distance.
-func (x FP8) DistanceSquared(y FP8) float32 { return distanceSquared(x, y) }
+// Quadrance returns the squared Euclidean (L2) distance to a vector or []float32.
+func (x FP8) Quadrance[Y operand](y Y) float32 { return Quadrance(x, y) }
+
+func (x FP8) distance(y FP8) float32 { return distanceSquared(x, y) }
 
 // MinMax returns both extrema. Empty input panics.
 func (x FP8) MinMax() (float32, float32) { return minMax(x) }
@@ -234,6 +236,13 @@ func SizeFP16(n int) int {
 func NewFP16[T int | []float32](src T, buf ...[]byte) FP16 {
 	n, values := vectorInput(src)
 	data := storage(SizeFP16(n), buf)
+	// An empty byte view need not point at a complete half word.
+	if n == 0 {
+		if data == nil {
+			return nil
+		}
+		return FP16{}
+	}
 	x := FP16(unsafe.Slice((*Float16)(unsafe.Pointer(unsafe.SliceData(data))), n))
 	if values != nil {
 		x.Encode(values)
@@ -268,8 +277,10 @@ func (x FP16) Norm() float32 { return norm(x) }
 
 func (x FP16) cosine(y FP16) float32 { return cosine(x, y) }
 
-// DistanceSquared returns the squared Euclidean distance.
-func (x FP16) DistanceSquared(y FP16) float32 { return distanceSquared(x, y) }
+// Quadrance returns the squared Euclidean (L2) distance to a vector or []float32.
+func (x FP16) Quadrance[Y operand](y Y) float32 { return Quadrance(x, y) }
+
+func (x FP16) distance(y FP16) float32 { return distanceSquared(x, y) }
 
 // MinMax returns both extrema. Empty input panics.
 func (x FP16) MinMax() (float32, float32) { return minMax(x) }

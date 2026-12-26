@@ -93,3 +93,28 @@ void Pair(double *out,const uint8_t *x,const uint8_t *y,long n,long sx,long sy) 
     out[1]=totalWide(&xx)*ax;
     out[2]=totalWide(&yy)*ay;
 }
+
+// Subtract before squaring to retain small differences between large
+// coordinates. A 128-byte right block is 32 uncompressed query values.
+// gocc: Distance(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, n int, sx int, sy int)
+void Distance(double *out,const uint8_t *x,const uint8_t *y,long n,long sx,long sy) {
+    wide8 sum=0;
+    bytes32 peak=0;
+    for (;n>0;n--,x+=sx,y+=sy) {
+        wide8 a[4],b[4];
+        pairInput(x,sx,&peak,a);
+        if (sy==128) {
+            #pragma clang loop unroll(full)
+            for (int j=0;j<4;j++)
+                b[j]=query((const float *)y+8*j);
+        } else {
+            pairInput(y,sy,&peak,b);
+        }
+        #pragma clang loop unroll(full)
+        for (int j=0;j<4;j++) {
+            wide8 d=a[j]-b[j];
+            sum+=d*d;
+        }
+    }
+    *out=__builtin_reduce_max(peak)==127?__builtin_nan(""):totalWide(&sum);
+}

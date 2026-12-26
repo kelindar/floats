@@ -23,12 +23,6 @@ import (
 type vector[V any] interface {
 	floats.Vector
 	Equal(V) bool
-	DistanceSquared(V) float32
-	Norm() float32
-	Sum() float32
-	MinMax() (float32, float32)
-	Normalize([]float32)
-	Scale(float32)
 }
 
 var (
@@ -83,6 +77,9 @@ func main() {
 		b.Run(label("Pair/DotNorm/Q8-Q4", len(x)), func(int) { result, other = q8.DotNorm(q4) })
 		b.Run(label("Pair/DotNorm/Q4-Q4", len(x)), func(int) { result, other = q4.DotNorm(q4) })
 		b.Run(label("Pair/DotNorm/Q8-Q8", len(x)), func(int) { result, other = q8.DotNorm(q8) })
+		b.Run(label("Pair/Quadrance/FP4-FP8", len(x)), func(int) { result = f4.Quadrance(f8) })
+		b.Run(label("Pair/Quadrance/FP16-Q4", len(x)), func(int) { result = f16.Quadrance(q4) })
+		b.Run(label("Pair/Quadrance/Q4-Q8", len(x)), func(int) { result = q4.Quadrance(q8) })
 		iterate(b, x)
 	}, opts...)
 }
@@ -226,7 +223,8 @@ func measure[V vector[V]](b *bench.B, name string, newVector func(int, ...[]byte
 	b.Run("Norm/"+name, func(int) { result = x.Norm() })
 	b.Run("Cosine32/"+name, func(int) { result = floats.Cosine(x, q) })
 	b.Run("Cosine/"+name, func(int) { result = floats.Cosine(x, y) })
-	b.Run("DistanceSquared/"+name, func(int) { result = x.DistanceSquared(y) })
+	b.Run("QuadranceQuery/"+name, func(int) { result = floats.Quadrance(x, q) })
+	b.Run("Quadrance/"+name, func(int) { result = floats.Quadrance(x, y) })
 	b.Run("MinMax/"+name, func(int) { result, other = x.MinMax() })
 	b.Run("Normalize/"+name, func(int) { x.Normalize(out) })
 	b.Run("Scale/"+name, func(int) { x.Scale(-1) })

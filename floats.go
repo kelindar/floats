@@ -133,59 +133,14 @@ func (x Float16) IsFinite() bool { return x&32767 < 31744 }
 
 func (x Float16) String() string { return strconv.FormatFloat(float64(x.Float32()), 'f', -1, 32) }
 
-// Add returns x + y rounded to Float4.
-func (x Float4) Add(y Float4) Float4 { return Float4(ocp.Add4(uint8(x), uint8(y))) }
-
-// Sub returns x - y rounded to Float4.
-func (x Float4) Sub(y Float4) Float4 { return Float4(ocp.Sub4(uint8(x), uint8(y))) }
-
-// Mul returns x * y rounded to Float4.
-func (x Float4) Mul(y Float4) Float4 { return Float4(ocp.Mul4(uint8(x), uint8(y))) }
-
-// Div returns x / y rounded to Float4.
-func (x Float4) Div(y Float4) Float4 { return Float4(ocp.Div4(uint8(x), uint8(y))) }
-
 // Abs returns the magnitude of x.
 func (x Float4) Abs() Float4 { return x & 7 }
-
-// Sqrt returns the square root of x rounded to Float4.
-func (x Float4) Sqrt() Float4 { return Float4(ocp.Sqrt4(uint8(x))) }
-
-// Add returns x + y rounded to Float8.
-func (x Float8) Add(y Float8) Float8 { return New8(x.Float32() + y.Float32()) }
-
-// Sub returns x - y rounded to Float8.
-func (x Float8) Sub(y Float8) Float8 { return New8(x.Float32() - y.Float32()) }
-
-// Mul returns x * y rounded to Float8.
-func (x Float8) Mul(y Float8) Float8 { return New8(x.Float32() * y.Float32()) }
-
-// Div returns x / y rounded to Float8.
-func (x Float8) Div(y Float8) Float8 { return New8(x.Float32() / y.Float32()) }
 
 // Abs returns the magnitude of x.
 func (x Float8) Abs() Float8 { return x & 127 }
 
-// Sqrt returns the square root of x rounded to Float8.
-func (x Float8) Sqrt() Float8 { return New8(float32(math.Sqrt(float64(x.Float32())))) }
-
-// Add returns x + y rounded to Float16.
-func (x Float16) Add(y Float16) Float16 { return New16(x.Float32() + y.Float32()) }
-
-// Sub returns x - y rounded to Float16.
-func (x Float16) Sub(y Float16) Float16 { return New16(x.Float32() - y.Float32()) }
-
-// Mul returns x * y rounded to Float16.
-func (x Float16) Mul(y Float16) Float16 { return New16(x.Float32() * y.Float32()) }
-
-// Div returns x / y rounded to Float16.
-func (x Float16) Div(y Float16) Float16 { return New16(x.Float32() / y.Float32()) }
-
 // Abs returns the magnitude of x.
 func (x Float16) Abs() Float16 { return x & 32767 }
-
-// Sqrt returns the square root of x rounded to Float16.
-func (x Float16) Sqrt() Float16 { return New16(float32(math.Sqrt(float64(x.Float32())))) }
 
 // Neg reverses the sign, including for zero.
 func (x Float4) Neg() Float4 { return Float4(x.Bits() ^ 8) }
