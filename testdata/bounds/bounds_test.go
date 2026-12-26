@@ -63,6 +63,8 @@ func TestGuardedDots(t *testing.T) {
 			}
 			if n <= 257 || n%128 == 0 || n >= limit-1 {
 				checkKernels(t, x, q, dst[:n], half[:n])
+				checkKernels(t, floats.NewLMFP4(n, take(left, floats.SizeLMFP4(n))), q, dst[:n], half[:n])
+				checkKernels(t, floats.NewLMFP8(n, take(left, floats.SizeLMFP8(n))), q, dst[:n], half[:n])
 				checkKernels(t, floats.NewFP8(n, take(left, n)), q, dst[:n], half[:n])
 				checkKernels(t, floats.NewFP16(n, take(left, 2*n)), q, dst[:n], half[:n])
 				if x.Cosine(y) != -1 {

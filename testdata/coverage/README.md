@@ -3,7 +3,7 @@
 Run these commands from the repository root.
 
 Run the Go coverage check on amd64 with AVX2, F16C, FMA and AVX-512F,
-BW and VNNI to exercise all dispatch paths. It fails on any
+BW, VNNI and VBMI to exercise all dispatch paths. It fails on any
 uncovered Go statement in either the native or the `noasm` build.
 
 ```sh
@@ -23,7 +23,7 @@ complete blocks for MX formats.
 The repository's Go MC/DC checker instruments explicit Boolean expressions
 in the native package using a temporary Go overlay. It runs the suite with
 normal CPU detection, then with each required feature separately disabled.
-Go may warn about F16C and AVX-512 VNNI flags handled by `golang.org/x/sys/cpu`.
+Go may warn about F16C, AVX-512 VNNI and VBMI flags handled by `golang.org/x/sys/cpu`.
 Each condition needs two observations where it changes the decision and all
 other conditions evaluated in both observations agree. A dash marks a
 short-circuited operand. The report prints both observations per condition.

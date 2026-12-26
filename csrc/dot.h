@@ -44,3 +44,13 @@ INLINE double power(int exponent) {
     __builtin_memcpy(&v,&bits,8);
     return v;
 }
+
+// A significand strictly above 1.8125 carries into the exponent. This
+// corresponds to 7.25 in E2M1 or 464 in E4M3FN units. Never raise the
+// largest finite float32 binade, where the new peak could round to 2^128.
+INLINE int mxExponent(uint32_t bits,int w) {
+    int exp=(bits+0x17ffff)>>23;
+    if (exp>254) exp=254;
+    int e=exp-(w==4 ? 2 : 8);
+    return e<0 ? 0 : e;
+}

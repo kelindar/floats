@@ -59,24 +59,28 @@ func (x mxBlocks) quantize(src []float32, w int) {
 	if len(src) == 0 || quantizeVector(x, src, w) {
 		return
 	}
+	emax := 2
+	if w == 8 {
+		emax = 8
+	}
 	for block := range x.Scales {
 		v := src[block*MXBlockSize:][:MXBlockSize]
 		var peak uint32
 		for _, f := range v {
 			peak = max(peak, math.Float32bits(f)&0x7fffffff)
 		}
-		// Align the largest normal exponent with E2M1's 2 or E4M3's 8.
-		emax := 2
-		if w == 8 {
-			emax = 8
-		}
-		e := max(int(peak>>23)-emax, 0)
 		dst := x.Data[block*w*4:][:w*4]
 		if peak >= 0x7f800000 {
 			x.Scales[block] = 255
 			clear(dst)
 			continue
 		}
+
+		// Carry into the exponent only above a significand of 1.8125
+		// (7.25 in E2M1 or 464 in E4M3FN units). At the top binade,
+		// rounding up the scale can turn a finite input into 2^128.
+		exp := min(int((peak+0x17ffff)>>23), 254)
+		e := max(exp-emax, 0)
 		x.Scales[block] = E8M0(e)
 		inv := E8M0(254 - e).Float32()
 		if w == 4 {
@@ -114,8 +118,16 @@ func (x mxBlocks) dequantize(dst []float32, w int) {
 	}
 	for b, e := range x.Scales {
 		s := e.Float32()
-		for i := b * MXBlockSize; i < (b+1)*MXBlockSize; i++ {
-			dst[i] = x.element(i, w) * s
+		out := dst[b*MXBlockSize:][:MXBlockSize]
+		if w == 4 {
+			for i, v := range x.Data[b*16:][:16] {
+				out[2*i] = table4[v&15] * s
+				out[2*i+1] = table4[v>>4] * s
+			}
+		} else {
+			for i, v := range x.Data[b*32:][:32] {
+				out[i] = table8[v] * s
+			}
 		}
 	}
 }

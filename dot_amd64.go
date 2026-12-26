@@ -38,3 +38,12 @@ func dotNormWide(out unsafe.Pointer, x unsafe.Pointer, sx unsafe.Pointer, y unsa
 
 //go:noescape
 func cosine32Wide(out unsafe.Pointer, x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, blocks int, w int)
+
+//go:noescape
+func mxQuantizeWide(dst unsafe.Pointer, scales unsafe.Pointer, src unsafe.Pointer, blocks int, w int)
+
+//go:noescape
+func mxDecodeWide(dst unsafe.Pointer, x unsafe.Pointer, sx unsafe.Pointer, blocks int, w int)
+
+//go:noescape
+func mxDistanceWide(x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, sy unsafe.Pointer, blocks int, w int) float64

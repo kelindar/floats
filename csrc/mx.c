@@ -186,15 +186,14 @@ INLINE void quantize(uint8_t *dst,uint8_t *scales,const float *src,long blocks,i
         lanes peak = 0;
         for (int i=0;i<32;i+=8)
             peak = __builtin_elementwise_max(peak, (lanes)read8(src+i)&0x7fffffff);
-        int exp = __builtin_reduce_max(peak)>>23;
-        if (exp==255) {
+        uint32_t bits = __builtin_reduce_max(peak);
+        if (bits>=0x7f800000) {
             scales[b]=255;
             bytes16 zeros=0;
             __builtin_memcpy(dst,&zeros,16);
             if (w==8) __builtin_memcpy(dst+16,&zeros,16);
         } else {
-            int e = exp-(w==4 ? 2 : 8);
-            if (e<0) e=0;
+            int e = mxExponent(bits,w);
             scales[b]=e;
             float inv=asFloat((uint32_t)(254-e)<<23);
             encodeBlock(dst,src,inv,w,1);

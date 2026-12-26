@@ -46,6 +46,12 @@ Use `MXFP4` or `MXFP8` when the range of values varies across the vector.
 Each block of 32 values shares one scale byte. For example, `FP4` rounds 8
 down to 6, while `MXFP4` can represent 8 using a block scale of 2.
 
+Try `LMFP4` or `LMFP8` for dense embeddings with roughly Gaussian
+coordinates. They share one float32 scale across the entire row. Each
+coordinate selects a value from a fixed nonuniform table. These two
+formats are specific to this library. For sparse data or blocks at very
+different magnitudes, compare MX first.
+
 | Vector | Layout | Allocate | Borrow bytes | Storage size | Bytes per 32 values |
 | --- | --- | --- | --- | --- | ---: |
 | `FP16` | IEEE 754 binary16 | `NewFP16(n)` | `NewFP16(n, buf)` | `SizeFP16(n)` | 64 |
@@ -53,6 +59,12 @@ down to 6, while `MXFP4` can represent 8 using a block scale of 2.
 | `FP4` | E2M1 | `NewFP4(n)` | `NewFP4(n, buf)` | `SizeFP4(n)` | 16 |
 | `MXFP8` | E4M3FN + E8M0 | `NewMXFP8(n)` | `NewMXFP8(n, buf)` | `SizeMXFP8(n)` | 33 |
 | `MXFP4` | E2M1 + E8M0 | `NewMXFP4(n)` | `NewMXFP4(n, buf)` | `SizeMXFP4(n)` | 17 |
+| `LMFP8` | 256 Lloyd-Max levels + float32 | `NewLMFP8(n)` | `NewLMFP8(n, buf)` | `SizeLMFP8(n)` | 36 |
+| `LMFP4` | 16 Lloyd-Max levels + float32 | `NewLMFP4(n)` | `NewLMFP4(n, buf)` | `SizeLMFP4(n)` | 20 |
+
+The last column shows a complete 32-element vector. LM adds four bytes
+**once per vector**. At 1,536 dimensions LMFP4 uses 772 bytes and LMFP8
+uses 1,540 bytes.
 
 **`n` counts values.** MX lengths must be multiples of `floats.MXBlockSize`
 (32). If needed, pad both the vector and the query with zeros.
@@ -68,9 +80,28 @@ fmt.Println(v.At(0))           // 8
 fmt.Println(v.Dot32(query[:])) // 4
 ```
 
+### Dense embeddings with Lloyd-Max
+
+```go
+values := []float32{0.23, -0.8, 0.15, 0.7, -0.4}
+query := []float32{0.31, -0.6, 0.20, 0.8, -0.5}
+buf := make([]byte, floats.SizeLMFP4(len(values)))
+row := floats.NewLMFP4(len(values), buf)
+row.Encode(values)
+fmt.Println(len(buf)) // 7 bytes for five indices and one scale
+fmt.Println(row.Cosine32(query))
+```
+
+On [32,768 Gaussian embeddings](bench/accuracy/LM.md) with 1,536
+dimensions and 256 float32 queries, LMFP4 achieved **83.09% Recall@10**
+and LMFP8 **98.75%**. MXFP4 and MXFP8 reached 81.84% and 94.96%.
+On sparse vectors, LMFP4 can lose substantial accuracy because a
+nonzero scale gives no exact zero level. Test your own rows with the
+[accuracy benchmark](bench/accuracy/LM.md).
+
 ## Vector operations
 
-All five types share these methods. The computations below allocate no
+All seven types share these methods. The computations below allocate no
 memory when you supply the buffers. Pairwise operations require equal lengths.
 
 | Task | Method | Result |
@@ -160,6 +191,11 @@ for i, value := range v.All() {
 scale, so update a whole block with `Encode`. Calling `Scale` on an MX vector
 recomputes the scale of each block.
 
+LM vectors share one signed scale. `v.Scale(factor)` changes only that
+float32 value, in constant time. Update the whole vector with `Encode`
+to choose a new scale and indices. When converting **to** LM, `Convert`
+makes one pass for the scale and another to pack the indices.
+
 Invalid indices, mismatched lengths, short destinations, invalid storage
 and `MinMax` on an empty vector panic. Methods check lengths before writing.
 
@@ -190,10 +226,17 @@ more than one buffer. An explicit `nil` has length zero.
 Assigning a vector shares its storage. Writes through either view change
 the same data. Use `v.Clone()` for an independent copy, including scales.
 
-`v.Slice(start, end)` borrows a range of elements. FP8 and FP16 accept any
-valid range. A nonempty FP4 range must start on an even index and end on
+`v.Slice(start, end)` borrows a range of elements. FP8, FP16 and LMFP8 accept any
+valid range. A nonempty FP4 or LMFP4 range must start on an even index and end on
 an even index or at `v.Len()`. MX bounds must both be multiples of 32.
 Invalid ranges panic.
+
+An LM slice borrows the parent scale. A nonempty partial view can be
+read and its index bytes can be edited directly. `Encode`, `Scale` and
+using it as a `Convert` destination panic before writing because replacing
+the scale would also change values outside the range. Use
+`part := row.Slice(start, end).Clone()` for an independently writable
+row. A whole-row slice keeps the parent's write permissions.
 
 ```go
 data := []byte{0xc2, 0x07}
@@ -213,6 +256,11 @@ fmt.Printf("% x\n", data) // ca 07
   bytes, matching `MarshalBinary`. For separate buffers, use
   `floats.MXFP4{Data: data, Scales: scales}` or the equivalent MXFP8
   literal. Supply one E8M0 scale per 16 MXFP4 or 32 MXFP8 payload bytes.
+- **LMFP4 and LMFP8** store `ceil(n/2)` or `n` index bytes followed by one
+  little-endian float32 scale. LMFP4 uses the same nibble order and padding
+  rules as FP4. Both accept unaligned buffers and odd lengths. `Bytes()`
+  exposes the indices. Keep the original buffer to access the last four
+  bytes of the borrowed prefix directly. Each row needs its own scale.
 
 Keep the buffer valid for the lifetime of every view. Finish using all
 views before unmapping memory or returning a buffer to a pool. Only use
@@ -223,8 +271,8 @@ Synchronize writes, including writes to adjacent FP4 elements that share a
 byte. Leave storage unchanged while iterating.
 
 `Equal` compares decoded float32 values, so signed zeros compare equal
-and NaNs compare unequal. `EqualBits` also checks the length, MX scales
-and any unused FP4 high nibble. Identical NaN encodings compare equal by bits.
+and NaNs compare unequal. `EqualBits` also checks the length, MX or LM scales
+and any unused high nibble. Identical NaN encodings compare equal by bits.
 
 ## Save and load vectors
 
@@ -239,6 +287,12 @@ a length error. The caller supplies the type and message boundary.
 | FP8 | Raw bytes |
 | FP16 | Little-endian binary16 words |
 | MXFP4, MXFP8 | All data bytes followed by all scale bytes |
+| LMFP4 | Little-endian uint64 element count, packed indices, little-endian float32 scale |
+| LMFP8 | Indices followed by the little-endian float32 scale |
+
+For LMFP4, validate the count and pass the bytes after the eight-byte
+header to `NewLMFP4`. For LMFP8, pass the complete message to `NewLMFP8`
+with `n = len(message) - 4`. The size helpers count storage only.
 
 The FP4 count and MX array ordering are package serialization conventions.
 For zero-copy access to serialized FP4, validate the element count and
@@ -292,6 +346,36 @@ divided by the product of lengths, 1.24e−7 relative for the squared norm
 and 1.09e−8 absolute for cosine. This measures arithmetic after quantization.
 
 <details>
+<summary>Lloyd-Max codebooks and scaling</summary>
+
+The [committed tables](lm_tables.go) define the meaning of every LM
+index. The [generator](testdata/lloyd/main.go) computes Gaussian cell
+means in float64, mirrors the positive half and stops when the largest
+centroid update is below `1e-12`. Run `go generate ./...` to reproduce
+the tables and gocc kernels. Encoding uses float32 midpoints and chooses
+the lower index on ties, including zero.
+
+The scale is the larger of RMS and the absolute peak divided by 5.5
+for LMFP4 or 4.6 for LMFP8. The peak guard limits the effect of outliers
+without an iterative search. The smallest nonzero scale is the smallest
+positive float32. At the top of the float32 range the stored multiplier
+is reduced if a rounded peak would overflow. An all-zero row has zero
+scale and cleared indices. A NaN or infinity on input clears the indices
+and marks the whole row with a NaN scale.
+
+LM dot products apply scales after accumulation. Cosine cancels the
+magnitudes while preserving signs. Tiny scales use decoded rounding when
+subnormals are possible. Distance subtracts decoded values before squaring.
+AVX-512 looks up LMFP4 in one register. For LMFP8 it folds the symmetric
+table into eight registers and restores signs after lookup. On AVX-512
+VBMI processors, LMFP8 `Dot32`, `DotNorm32` and `Cosine32` reconstruct
+64 values at a time using byte lookups when the 16-element SIMD prefix
+is a multiple of 64. Other lengths use the previous lookup. AVX2 and
+ARM64 NEON have separate kernels. See [timings and scan bandwidth](bench/search/LM.md).
+
+</details>
+
+<details>
 <summary>SIMD kernels and assembly generation</summary>
 
 - On amd64 with AVX-512F, BW, VNNI and FMA, FP4 and MXFP4 `Dot` use byte dot products. FP4 `Dot32` can process 16 values per lookup. MX `Dot32` uses eight float64 lanes. FP8 and FP16 `Dot` and `Dot32` use 16 float32 lanes.
@@ -326,9 +410,43 @@ Scalar binary16 decoding uses a 256 KiB lookup table. Float4 arithmetic uses 1,0
 
 The OCP MX formats use E2M1 for MXFP4 and E4M3FN for MXFP8. E8M0 scale byte `e` represents `2^(e-127)`, including `0x00` for `2^-127`. The reserved byte `0xff` marks a NaN block.
 
-For a nonzero finite block, the scale exponent is `max(-127, floor(log2(maxAbs)) - emax)`, where `emax` is 2 for E2M1 and 8 for E4M3FN. Values divided by the scale round to nearest with ties to even and saturate at the format limit. This implementation chooses scale byte zero for an all-zero block. Any nonfinite input sets the block scale to `0xff` and clears its payload.
+For a finite nonzero block of 32 values, start with the exponent
+`max(-127, floor(log2(maxAbs)) - emax)`, where `emax` is 2 for E2M1
+and 8 for E4M3FN. This is the starting point from
+[OCP MX v1.0, section 6.3](https://www.opencompute.org/documents/ocp-microscaling-formats-mx-v1-0-spec-final-pdf).
+The encoder then doubles that scale when the peak divided by the scale
+exceeds **7.25 for MXFP4** or **464 for MXFP8**. At equality it keeps
+the smaller scale. For peaks at or above `2^127` it also keeps the smaller
+scale so that decoding a finite input cannot overflow float32.
+
+This policy allows some clipping to preserve small values. In MXFP8, 464
+is halfway between 448 and the next available value at double the scale,
+480. In MXFP4, moving to the larger scale too soon loses precision near
+zero. Values round to nearest with ties to even and saturate at the format
+limit. An all-zero block gets scale byte zero. Any nonfinite input sets
+the scale to `0xff` and clears the payload.
+
+The policy changes which bytes `Encode` chooses for some inputs. It leaves
+the storage layout and the meaning of existing bytes unchanged.
 
 </details>
+
+### MX accuracy and search
+
+On 32,768 synthetic 1,536-dimensional Gaussian vectors with 256 float32
+queries, the new scale policy gave the following results against exact
+cosine search. The baseline is the floor rule in commit `1477994`.
+
+| Format | Relative L2 before → after | Recall@10 before → after |
+| --- | ---: | ---: |
+| MXFP4 | 11.797% → 11.264% | 81.68% → 81.84% |
+| MXFP8 | 3.121% → 2.645% | 94.45% → 94.96% |
+
+Recall depends on the dataset. On real food review embeddings, MXFP4
+Recall@10 fell from 96.6% to 96.2% even as its reconstruction error fell.
+See [accuracy and recall](bench/accuracy/README.md) for reproducible tests
+on your own embeddings and [MX performance](bench/search/MX.md) for SIMD,
+portable Go and large sequential scans.
 
 <details>
 <summary>Migrating from the slice API</summary>

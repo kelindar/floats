@@ -1,4 +1,5 @@
 #include "search.h"
+#include "expand.h"
 
 // VPDPBUSD multiplies unsigned magnitudes by signed half-units. Fold
 // both signs into the right operand before splitting the nibbles.
@@ -320,4 +321,123 @@ void dotNormWide(double *out,const uint8_t *x,const uint8_t *sx,const float *y,l
 // gocc: cosine32Wide(out unsafe.Pointer, x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, blocks int, w int)
 void cosine32Wide(double *out,const uint8_t *x,const uint8_t *sx,const float *y,long blocks,long w) {
     wideSearch(out,x,sx,y,blocks,w,1);
+}
+
+// Convert 16 finite magnitudes at once. As in narrowLanes, add half
+// an ulp minus one plus the retained low bit for ties to even. The
+// low bits of the biased float sum give the rounded subnormal code.
+INLINE __m128i mxCodes(__m512i raw,__m512i mag,__m512 inv,int w) {
+    int shift=w==4 ? 22 : 20;
+    int bias=w==4 ? 126 : 120;
+    __m512 a=_mm512_mul_ps(_mm512_castsi512_ps(mag),inv);
+    __m512i bits=_mm512_castps_si512(a);
+    __m512i round=_mm512_srli_epi32(bits,shift)&_mm512_set1_epi32(1);
+    __m512i offset=_mm512_set1_epi32((1<<(shift-1))-1-(bias<<23));
+    __m512i normal=_mm512_srli_epi32(_mm512_add_epi32(_mm512_add_epi32(bits,round),offset),shift);
+    normal=_mm512_min_epi32(normal,_mm512_set1_epi32(w==4 ? 7 : 126));
+    __mmask16 small=_mm512_cmplt_epi32_mask(bits,_mm512_set1_epi32((bias+1)<<23));
+    __m512i code=_mm512_castps_si512(_mm512_mask_add_ps(_mm512_castsi512_ps(normal),small,a,_mm512_set1_ps(w==4 ? 0x1p22f : 0x1p14f)));
+    __m512i sign=_mm512_srli_epi32(raw,32-w)&_mm512_set1_epi32(1<<(w-1));
+    return _mm512_cvtepi32_epi8(code|sign);
+}
+
+INLINE void quantizeWide(uint8_t *dst,uint8_t *scales,const float *src,long blocks,int w) {
+    __m512i mask=_mm512_set1_epi32(0x7fffffff);
+    for (long i=0;i<blocks;i++,src+=32,dst+=4*w) {
+        __m512i a=_mm512_loadu_si512(src),b=_mm512_loadu_si512(src+16);
+        __m512i x=a&mask,y=b&mask;
+        uint32_t peak=_mm512_reduce_max_epi32(_mm512_max_epi32(x,y));
+        if (peak>=0x7f800000) {
+            scales[i]=255;
+            __builtin_memset(dst,0,4*w);
+            continue;
+        }
+        int e=mxExponent(peak,w);
+        scales[i]=e;
+        __m512 inv=_mm512_set1_ps(asFloat((uint32_t)(254-e)<<23));
+        __m128i lo=mxCodes(a,x,inv,w),hi=mxCodes(b,y,inv,w);
+        if (w==4) {
+            __m128i weights=_mm_set1_epi16(0x1001);
+            lo=_mm_maddubs_epi16(lo,weights);
+            hi=_mm_maddubs_epi16(hi,weights);
+            _mm_storeu_si128((__m128i*)dst,_mm_packus_epi16(lo,hi));
+        } else {
+            _mm_storeu_si128((__m128i*)dst,lo);
+            _mm_storeu_si128((__m128i*)(dst+16),hi);
+        }
+    }
+}
+
+// gocc: mxQuantizeWide(dst unsafe.Pointer, scales unsafe.Pointer, src unsafe.Pointer, blocks int, w int)
+void mxQuantizeWide(uint8_t *dst,uint8_t *scales,const float *src,long blocks,long w) {
+    if (w==4) quantizeWide(dst,scales,src,blocks,4);
+    else quantizeWide(dst,scales,src,blocks,8);
+}
+
+// Use the same scaled float32 values for Decode and DistanceSquared.
+// The extra exponent offset folds the expansion factor into the scale
+// except at the upper end of E8M0, where that factor would overflow.
+INLINE void mxExpand(const uint8_t *x,int e,int w,__m512 *lo,__m512 *hi) {
+    if (e==255) {
+        *lo=*hi=_mm512_set1_ps(asFloat(0x7fc00000));
+        return;
+    }
+    float s;
+    if (w==4) {
+        unpack32(x,lo,hi);
+        s=e<2 ? (e==0 ? 0x1p-128f : 0x1p-127f) : asFloat((uint32_t)(e-1)<<23);
+    } else {
+        *lo=_mm512_cvtph_ps((__m256i)expand8x16(x));
+        *hi=_mm512_cvtph_ps((__m256i)expand8x16(x+16));
+        if (e<=246) s=asFloat((uint32_t)(e+8)<<23);
+        else {
+            *lo*=256;
+            *hi*=256;
+            s=asFloat((uint32_t)e<<23);
+        }
+    }
+    *lo*=s;
+    *hi*=s;
+}
+
+INLINE void decodeWide(float *dst,const uint8_t *x,const uint8_t *sx,long blocks,int w) {
+    for (long i=0;i<blocks;i++,x+=4*w,dst+=32) {
+        __m512 a,b;
+        mxExpand(x,sx[i],w,&a,&b);
+        _mm512_storeu_ps(dst,a);
+        _mm512_storeu_ps(dst+16,b);
+    }
+}
+
+// gocc: mxDecodeWide(dst unsafe.Pointer, x unsafe.Pointer, sx unsafe.Pointer, blocks int, w int)
+void mxDecodeWide(float *dst,const uint8_t *x,const uint8_t *sx,long blocks,long w) {
+    if (w==4) decodeWide(dst,x,sx,blocks,4);
+    else decodeWide(dst,x,sx,blocks,8);
+}
+
+INLINE double distanceWide(const uint8_t *x,const uint8_t *sx,const uint8_t *y,const uint8_t *sy,long blocks,int w) {
+    #pragma clang fp contract(off)
+    wide8 sum=0;
+    for (long i=0;i<blocks;i++,x+=4*w,y+=4*w) {
+        __m512 a[2],b[2];
+        mxExpand(x,sx[i],w,a,a+1);
+        mxExpand(y,sy[i],w,b,b+1);
+        #pragma clang loop unroll(full)
+        for (int j=0;j<2;j++) {
+            __m256 al=_mm512_castps512_ps256(a[j]),bl=_mm512_castps512_ps256(b[j]);
+            __m256 ah=_mm256_castpd_ps(_mm512_extractf64x4_pd(_mm512_castps_pd(a[j]),1));
+            __m256 bh=_mm256_castpd_ps(_mm512_extractf64x4_pd(_mm512_castps_pd(b[j]),1));
+            wide8 lo=_mm512_cvtps_pd(al)-_mm512_cvtps_pd(bl);
+            wide8 hi=_mm512_cvtps_pd(ah)-_mm512_cvtps_pd(bh);
+            sum+=lo*lo;
+            sum+=hi*hi;
+        }
+    }
+    return totalWide(&sum);
+}
+
+// gocc: mxDistanceWide(x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, sy unsafe.Pointer, blocks int, w int) float64
+double mxDistanceWide(const uint8_t *x,const uint8_t *sx,const uint8_t *y,const uint8_t *sy,long blocks,long w) {
+    if (w==4) return distanceWide(x,sx,y,sy,blocks,4);
+    return distanceWide(x,sx,y,sy,blocks,8);
 }

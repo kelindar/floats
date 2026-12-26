@@ -76,3 +76,26 @@ func searchWide(out, x, sx, y unsafe.Pointer, blocks, w int, cosine bool) bool {
 	}
 	return true
 }
+
+func mxQuantizeNative(dst, scales, src unsafe.Pointer, blocks, w int) {
+	if dotProd {
+		mxQuantizeWide(dst, scales, src, blocks, w)
+		return
+	}
+	mxQuantizeSIMD(dst, scales, src, blocks, w)
+}
+
+func mxDecodeNative(dst, x, sx unsafe.Pointer, blocks, w int) {
+	if dotProd {
+		mxDecodeWide(dst, x, sx, blocks, w)
+		return
+	}
+	mxDequantizeSIMD(dst, x, sx, blocks, w)
+}
+
+func compactDistanceNative(x, sx, y, sy unsafe.Pointer, groups, w int) float64 {
+	if sx != nil && dotProd {
+		return mxDistanceWide(x, sx, y, sy, groups/4, w)
+	}
+	return compactDistanceSIMD(x, sx, y, sy, groups, w)
+}

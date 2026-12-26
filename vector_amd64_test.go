@@ -14,9 +14,13 @@ func TestPortableDispatch(t *testing.T) {
 	previous := vector
 	vector = false
 	t.Cleanup(func() { vector = previous })
+	t.Run("lmencode", TestLMEncodeSIMD)
+	t.Run("lmsearch", TestLMSearchSIMD)
+	t.Run("distance", TestMXDistanceBlocks)
+	t.Run("thresholds", TestMXThresholds)
 	checkMetrics[Float16](t)
-	checkMX(t, 4, 2)
-	checkMX(t, 8, 8)
+	checkMX(t, 4)
+	checkMX(t, 8)
 	var src, dst [32]float32
 	src[0], src[31] = 1, 2
 	x := NewMXFP4(32)
@@ -52,6 +56,8 @@ func TestBaselineDots(t *testing.T) {
 	previous := dotProd
 	dotProd = false
 	t.Cleanup(func() { dotProd = previous })
+	t.Run("distance", TestMXDistanceBlocks)
+	t.Run("thresholds", TestMXThresholds)
 	t.Run("packed", TestPackedDots)
 	t.Run("flat", TestFlatDots)
 	t.Run("flat-special", TestFlatSpecial)

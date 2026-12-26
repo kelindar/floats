@@ -125,6 +125,10 @@ int main(void) {
         raw[0]=last;
     }
     for (int w=4;w<=8;w+=4) {
+        x[0]=__FLT_MAX__;
+        mxQuantizeSIMD(q,s,x,2,w);
+        assert(s[0]==(w==4?252:246));
+        x[0]=1;
         mxQuantizeSIMD(q,s,x,2,w);
         assert(s[0]==(w==4 ? 125 : 119));
         mxDequantizeSIMD(dst,q,s,2,w);

@@ -1,9 +1,9 @@
 package floats
 
-// Vector constrains generic algorithms to the five storage formats.
+// Vector constrains generic algorithms to the supported storage formats.
 // The methods read or update caller-owned buffers without retaining them.
 type Vector interface {
-	FP4 | FP8 | FP16 | MXFP4 | MXFP8
+	FP4 | FP8 | FP16 | MXFP4 | MXFP8 | LMFP4 | LMFP8
 	Len() int
 	At(int) float32
 	Encode([]float32)
@@ -40,12 +40,81 @@ func Convert[D, S Vector](dst D, src S) {
 	if dst.Len() != n {
 		panic("floats: unequal lengths")
 	}
+	switch x := any(dst).(type) {
+	case LMFP4:
+		if y, ok := any(src).(LMFP4); ok {
+			x.copyFrom(y.lm)
+		} else {
+			x.convert(src)
+		}
+		return
+	case LMFP8:
+		if y, ok := any(src).(LMFP8); ok {
+			x.copyFrom(y.lm)
+		} else {
+			x.convert(src)
+		}
+		return
+	}
+	switch any(src).(type) {
+	case LMFP4, LMFP8:
+		convertRemainder(dst, src, 0, n)
+		return
+	}
 	if same, ok := any(src).(D); ok {
 		copyVector(dst, same)
 		return
 	}
 
 	convertRemainder(dst, src, convertVector(dst, src, n), n)
+}
+
+func decodeChunk(src any, chunk []float32, i, end int) {
+	switch x := src.(type) {
+	case FP4:
+		x.Slice(i, end).Decode(chunk)
+	case FP8:
+		x[i:end].Decode(chunk)
+	case FP16:
+		x[i:end].Decode(chunk)
+	case MXFP4:
+		x.Slice(i, end).Decode(chunk)
+	case MXFP8:
+		x.Slice(i, end).Decode(chunk)
+	case LMFP4:
+		x.Slice(i, end).Decode(chunk)
+	case LMFP8:
+		x.Slice(i, end).Decode(chunk)
+	}
+}
+
+// Conversion to LM needs a vector-wide scale before packing. Revisit
+// the source in fixed-size chunks, retaining only eight partial sums.
+func (x lm) convert(src any) {
+	x.writable()
+	var buf [MXBlockSize]float32
+	var sums [8]float64
+	var peak float32
+	for i := 0; i < x.n; i += len(buf) {
+		end := min(x.n, i+len(buf))
+		chunk := buf[:end-i]
+		decodeChunk(src, chunk, i, end)
+		for j, v := range chunk {
+			f := float64(v)
+			sums[j&7] += f * f
+			peak = max(peak, v, -v)
+		}
+	}
+	scale := x.chooseScale(sums, peak)
+	if scale == 0 {
+		return
+	}
+	for i := 0; i < x.n; i += len(buf) {
+		end := min(x.n, i+len(buf))
+		chunk := buf[:end-i]
+		decodeChunk(src, chunk, i, end)
+		x.slice(i, end).pack(chunk, scale)
+	}
 }
 
 func convertRemainder(dst, src any, start, n int) {
@@ -55,18 +124,7 @@ func convertRemainder(dst, src any, start, n int) {
 	for i := start; i < n; i += len(buf) {
 		end := min(n, i+len(buf))
 		chunk := buf[:end-i]
-		switch x := src.(type) {
-		case FP4:
-			x.Slice(i, end).Decode(chunk)
-		case FP8:
-			x[i:end].Decode(chunk)
-		case FP16:
-			x[i:end].Decode(chunk)
-		case MXFP4:
-			x.Slice(i, end).Decode(chunk)
-		case MXFP8:
-			x.Slice(i, end).Decode(chunk)
-		}
+		decodeChunk(src, chunk, i, end)
 		switch x := dst.(type) {
 		case FP4:
 			x.Slice(i, end).Encode(chunk)

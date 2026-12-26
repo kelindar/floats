@@ -142,6 +142,12 @@ func checkSource[S Vector](t *testing.T, src S) {
 	checkFormat(t, NewFP4, src)
 	checkFormat(t, NewFP8, src)
 	checkFormat(t, NewFP16, src)
+	if _, ok := any(src).(LMFP4); !ok {
+		checkFormat(t, NewLMFP4, src)
+	}
+	if _, ok := any(src).(LMFP8); !ok {
+		checkFormat(t, NewLMFP8, src)
+	}
 	if src.Len()%32 == 0 {
 		checkFormat(t, NewMXFP4, src)
 		checkFormat(t, NewMXFP8, src)
@@ -153,6 +159,8 @@ func TestConvert(t *testing.T) {
 		checkSource(t, NewFP4(n))
 		checkSource(t, NewFP8(n))
 		checkSource(t, NewFP16(n))
+		checkSource(t, NewLMFP4(n))
+		checkSource(t, NewLMFP8(n))
 		if n%32 == 0 {
 			checkSource(t, NewMXFP4(n))
 			checkSource(t, NewMXFP8(n))

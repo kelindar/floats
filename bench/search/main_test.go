@@ -42,14 +42,21 @@ func TestReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out strings.Builder
-	if err := report(&out, file, []measurement{{"Dot", 1, 80}, {"Scan", 10, 120}}); err != nil {
+	if err := report(&out, file, []measurement{{"Dot", 1, 80}, {"Scan", 10, 120}}, false); err != nil {
 		t.Fatal(err)
 	}
 	const want = "Dot,1,80,20.000,50000000,4.000,0\nScan,10,120,40.000,25000000,3.000,2\n"
 	if out.String() != want {
 		t.Fatalf("got %q, want %q", out.String(), want)
 	}
-	if err := report(&out, file, []measurement{{"Missing", 1, 80}}); err == nil {
+	out.Reset()
+	if err := report(&out, file, []measurement{{"Scan", 10, 120}}, true); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(out.String(), ",10.000,50.000\n") {
+		t.Fatalf("invalid scan quartiles %q", out.String())
+	}
+	if err := report(&out, file, []measurement{{"Missing", 1, 80}}, false); err == nil {
 		t.Fatal("missing benchmark accepted")
 	}
 }

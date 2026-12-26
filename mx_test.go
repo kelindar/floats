@@ -53,11 +53,29 @@ func TestPackedDots(t *testing.T) {
 }
 
 func TestMXEncoding(t *testing.T) {
-	t.Run("E2M1", func(t *testing.T) { checkMX(t, 4, 2) })
-	t.Run("E4M3", func(t *testing.T) { checkMX(t, 8, 8) })
+	t.Run("E2M1", func(t *testing.T) { checkMX(t, 4) })
+	t.Run("E4M3", func(t *testing.T) { checkMX(t, 8) })
 }
 
-func checkMX(t *testing.T, w, emax int) {
+// Reference policy uses real powers of two, independently of the
+// integer bias and shift used by the encoders.
+func referenceScale(peak float64, w int) int {
+	if peak == 0 {
+		return -127
+	}
+	_, exp := math.Frexp(peak)
+	limit, emax := 7.25, 2
+	if w == 8 {
+		limit, emax = 464, 8
+	}
+	e := max(-127, exp-1-emax)
+	if exp < 128 && peak > math.Ldexp(limit, e) {
+		e++
+	}
+	return e
+}
+
+func checkMX(t *testing.T, w int) {
 	const blocks = 256
 	r := rand.New(rand.NewPCG(12, 34))
 	src := make([]float32, blocks*32)
@@ -83,8 +101,7 @@ func checkMX(t *testing.T, w, emax int) {
 		for _, v := range values {
 			peak = max(peak, math.Abs(float64(v)))
 		}
-		_, exp := math.Frexp(peak)
-		e := max(-127, exp-1-emax)
+		e := referenceScale(peak, w)
 		require.Equal(t, E8M0(e+127), x.Scales[b])
 		for i, v := range values {
 			j := b*32 + i
@@ -282,15 +299,7 @@ func FuzzMX(f *testing.F) {
 					}
 					continue
 				}
-				_, exp := math.Frexp(peak)
-				emax := 2
-				if w == 8 {
-					emax = 8
-				}
-				shift := max(-127, exp-1-emax)
-				if peak == 0 {
-					shift = -127
-				}
+				shift := referenceScale(peak, w)
 				assert.Equal(t, E8M0(shift+127), e)
 				for i := b * 32; i < (b+1)*32; i++ {
 					v := float32(math.Ldexp(float64(src[i]), -shift))
@@ -688,4 +697,67 @@ func TestPackedDot32Overflow(t *testing.T) {
 	}
 	q[32], q[48] = -math.MaxFloat32, -math.MaxFloat32
 	require.Zero(t, x.Dot32(q))
+}
+
+// Compare packed bytes with exhaustive nearest-neighbor rounding, independent
+// of the encoder's float32 bit arithmetic.
+func TestMXThresholds(t *testing.T) {
+	r := rand.New(rand.NewPCG(38, 99))
+	for _, w := range []int{4, 8} {
+		levels := []float64{0, .5, 1, 1.5, 2, 3, 4, 6}
+		if w == 8 {
+			levels = make([]float64, 127)
+			for i := range levels {
+				m := i % 8
+				if i >= 8 {
+					m += 8
+				}
+				levels[i] = math.Ldexp(float64(m), max(1, i/8)-10)
+			}
+		}
+		x := newMX(32, w)
+		var src [32]float32
+		check := func(peak float32) {
+			src[31] = -peak
+			if w == 4 {
+				MXFP4(x).Encode(src[:])
+			} else {
+				MXFP8(x).Encode(src[:])
+			}
+			e := referenceScale(float64(peak), w)
+			require.Equal(t, E8M0(e+127), x.Scales[0])
+			for i, v := range src {
+				a := math.Ldexp(math.Abs(float64(v)), -e)
+				best := 0
+				for j, b := range levels {
+					d := math.Abs(a - b)
+					if d < math.Abs(a-levels[best]) || d == math.Abs(a-levels[best]) && j%2 == 0 {
+						best = j
+					}
+				}
+				if math.Signbit(float64(v)) {
+					best |= 1 << (w - 1)
+				}
+				got := x.Data[i*w/8] >> (i * w % 8) & byte(1<<w-1)
+				if got != byte(best) {
+					t.Fatalf("MXFP%d peak %g value %g: got %x, want %x", w, peak, v, got, best)
+				}
+			}
+		}
+		for exp := range 255 {
+			for _, frac := range []int{1, 0x67ffff, 0x680000, 0x680001, 0x7fffff, r.IntN(1 << 23)} {
+				peak := math.Float32frombits(uint32(exp<<23 | frac))
+				for i := range src {
+					src[i] = peak * (2*r.Float32() - 1)
+				}
+				src[0] = math.Float32frombits(1 << 31)
+				check(peak)
+			}
+		}
+		for i := 1; i < len(levels); i++ {
+			mid := float32((levels[i-1] + levels[i]) / 2)
+			src = [32]float32{math.Nextafter32(mid, 0), mid, math.Nextafter32(mid, 512), -mid}
+			check(float32(levels[len(levels)-1]))
+		}
+	}
 }

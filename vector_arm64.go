@@ -44,3 +44,15 @@ func flatBatchNative(out, rows, query unsafe.Pointer, n, w int) {
 }
 
 func searchWide(out, x, sx, y unsafe.Pointer, blocks, w int, cosine bool) bool { return false }
+
+func mxQuantizeNative(dst, scales, src unsafe.Pointer, blocks, w int) {
+	mxQuantizeSIMD(dst, scales, src, blocks, w)
+}
+
+func mxDecodeNative(dst, x, sx unsafe.Pointer, blocks, w int) {
+	mxDequantizeSIMD(dst, x, sx, blocks, w)
+}
+
+func compactDistanceNative(x, sx, y, sy unsafe.Pointer, groups, w int) float64 {
+	return compactDistanceSIMD(x, sx, y, sy, groups, w)
+}

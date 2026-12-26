@@ -4,27 +4,35 @@ set -euo pipefail
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cc=${CC:-clang}
+units=(MX SIMD DOT EQUAL LMSEARCH LMENCODE)
 case "$("$cc" "$@" -dumpmachine)" in
     x86_64*) set -- "$@" -mavx2 -mf16c
+             units+=(LMSEARCH_WIDE LMENCODE_WIDE LMSEARCH_VBMI)
              dot=(-mfma -mavx512f -mavx512bw -mavx512vnni -mprefer-vector-width=512) ;;
     aarch64*|arm64*) dot=(-march=armv8-a+dotprod) ;;
     *) echo "Expected amd64 or arm64" >&2; exit 1 ;;
 esac
-for unit in MX SIMD DOT EQUAL; do
+args=("$tmp/MX")
+for unit in "${units[@]}"; do
     opts=()
-    src=kernels
-    if [[ "$unit" == DOT ]]; then
+    case "$unit" in
+        MX|SIMD) src=kernels ;;
+        DOT) src=dot ;;
+        EQUAL) src=equal ;;
+        LMSEARCH_VBMI) src=lmsearch_vbmi; opts=("${dot[@]}" -mavx512vbmi) ;;
+        LMSEARCH*) src=lmsearch ;;
+        LMENCODE*) src=lmencode ;;
+    esac
+    if [[ "$unit" == DOT || "$unit" == *_WIDE ]]; then
         opts=("${dot[@]}")
-        src=dot
-    elif [[ "$unit" == EQUAL ]]; then
-        src=equal
     fi
     "$cc" "$@" "${opts[@]}" -O1 -fprofile-instr-generate -fcoverage-mapping -fcoverage-mcdc \
         -D"$unit" -UNDEBUG "testdata/coverage/$src.c" -o "$tmp/$unit"
     LLVM_PROFILE_FILE="$tmp/$unit.raw" ${RUNNER:+"$RUNNER"} "$tmp/$unit"
+    if [[ "$unit" != MX ]]; then args+=(-object "$tmp/$unit"); fi
 done
 "${LLVM_PROFDATA:-llvm-profdata}" merge -sparse "$tmp/"*.raw -o "$tmp/all.profdata"
-args=("$tmp/MX" -object "$tmp/SIMD" -object "$tmp/DOT" -object "$tmp/EQUAL" -instr-profile="$tmp/all.profdata")
+args+=(-instr-profile="$tmp/all.profdata")
 "${LLVM_COV:-llvm-cov}" report "${args[@]}" -show-mcdc-summary csrc | tee "$tmp/report"
 # Check exact missed counts. Rounded percentages can hide a missed path.
 awk '$1=="TOTAL" && NF==16 {

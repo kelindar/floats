@@ -1,5 +1,11 @@
 # Benchmarks
 
+For Lloyd-Max, see [accuracy and scale selection](accuracy/LM.md) and
+[performance across seven formats](search/LM.md).
+
+For MX formats, see [reconstruction and retrieval accuracy](accuracy/README.md)
+and [SIMD and portable performance](search/MX.md).
+
 The [benchmark module](go.mod) uses [kelindar/bench](https://github.com/kelindar/bench)
 and imports the checkout through `replace github.com/kelindar/floats => ..`.
 It keeps the benchmarking dependencies out of the library.
@@ -43,13 +49,14 @@ and reports time per scan. Longer rows reduce the row count to limit memory.
 
 ## Vector search
 
-[Search benchmarks](search) cover all five formats at 384, 768, 1,536 and
+[Search benchmarks](search) cover the five original formats by default at 384, 768, 1,536 and
 3,072 dimensions. Run from the repository root. The CSV reports median
 nanoseconds per vector, vectors/s, effective GB/s and allocations/op.
 Each invocation writes a fresh CSV and leaves `bench.gob` alone.
 
 ```sh
 cd bench
+go run ./search -lm -csv /tmp/all-seven.csv  # includes batch scoring
 go run ./search -csv /tmp/simd.csv
 go run -tags noasm ./search -csv /tmp/portable.csv
 ```

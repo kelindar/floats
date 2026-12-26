@@ -355,6 +355,27 @@ func (x compact) distanceSquared(y compact) float32 {
 		panic("floats: unequal lengths")
 	}
 	n, s := x.distanceVector(y)
+	if x.scales != nil {
+		for b := n / MXBlockSize; b < len(x.scales); b++ {
+			sx, sy := x.scales[b].Float32(), y.scales[b].Float32()
+			if x.width == 4 {
+				a, c := x.data[b*16:][:16], y.data[b*16:][:16]
+				for i, v := range a {
+					lo := float64(table4[v&15]*sx) - float64(table4[c[i]&15]*sy)
+					hi := float64(table4[v>>4]*sx) - float64(table4[c[i]>>4]*sy)
+					s += lo * lo
+					s += hi * hi
+				}
+			} else {
+				a, c := x.data[b*32:][:32], y.data[b*32:][:32]
+				for i, v := range a {
+					d := float64(table8[v]*sx) - float64(table8[c[i]]*sy)
+					s += d * d
+				}
+			}
+		}
+		return float32(s)
+	}
 	for i := n; i < x.n; i++ {
 		d := float64(x.at(i)) - float64(y.at(i))
 		s += d * d

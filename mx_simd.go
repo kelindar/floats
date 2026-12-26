@@ -37,7 +37,7 @@ func quantizeVector(x mxBlocks, src []float32, w int) bool {
 	if !vector {
 		return false
 	}
-	mxQuantizeSIMD(unsafe.Pointer(&x.Data[0]), unsafe.Pointer(&x.Scales[0]), unsafe.Pointer(&src[0]), len(x.Scales), w)
+	mxQuantizeNative(unsafe.Pointer(&x.Data[0]), unsafe.Pointer(&x.Scales[0]), unsafe.Pointer(&src[0]), len(x.Scales), w)
 	return true
 }
 
@@ -45,7 +45,7 @@ func dequantizeVector(dst []float32, x mxBlocks, w int) bool {
 	if !vector {
 		return false
 	}
-	mxDequantizeSIMD(unsafe.Pointer(&dst[0]), unsafe.Pointer(&x.Data[0]), unsafe.Pointer(&x.Scales[0]), len(x.Scales), w)
+	mxDecodeNative(unsafe.Pointer(&dst[0]), unsafe.Pointer(&x.Data[0]), unsafe.Pointer(&x.Scales[0]), len(x.Scales), w)
 	return true
 }
 
@@ -101,7 +101,7 @@ func (x compact) distanceVector(y compact) (int, float64) {
 	if !vector || groups == 0 {
 		return 0, 0
 	}
-	return groups * 8, compactDistanceSIMD(unsafe.Pointer(&x.data[0]), x.scalePointer(), unsafe.Pointer(&y.data[0]), y.scalePointer(), groups, x.width)
+	return groups * 8, compactDistanceNative(unsafe.Pointer(&x.data[0]), x.scalePointer(), unsafe.Pointer(&y.data[0]), y.scalePointer(), groups, x.width)
 }
 
 func (x compact) minMaxVector() (int, float32, float32) {
@@ -179,6 +179,8 @@ func batchVector[V Vector](dst []float32, rows []V, query []float32) int {
 		out := unsafe.Pointer(&dst[i])
 		ptr := unsafe.Pointer(&data)
 		switch r := any(rows[i : i+4]).(type) {
+		case []LMFP4, []LMFP8:
+			return i // Each LM row uses its own SIMD lookup and scale.
 		case []FP4:
 			for j := range data {
 				data[j] = unsafe.Pointer(&r[j].data[0])

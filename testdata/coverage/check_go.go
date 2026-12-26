@@ -201,7 +201,7 @@ func main() {
 	build.Stdout, build.Stderr = os.Stdout, os.Stderr
 	must(build.Run())
 	report := filepath.Join(dir, "hits")
-	for _, mode := range []string{"", "cpu.avx2=off", "cpu.f16c=off", "cpu.avx512f=off", "cpu.avx512bw=off", "cpu.avx512vnni=off", "cpu.fma=off"} {
+	for _, mode := range []string{"", "cpu.avx2=off", "cpu.f16c=off", "cpu.avx512f=off", "cpu.avx512bw=off", "cpu.avx512vnni=off", "cpu.avx512vbmi=off", "cpu.fma=off"} {
 		cmd := exec.Command(bin, "-test.parallel=1")
 		cmd.Env = append(os.Environ(), "GODEBUG="+mode, "MC_REPORT="+report)
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr

@@ -34,6 +34,20 @@ int main(void) {
     }
 #ifndef __aarch64__
     checkSearch();
+    for (int w=4;w<=8;w+=4) {
+        float src[128]={0}, dst[128];
+        uint8_t data[128], scales[4];
+        src[32]=1; src[64]=__FLT_MAX__; src[96]=INFINITY;
+        mxQuantizeWide(data,scales,src,4,w);
+        assert(scales[0]==0 && scales[1]==(w==4?125:119));
+        assert(scales[2]==(w==4?252:246) && scales[3]==255);
+        mxDecodeWide(dst,data,scales,4,w);
+        assert(dst[32]==1 && isfinite(dst[64]) && isnan(dst[96]));
+        assert(mxDistanceWide(data,scales,data,scales,3,w)==0);
+        scales[1]=1; scales[2]=247;
+        mxDecodeWide(dst,data,scales,4,w);
+        assert(isnan(mxDistanceWide(data,scales,data,scales,4,w)));
+    }
     // Exercise both full groups and the eight-element remainder.
     uint8_t a8[64],b8[64];
     uint16_t a16[64],b16[64];

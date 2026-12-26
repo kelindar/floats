@@ -39,40 +39,52 @@ INLINE void dotInput8(const uint8_t *src,bytes32 *peak,halves16 *a,halves16 *b) 
 typedef double wide8 __attribute__((ext_vector_type(8)));
 
 #ifdef __AVX512F__
-// VPERMI2PD uses only the low nibble of each index. Two registers
-// cover all sixteen signed E2M1 half-units, including negative zero.
-INLINE wide8 unitLookup(__m128i codes) {
+// Broadcast sixteen packed values and shift one nibble per lane into
+// place. VPERMI2PD ignores all but the low four bits of each index.
+INLINE wide8 unitLookup(uint64_t raw,int shift) {
     __m512d lo=_mm512_setr_pd(0,1,2,3,4,6,8,12);
     __m512d hi=_mm512_setr_pd(-0.,-1,-2,-3,-4,-6,-8,-12);
-    return (wide8)_mm512_permutex2var_pd(lo,_mm512_cvtepu8_epi64(codes),hi);
+    __m512i offsets=_mm512_setr_epi64(0,4,8,12,16,20,24,28)+_mm512_set1_epi64(shift);
+    __m512i ix=_mm512_srlv_epi64(_mm512_set1_epi64(raw),offsets);
+    return (wide8)_mm512_permutex2var_pd(lo,ix,hi);
 }
 
 INLINE void loadMixed4(const uint8_t *x,wide8 *a,wide8 *b,wide8 *c,wide8 *d) {
-    __m128i packed=_mm_loadu_si128((const __m128i *)x);
-    __m128i high=_mm_srli_epi16(packed,4);
-    __m128i first=_mm_unpacklo_epi8(packed,high);
-    __m128i last=_mm_unpackhi_epi8(packed,high);
-    *a=unitLookup(first);
-    *b=unitLookup(_mm_srli_si128(first,8));
-    *c=unitLookup(last);
-    *d=unitLookup(_mm_srli_si128(last,8));
+    uint64_t raw[2];
+    __builtin_memcpy(raw,x,16);
+    *a=unitLookup(raw[0],0);
+    *b=unitLookup(raw[0],32);
+    *c=unitLookup(raw[1],0);
+    *d=unitLookup(raw[1],32);
 }
-#else
-typedef int8_t signed8 __attribute__((ext_vector_type(8)));
-INLINE void widenUnits(signed8 x,wide8 *out) {
-#ifdef __aarch64__
-    int16x8_t a=vmovl_s8(x);
-    int32x4_t lo=vmovl_s16(vget_low_s16(a));
-    int32x4_t hi=vmovl_high_s16(a);
-    out->lo.lo=vcvtq_f64_s64(vmovl_s32(vget_low_s32(lo)));
-    out->lo.hi=vcvtq_f64_s64(vmovl_high_s32(lo));
-    out->hi.lo=vcvtq_f64_s64(vmovl_s32(vget_low_s32(hi)));
-    out->hi.hi=vcvtq_f64_s64(vmovl_high_s32(hi));
-#else
-    *out=__builtin_convertvector(x,wide8);
-#endif
+#elif defined(__aarch64__)
+// All signed half-units have exact binary64 representations with
+// only the most significant two bytes populated. Look up both bytes
+// separately and widen with zero-filled shifts.
+INLINE void expandPairs(uint16x8_t pairs,wide8 *out) {
+    uint32x4_t lo=vshll_n_u16(vget_low_u16(pairs),16);
+    uint32x4_t hi=vshll_high_n_u16(pairs,16);
+    out->lo.lo=vreinterpretq_f64_u64(vshll_n_u32(vget_low_u32(lo),32));
+    out->lo.hi=vreinterpretq_f64_u64(vshll_high_n_u32(lo,32));
+    out->hi.lo=vreinterpretq_f64_u64(vshll_n_u32(vget_low_u32(hi),32));
+    out->hi.hi=vreinterpretq_f64_u64(vshll_high_n_u32(hi,32));
 }
 
+INLINE void expandCodes(bytes16 codes,wide8 *a,wide8 *b) {
+    // Binary64 prefix bytes for +/-{0,1,2,3,4,6,8,12}, low byte first.
+    const bytes16 low={0,0xf0,0,8,16,24,32,40,0,0xf0,0,8,16,24,32,40};
+    const bytes16 high={0,63,64,64,64,64,64,64,128,191,192,192,192,192,192,192};
+    bytes16 u=lookup(low,codes),v=lookup(high,codes);
+    expandPairs(vreinterpretq_u16_u8(vzip1q_u8(u,v)),a);
+    expandPairs(vreinterpretq_u16_u8(vzip2q_u8(u,v)),b);
+}
+
+INLINE void loadMixed4(const uint8_t *x,wide8 *a,wide8 *b,wide8 *c,wide8 *d) {
+    bytes16 packed=vld1q_u8(x),lo=packed&15,hi=packed>>4;
+    expandCodes(vzip1q_u8(lo,hi),a,b);
+    expandCodes(vzip2q_u8(lo,hi),c,d);
+}
+#else
 // Interleave the high and low nibbles while still in bytes, then
 // widen the exact half-units directly.
 INLINE void loadMixed4(const uint8_t *x,wide8 *a,wide8 *b,wide8 *c,wide8 *d) {
@@ -81,10 +93,10 @@ INLINE void loadMixed4(const uint8_t *x,wide8 *a,wide8 *b,wide8 *c,wide8 *d) {
     signed16 lo=units(packed&15), hi=units(packed>>4);
     signed16 first=__builtin_shufflevector(lo,hi,0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23);
     signed16 last=__builtin_shufflevector(lo,hi,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31);
-    widenUnits(first.lo,a);
-    widenUnits(first.hi,b);
-    widenUnits(last.lo,c);
-    widenUnits(last.hi,d);
+    *a=__builtin_convertvector(first.lo,wide8);
+    *b=__builtin_convertvector(first.hi,wide8);
+    *c=__builtin_convertvector(last.lo,wide8);
+    *d=__builtin_convertvector(last.hi,wide8);
 }
 #endif
 
