@@ -1,4 +1,4 @@
-# Floats • Compressed vectors for Go
+# Compressed vectors for Go
 
 <p align="center">
     <img src="https://img.shields.io/github/go-mod/go-version/kelindar/floats" alt="Go version">
