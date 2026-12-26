@@ -1,5 +1,7 @@
 package floats
 
+import "github.com/kelindar/floats/internal/ocp"
+
 // The SIMD prefix and scalar tail both return wide sums so Cosine
 // can use lengths outside the float32 range.
 func searchFlat[T scalar](x []T, y []float32, cosine bool) (float64, float64, float64) {
@@ -28,7 +30,7 @@ func searchPacked(data []byte, size int, y []float32, cosine bool) (float64, flo
 		var xy, xx, yy float64
 		q := y[n:min(n+32, size)]
 		for i, v := range data[n/2:][:len(q)/2] {
-			a, b := float64(table4[v&15]), float64(table4[v>>4])
+			a, b := float64(ocp.Decode4(v)), float64(ocp.Decode4(v>>4))
 			p, r := float64(q[i*2]), float64(q[i*2+1])
 			xy += a * p
 			xy += b * r

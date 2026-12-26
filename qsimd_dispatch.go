@@ -5,13 +5,10 @@ package floats
 import (
 	"math"
 	"unsafe"
-)
 
-//go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/qkernel.c -s _amd64 -a amd64 -p floats -O3 -m avx2,f16c --compiler-option=-fno-fast-math,-fno-math-errno,-Wno-psabi,-ffp-contract=off,-fno-unroll-loops
-//go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/qkernel.c -s _wide_amd64 --function-suffix Wide -a amd64 -p floats -O3 -m avx2,f16c,fma,avx512f,avx512bw,avx512vnni --compiler-option=-fno-fast-math,-fno-math-errno,-ffp-contract=off,-fno-unroll-loops,-mprefer-vector-width=512
-//go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/qkernel.c -s _arm64 -a arm64 -p floats -O3 --compiler-option=-fno-fast-math,-fno-math-errno,-ffp-contract=off,-fno-unroll-loops
-//go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/qkernel_dot_arm64.c -a arm64 -p floats -O3 --compiler-option=-fno-fast-math,-ffp-contract=off,-fno-unroll-loops,-march=armv8-a+dotprod
-//go:generate gofmt -w qkernel_amd64.go qkernel_arm64.go qkernel_wide_amd64.go qkernel_dot_arm64.go
+	"github.com/kelindar/floats/internal/ggml"
+	"github.com/kelindar/floats/internal/qsimd"
+)
 
 func qEncodeVector(dst []byte, src []float32, w int) bool {
 	if !vector {
@@ -36,24 +33,24 @@ func (b qBlocks) reduce(y []byte, query []float32, w, op int) (float64, float64,
 	}
 	x := b.data
 	if !vector {
-		return qReduce(x, y, query, w, op)
+		return ggml.Reduce(x, y, query, w, op)
 	}
 	var sums [3]float64
 	other := unsafe.Pointer(unsafe.SliceData(y))
-	if op <= qCosine32 {
+	if op <= ggml.Cosine32 {
 		other = unsafe.Pointer(&query[0])
 	}
 	out, src := unsafe.Pointer(&sums), unsafe.Pointer(&x[0])
 	if qUseProd(op) {
 		qReduceFast(out, src, other, n, w, op)
 	} else {
-		qReduceSIMD(out, src, other, n, w, op)
+		qsimd.Reduce(out, src, other, n, w, op)
 	}
 
 	// Nonfinite scales require per-element IEEE arithmetic (e.g. Inf * 0).
 	// Even a maximum-length vector of finite float32s cannot overflow this sum.
 	if math.Float64bits(sums[0]+sums[1]+sums[2])>>52&2047 == 2047 {
-		return qReduce(x, y, query, w, op)
+		return ggml.Reduce(x, y, query, w, op)
 	}
 	return sums[0], sums[1], sums[2]
 }

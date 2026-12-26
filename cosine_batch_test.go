@@ -157,3 +157,43 @@ func TestQ4Pairs(t *testing.T) {
 		require.InDelta(t, wantDot/(5*math.Sqrt(wantNorm)), scores[i], 1e-7)
 	}
 }
+
+func TestBatchLayout(t *testing.T) {
+	checkBatchLayout(t, NewQ4, SizeQ4)
+	checkBatchLayout(t, NewQ8, SizeQ8)
+}
+
+// Compare adjacent and scattered scans across every four-block remainder.
+// Score each vector in the same position relative to the first row, which
+// computes the query norm separately.
+func checkBatchLayout[V Vector](t *testing.T, newV func(int, ...[]byte) V, size func(int) int) {
+	r := rand.New(rand.NewPCG(13, 37))
+	const count = 67
+	for blocks := 24; blocks < 28; blocks++ {
+		n := blocks * QBlockSize
+		stride := size(n)
+		raw := make([]byte, count*stride+1)[1:]
+		rows := make([]V, count)
+		query, src := make([]float32, n), make([]float32, n)
+		for i := range query {
+			query[i] = float32(r.NormFloat64())
+		}
+		for i := range rows {
+			rows[i] = newV(n, raw[i*stride:])
+			for j := range src {
+				src[j] = float32(r.NormFloat64())
+			}
+			rows[i].Encode(src)
+		}
+		scores := make([]float32, count)
+		CosineBatch(scores, rows, query)
+		for i, x := range rows {
+			require.InDelta(t, Cosine(x, query), scores[i], 2e-6)
+		}
+		slices.Reverse(rows[1:])
+		slices.Reverse(scores[1:])
+		got := make([]float32, count)
+		CosineBatch(got, rows, query)
+		require.Equal(t, scores, got)
+	}
+}

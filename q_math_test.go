@@ -7,6 +7,7 @@ import (
 	"math/rand/v2"
 	"testing"
 
+	"github.com/kelindar/floats/internal/ggml"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -30,13 +31,13 @@ func TestQTransforms(t *testing.T) {
 				x.data[0], x.data[1] = 0, 124
 			}
 			a, b := x.minMax(w)
-			c, d := x.extremaGo(w)
+			c, d := ggml.Extrema(x.data, w)
 			equal := func(a, b float32) bool {
 				return math.Float32bits(a) == math.Float32bits(b) || math.IsNaN(float64(a)) && math.IsNaN(float64(b))
 			}
 			require.True(t, equal(a, c) && equal(b, d))
-			require.True(t, equal(x.sum(w), x.sumGo(w)))
-			assert.Equal(t, x.equalGo(x.data, w), x.equal(x.data, w))
+			require.True(t, equal(x.sum(w), ggml.Sum(x.data, w)))
+			assert.Equal(t, ggml.Equal(x.data, x.data, w), x.equal(x.data, w))
 
 			got := make([]float32, n*32+1)[1:]
 			want := make([]float32, n*32)
@@ -46,7 +47,7 @@ func TestQTransforms(t *testing.T) {
 				want[i] = got[i]
 			}
 			x.axpy(got, alpha, w)
-			x.axpyGo(want, alpha, w)
+			ggml.Axpy(x.data, want, alpha, w)
 			for i := range got {
 				if !equal(got[i], want[i]) {
 					t.Fatal("axpy", w, i, got[i], want[i])
@@ -86,7 +87,7 @@ func TestQSumOrder(t *testing.T) {
 		}
 		binary.LittleEndian.PutUint16(data, New16(d).Bits())
 	}
-	assert.Equal(t, qBlocks(x).sumGo(8), x.Sum())
+	assert.Equal(t, ggml.Sum(x.data, 8), x.Sum())
 }
 
 func TestQScaleBits(t *testing.T) {
@@ -97,7 +98,7 @@ func TestQScaleBits(t *testing.T) {
 	for _, factor := range []float32{1.5, 0, -1, 0x1p-26, math.MaxFloat32, float32(math.Inf(-1)), float32(math.NaN())} {
 		a, b := x.Clone(), x.Clone()
 		a.Scale(factor)
-		qBlocks(b).scaleGo(factor, 4)
+		ggml.Scale(b.data, factor, 4)
 		if !bytes.Equal(a.Bytes(), b.Bytes()) {
 			for i, z := range a.data {
 				if z != b.data[i] {

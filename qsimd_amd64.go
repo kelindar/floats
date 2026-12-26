@@ -2,25 +2,29 @@
 
 package floats
 
-import "unsafe"
+import (
+	"unsafe"
+
+	"github.com/kelindar/floats/internal/qsimd"
+)
 
 func qEncodeNative(dst, x unsafe.Pointer, n, w int) {
 	if dotProd {
-		qEncodeSIMDWide(dst, x, n, w)
+		qsimd.EncodeWide(dst, x, n, w)
 		return
 	}
-	qEncodeSIMD(dst, x, n, w)
+	qsimd.Encode(dst, x, n, w)
 }
 func qDecodeNative(dst, x unsafe.Pointer, n, w int) {
 	if dotProd {
-		qDecodeSIMDWide(dst, x, n, w)
+		qsimd.DecodeWide(dst, x, n, w)
 		return
 	}
-	qDecodeSIMD(dst, x, n, w)
+	qsimd.Decode(dst, x, n, w)
 }
 
 func qUseProd(op int) bool                               { return dotProd }
-func qReduceFast(out, x, y unsafe.Pointer, n, w, op int) { qReduceSIMDWide(out, x, y, n, w, op) }
+func qReduceFast(out, x, y unsafe.Pointer, n, w, op int) { qsimd.ReduceWide(out, x, y, n, w, op) }
 
 func qBatchNative(dst, rows, q unsafe.Pointer, n, count, w int, inv float64) int {
 	if count >= 32 && n <= qBatchMax/QBlockSize {
@@ -30,9 +34,9 @@ func qBatchNative(dst, rows, q unsafe.Pointer, n, count, w int, inv float64) int
 		return qBatchPrepared[[qBatchMax + 7]float64](dst, rows, q, count, w, inv)
 	}
 	if dotProd {
-		return qBatchSIMDWide(dst, rows, q, count, w, nil, inv)
+		return qsimd.BatchWide(dst, rows, q, count, w, nil, inv)
 	}
-	return qBatchSIMD(dst, rows, q, count, w, nil, inv)
+	return qsimd.Batch(dst, rows, q, count, w, nil, inv)
 }
 
 // Keep the widened query on the stack and leave room for the row in L1.
@@ -49,22 +53,22 @@ func qBatchPrepared[T [qBatchShort + 7]float64 | [qBatchMax + 7]float64](dst, ro
 	p := unsafe.Pointer(&scratch[0])
 	p = unsafe.Add(p, -uintptr(p)&63)
 	if dotProd {
-		return qBatchSIMDWide(dst, rows, q, count, w, p, inv)
+		return qsimd.BatchWide(dst, rows, q, count, w, p, inv)
 	}
-	return qBatchSIMD(dst, rows, q, count, w, p, inv)
+	return qsimd.Batch(dst, rows, q, count, w, p, inv)
 }
 
 func qConvertNative(dst, x unsafe.Pointer, n, dw, sw int) {
 	if dotProd {
-		qConvertSIMDWide(dst, x, n, dw, sw)
+		qsimd.ConvertWide(dst, x, n, dw, sw)
 		return
 	}
-	qConvertSIMD(dst, x, n, dw, sw)
+	qsimd.Convert(dst, x, n, dw, sw)
 }
 func pairNative(out, x, y unsafe.Pointer, n, sx, sy int) {
 	if dotProd {
-		pairSIMDWide(out, x, y, n, sx, sy)
+		qsimd.PairWide(out, x, y, n, sx, sy)
 		return
 	}
-	pairSIMD(out, x, y, n, sx, sy)
+	qsimd.Pair(out, x, y, n, sx, sy)
 }

@@ -5,6 +5,7 @@ package floats
 import (
 	"unsafe"
 
+	"github.com/kelindar/floats/internal/fpsimd"
 	"golang.org/x/sys/cpu"
 )
 
@@ -14,25 +15,25 @@ const vector = true
 var dotProd = cpu.ARM64.HasASIMDDP
 
 func packedDot32Native(x, y unsafe.Pointer, n int) float32 {
-	return packedDot32SIMD(x, y, n)
+	return fpsimd.PackedDot32(x, y, n)
 }
 
 func packedBatchNative(out, rows, query unsafe.Pointer, n int) {
-	packedBatchSIMD(out, rows, query, n)
+	fpsimd.PackedBatch(out, rows, query, n)
 }
 
 func packedCosineNative(out, x, y unsafe.Pointer, n int) {
 	if dotProd {
-		packedCosineProd(out, x, y, n)
+		fpsimd.PackedCosineProd(out, x, y, n)
 		return
 	}
-	packedCosineSIMD(out, x, y, n)
+	fpsimd.PackedCosine(out, x, y, n)
 }
 
 func flatWide(x, y unsafe.Pointer, n, w, query int) (float32, bool) { return 0, false }
 
 func flatBatchNative(out, rows, query unsafe.Pointer, n, w int) {
-	flatBatchSIMD(out, rows, query, n, w)
+	fpsimd.FlatBatch(out, rows, query, n, w)
 }
 
 func searchWide(out, x, y unsafe.Pointer, blocks, w int, cosine bool) bool { return false }

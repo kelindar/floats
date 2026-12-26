@@ -4,6 +4,8 @@ import (
 	"iter"
 	"math"
 	"unsafe"
+
+	"github.com/kelindar/floats/internal/ocp"
 )
 
 // FP4 is a borrowed view of two E2M1 elements per byte, low nibble first.
@@ -23,7 +25,7 @@ func (x FP4) dot(y FP4) float32 {
 	n, sum := packedDotVector(x.data, y.data, x.n)
 	for ; n+1 < x.n; n += 2 {
 		a, b := x.data[n/2], y.data[n/2]
-		sum += float64(table4[a&15]*table4[b&15] + table4[a>>4]*table4[b>>4])
+		sum += float64(ocp.Decode4(a)*ocp.Decode4(b) + ocp.Decode4(a>>4)*ocp.Decode4(b>>4))
 	}
 	if n < x.n {
 		sum += float64(nibble(x.data, n) * nibble(y.data, n))
@@ -38,8 +40,8 @@ func (x FP4) dot32(y []float32) float32 {
 	n, sum := packedDot32Vector(x.data, y)
 	for ; n+1 < x.n; n += 2 {
 		v := x.data[n/2]
-		sum += table4[v&15] * y[n]
-		sum += table4[v>>4] * y[n+1]
+		sum += ocp.Decode4(v) * y[n]
+		sum += ocp.Decode4(v>>4) * y[n+1]
 	}
 	if n < x.n {
 		sum += nibble(x.data, n) * y[n]

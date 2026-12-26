@@ -1,6 +1,10 @@
 package floats
 
-import "math"
+import (
+	"math"
+
+	"github.com/kelindar/floats/internal/ggml"
+)
 
 // CosineBatch writes rows[i].Cosine(query) to dst[i], sharing the query
 // norm across rows. A zero norm gives NaN. It checks every length before
@@ -16,9 +20,9 @@ func CosineBatch[V Vector](dst []float32, rows []V, query []float32) {
 	var dot, xx, norm float64
 	switch r := any(rows).(type) {
 	case []Q4:
-		dot, xx, norm = qBlocks(r[0]).reduce(nil, query, 4, qCosine32)
+		dot, xx, norm = qBlocks(r[0]).reduce(nil, query, 4, ggml.Cosine32)
 	case []Q8:
-		dot, xx, norm = qBlocks(r[0]).reduce(nil, query, 8, qCosine32)
+		dot, xx, norm = qBlocks(r[0]).reduce(nil, query, 8, ggml.Cosine32)
 	case []FP4:
 		dot, xx, norm = searchPacked(r[0].data, r[0].n, query, true)
 	case []FP8:
@@ -65,7 +69,7 @@ func cosineFlat[T scalar, V ~[]T](dst []float32, rows []V, q []float32, inv floa
 func cosineQ[V Q4 | Q8](dst []float32, rows []V, q []float32, w int, inv float64) {
 	start := qBatchVector(dst, rows, q, w, inv)
 	for i := start; i < len(rows); i++ {
-		dot, xx, _ := qReduce(qBlocks(rows[i]).data, nil, q, w, qDotNorm32)
+		dot, xx, _ := ggml.Reduce(qBlocks(rows[i]).data, nil, q, w, ggml.DotNorm32)
 		dst[i] = cosineScore(dot, xx, inv)
 	}
 }

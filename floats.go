@@ -11,6 +11,9 @@ import (
 	"math"
 	"strconv"
 	"unsafe"
+
+	"github.com/kelindar/floats/internal/half"
+	"github.com/kelindar/floats/internal/ocp"
 )
 
 // Float4 stores E2M1 in the low nibble. Use FP4 for two values per byte.
@@ -51,104 +54,17 @@ func roundTo[T scalar](x float32) T {
 
 // New4 rounds x to E2M1. NaNs map to signed zero.
 func New4(x float32) Float4 {
-	b := math.Float32bits(x)
-	s := Float4(b>>28) & 8
-	a := b & 0x7fffffff
-	switch {
-	case a > 0x7f800000:
-		return s
-	case a >= 0x40c00000:
-		return s | 7
-	case a < 0x3f800000:
-		return s | Float4(math.Float32bits(math.Float32frombits(a)+0x1p22))
-	}
-	return s | Float4((a-0x3f000000+0x1fffff+(a>>22&1))>>22)
+	return Float4(ocp.Encode4(math.Float32bits(x)))
 }
 
 // New8 rounds x to E4M3FN, preserving the sign of NaNs.
 func New8(x float32) Float8 {
-	b := math.Float32bits(x)
-	a := b & 0x7fffffff
-	// Round normals by adding half a step minus one plus the retained parity.
-	v := (min(a, 0x43e00000) - (0x3c000000 - 0x7ffff) + (a >> 20 & 1)) >> 20
-	// At this offset a float32 step equals a subnormal step in the target format.
-	sub := math.Float32bits(math.Float32frombits(a) + 0x1p14)
-	if a < 0x3c800000 {
-		v = sub
-	}
-	if a > 0x7f800000 {
-		v = 127
-	}
-	return Float8(b>>24&128 | v)
+	return Float8(ocp.Encode8(math.Float32bits(x)))
 }
 
 // New16 rounds x to binary16. Overflow produces infinity and NaNs are quieted.
 func New16(x float32) Float16 {
-	b := math.Float32bits(x)
-	a := b & 0x7fffffff
-	switch {
-	case a < 0x38800000:
-		// At 0.5 the float32 spacing equals one binary16 subnormal step.
-		a = math.Float32bits(math.Float32frombits(a) + 0.5)
-	case a >= 0x47800000:
-		if a > 0x7f800000 {
-			a = 0x7e00 | (a >> 13 & 1023)
-		} else {
-			a = 0x7c00
-		}
-	default:
-		// Add half a unit minus one, plus the parity of the retained bit.
-		a = (a - (0x38000000 - 0xfff) + (a >> 13 & 1)) >> 13
-	}
-	return Float16(b>>16&0x8000 | a)
-}
-
-// Every pair of E2M1 inputs fits in a byte. Precompute arithmetic with
-// the same float32 intermediates and rounding as the wider formats.
-var (
-	add4, sub4, mul4, div4 [256]Float4
-	sqrt4                  [16]Float4
-	table4                 = [16]float32{0, .5, 1, 1.5, 2, 3, 4, 6, math.Float32frombits(1 << 31), -.5, -1, -1.5, -2, -3, -4, -6}
-	table8                 [256]float32
-	table16                [65536]float32
-)
-
-func init() {
-	for i, x := range table4 {
-		sqrt4[i] = New4(float32(math.Sqrt(float64(x))))
-		for j, y := range table4 {
-			k := i<<4 | j
-			add4[k] = New4(x + y)
-			sub4[k] = New4(x - y)
-			mul4[k] = New4(x * y)
-			div4[k] = New4(x / y)
-		}
-	}
-
-	for i := range table8 {
-		a := uint32(i & 127)
-		v := (a + 120*8) << 20
-		switch {
-		case a < 8:
-			v = math.Float32bits(float32(a) * 0x1p-9)
-		case a == 127:
-			v = 0x7fc00000
-		}
-		table8[i] = math.Float32frombits(v | uint32(i&128)<<24)
-	}
-	for i := range table16 {
-		a := uint32(i & 32767)
-		v := (a + 112*1024) << 13
-		switch {
-		case a < 1024:
-			v = math.Float32bits(float32(a) * 0x1p-24)
-		case a == 0x7c00:
-			v = 0x7f800000
-		case a > 0x7c00:
-			v = 0x7fc00000 | a<<13
-		}
-		table16[i] = math.Float32frombits(v | uint32(i&32768)<<16)
-	}
+	return Float16(half.EncodeBits(math.Float32bits(x)))
 }
 
 // IsInf reports whether x is infinite with the requested sign, or either sign for zero.
@@ -161,7 +77,7 @@ func FromBits4(b uint8) Float4 { return Float4(b & 15) }
 func (x Float4) Bits() uint8 { return uint8(x & 15) }
 
 // Float32 widens x exactly, quieting signaling NaNs.
-func (x Float4) Float32() float32 { return table4[x&15] }
+func (x Float4) Float32() float32 { return ocp.Decode4(uint8(x)) }
 
 // Signbit reports whether the sign bit is set.
 func (x Float4) Signbit() bool { return x&8 != 0 }
@@ -181,7 +97,7 @@ func FromBits8(b uint8) Float8 { return Float8(b) }
 func (x Float8) Bits() uint8 { return uint8(x) }
 
 // Float32 widens x exactly, quieting signaling NaNs.
-func (x Float8) Float32() float32 { return table8[x] }
+func (x Float8) Float32() float32 { return ocp.Decode8(uint8(x)) }
 
 // Signbit reports whether the sign bit is set.
 func (x Float8) Signbit() bool { return x&128 != 0 }
@@ -201,7 +117,7 @@ func FromBits16(b uint16) Float16 { return Float16(b) }
 func (x Float16) Bits() uint16 { return uint16(x) }
 
 // Float32 widens x exactly, quieting signaling NaNs.
-func (x Float16) Float32() float32 { return table16[x] }
+func (x Float16) Float32() float32 { return half.Decode(uint16(x)) }
 
 // Signbit reports whether the sign bit is set.
 func (x Float16) Signbit() bool { return x&32768 != 0 }
@@ -215,22 +131,22 @@ func (x Float16) IsFinite() bool { return x&32767 < 31744 }
 func (x Float16) String() string { return strconv.FormatFloat(float64(x.Float32()), 'f', -1, 32) }
 
 // Add returns x + y rounded to Float4.
-func (x Float4) Add(y Float4) Float4 { return add4[x<<4|y&15] }
+func (x Float4) Add(y Float4) Float4 { return Float4(ocp.Add4(uint8(x), uint8(y))) }
 
 // Sub returns x - y rounded to Float4.
-func (x Float4) Sub(y Float4) Float4 { return sub4[x<<4|y&15] }
+func (x Float4) Sub(y Float4) Float4 { return Float4(ocp.Sub4(uint8(x), uint8(y))) }
 
 // Mul returns x * y rounded to Float4.
-func (x Float4) Mul(y Float4) Float4 { return mul4[x<<4|y&15] }
+func (x Float4) Mul(y Float4) Float4 { return Float4(ocp.Mul4(uint8(x), uint8(y))) }
 
 // Div returns x / y rounded to Float4.
-func (x Float4) Div(y Float4) Float4 { return div4[x<<4|y&15] }
+func (x Float4) Div(y Float4) Float4 { return Float4(ocp.Div4(uint8(x), uint8(y))) }
 
 // Abs returns the magnitude of x.
 func (x Float4) Abs() Float4 { return x & 7 }
 
 // Sqrt returns the square root of x rounded to Float4.
-func (x Float4) Sqrt() Float4 { return sqrt4[x&15] }
+func (x Float4) Sqrt() Float4 { return Float4(ocp.Sqrt4(uint8(x))) }
 
 // Add returns x + y rounded to Float8.
 func (x Float8) Add(y Float8) Float8 { return New8(x.Float32() + y.Float32()) }

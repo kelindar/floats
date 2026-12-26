@@ -1,11 +1,11 @@
 #include <assert.h>
 #include <math.h>
 #ifdef PACKED
-#define DOTNORM dotNormSIMD
-#define COSINE cosine32SIMD
+#define DOTNORM DotNorm
+#define COSINE Cosine32
 #else
-#define DOTNORM dotNormWide
-#define COSINE cosine32Wide
+#define DOTNORM DotNormWide
+#define COSINE Cosine32Wide
 #endif
 
 static void checkSearch(void) {

@@ -222,10 +222,12 @@ The Q kernels use AVX2 and F16C on amd64, wider lanes on supported
 AVX-512 processors, and NEON with optional signed dot products on arm64.
 Mixed search keeps queries in float32 and accumulates in float64.
 Compressed dot products use signed integer products with block scales.
-For batches of at least 32 rows up to 3,072 dimensions, AVX2 or AVX-512
-widens the query once into a cache-line-aligned stack buffer. It then
-streams Q4 and Q8 rows sequentially. Smaller batches and longer queries
-widen query lanes as needed.
+On amd64, Q4 and Q8 batches with at least 32 rows left to score and up
+to 3,072 dimensions widen the query once into an aligned stack buffer.
+`CosineBatch` scores the first row separately to compute the query norm.
+From 128 dimensions, the prepared cosine loop prefetches the next row
+when it isn't adjacent. AVX-512 processes four blocks per iteration.
+Smaller batches and longer queries widen query lanes as needed.
 The portable Go path is available with `-tags noasm`.
 
 ```sh
@@ -236,8 +238,28 @@ go vet ./...
 (cd bench && go test ./...)
 ```
 
-Run `go generate ./...` with Clang and LLVM 19 to regenerate the committed
-assembly using gocc v0.4.0. See [coverage and fuzzing](testdata/coverage/README.md)
+### Internal packages
+
+The root package owns the public types, storage views, validation, CPU
+selection and tails. Each internal package can be tested directly with
+`go test ./internal/<name>`. The only Go dependency between them is
+`ggml` importing `half` to read and write block scales.
+
+| Package | Responsibility |
+| --- | --- |
+| [internal/half](internal/half) | IEEE binary16 conversion |
+| [internal/ocp](internal/ocp) | E2M1 and E4M3FN conversion and E2M1 arithmetic tables |
+| [internal/ggml](internal/ggml) | Portable Q4_0 and Q8_0 codecs, iteration and reductions |
+| [internal/fpsimd](internal/fpsimd) | FP4, FP8 and FP16 SIMD kernels |
+| [internal/qsimd](internal/qsimd) | GGML SIMD kernels and mixed pairs that share the same unpacking code |
+
+The SIMD packages keep their gocc directives, C sources and generated
+assembly together. Each imports only `unsafe` in production.
+
+Run `go generate ./internal/fpsimd` or `go generate ./internal/qsimd` with
+Clang and LLVM 19 and gocc v0.4.0. Changes to the shared vector headers in
+[internal/csrc](internal/csrc) require regenerating both with
+`go generate ./...`. See [coverage and fuzzing](testdata/coverage/README.md)
 for architecture-specific checks.
 
 ## Migration

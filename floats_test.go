@@ -214,6 +214,14 @@ func nearest(x float32, values []float32) int {
 }
 
 func FuzzScalar(f *testing.F) {
+	var table4 [8]float32
+	var table8 [127]float32
+	for i := range table4 {
+		table4[i] = Float4(i).Float32()
+	}
+	for i := range table8 {
+		table8[i] = Float8(i).Float32()
+	}
 	for _, bits := range []uint32{0, 1, 1 << 31, 0x007fffff, 0x33000000, 0x38800000, 0x3c800000, 0x40a00000, 0x43e00000, 0x477ff000, 0x7f800000, 0x7f800001, 0xffffffff} {
 		f.Add(bits)
 	}
@@ -222,8 +230,8 @@ func FuzzScalar(f *testing.F) {
 		a := math.Float32frombits(bits & 0x7fffffff)
 		q4, q8 := 0, 127
 		if !math.IsNaN(float64(x)) {
-			q4 = nearest(a, table4[:8])
-			q8 = nearest(a, table8[:127])
+			q4 = nearest(a, table4[:])
+			q8 = nearest(a, table8[:])
 		}
 		assert.Equal(t, Float4(q4)|Float4(bits>>31)<<3, New4(x))
 		assert.Equal(t, Float8(q8)|Float8(bits>>31)<<7, New8(x))

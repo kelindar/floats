@@ -5,6 +5,7 @@ package floats
 import (
 	"unsafe"
 
+	"github.com/kelindar/floats/internal/fpsimd"
 	"golang.org/x/sys/cpu"
 )
 
@@ -14,40 +15,40 @@ var dotProd = cpu.X86.HasAVX512F && cpu.X86.HasAVX512BW && cpu.X86.HasAVX512VNNI
 
 func packedDot32Native(x, y unsafe.Pointer, n int) float32 {
 	if dotProd {
-		return packedDot32Wide(x, y, n)
+		return fpsimd.PackedDot32Wide(x, y, n)
 	}
-	return packedDot32SIMD(x, y, n)
+	return fpsimd.PackedDot32(x, y, n)
 }
 
 func packedBatchNative(out, rows, query unsafe.Pointer, n int) {
 	if dotProd {
-		packedBatchWide(out, rows, query, n)
+		fpsimd.PackedBatchWide(out, rows, query, n)
 		return
 	}
-	packedBatchSIMD(out, rows, query, n)
+	fpsimd.PackedBatch(out, rows, query, n)
 }
 
 func packedCosineNative(out, x, y unsafe.Pointer, n int) {
 	if dotProd && n%128 == 0 {
-		packedCosineWide(out, x, y, n)
+		fpsimd.PackedCosineWide(out, x, y, n)
 		return
 	}
-	packedCosineSIMD(out, x, y, n)
+	fpsimd.PackedCosine(out, x, y, n)
 }
 
 func flatWide(x, y unsafe.Pointer, n, w, query int) (float32, bool) {
 	if dotProd {
-		return flatDotWide(x, y, n, w, query), true
+		return fpsimd.FlatDotWide(x, y, n, w, query), true
 	}
 	return 0, false
 }
 
 func flatBatchNative(out, rows, query unsafe.Pointer, n, w int) {
 	if dotProd {
-		flatBatchWide(out, rows, query, n, w)
+		fpsimd.FlatBatchWide(out, rows, query, n, w)
 		return
 	}
-	flatBatchSIMD(out, rows, query, n, w)
+	fpsimd.FlatBatch(out, rows, query, n, w)
 }
 
 func searchWide(out, x, y unsafe.Pointer, blocks, w int, cosine bool) bool {
@@ -55,9 +56,9 @@ func searchWide(out, x, y unsafe.Pointer, blocks, w int, cosine bool) bool {
 		return false
 	}
 	if cosine {
-		cosine32Wide(out, x, y, blocks, w)
+		fpsimd.Cosine32Wide(out, x, y, blocks, w)
 	} else {
-		dotNormWide(out, x, y, blocks, w)
+		fpsimd.DotNormWide(out, x, y, blocks, w)
 	}
 	return true
 }

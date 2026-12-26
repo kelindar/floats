@@ -1,9 +1,9 @@
 #include <assert.h>
 #include <math.h>
 #ifdef __aarch64__
-#include "../../csrc/dot_arm64.c"
+#include "../../internal/fpsimd/csrc/dot_arm64.c"
 #else
-#include "../../csrc/dot_amd64.c"
+#include "../../internal/fpsimd/csrc/dot_amd64.c"
 #include "search.h"
 #endif
 
@@ -12,12 +12,12 @@ int main(void) {
     static uint8_t x[(1<<22)+64], y[sizeof x];
     __builtin_memset(x,0x77,sizeof x);
     __builtin_memset(y,0xff,sizeof y);
-    assert(packedDotProd(x,y,(1<<23)+128)==-36.0*((1<<23)+128));
-    assert(packedDotProd(x,x,224)==36*224);
-    assert(packedDotProd(x,y,32)==-36*32);
+    assert(PackedDotProd(x,y,(1<<23)+128)==-36.0*((1<<23)+128));
+    assert(PackedDotProd(x,x,224)==36*224);
+    assert(PackedDotProd(x,y,32)==-36*32);
 #ifdef __aarch64__
     double sums[3];
-    packedCosineProd(sums,x,y,128);
+    PackedCosineProd(sums,x,y,128);
     assert(sums[0]==-128*36 && sums[1]==128*36 && sums[2]==128*36);
 #endif
 
@@ -33,35 +33,35 @@ int main(void) {
         query[i]=-2;
     }
     for (int n=8;n<=64;n+=8) {
-        assert(flatDotWide(a8,b8,n,8,0)==-2*n);
-        assert(flatDotWide(a8,(const uint8_t*)query,n,8,1)==-2*n);
-        assert(flatDotWide((const uint8_t*)a16,(const uint8_t*)b16,n,16,0)==-2*n);
-        assert(flatDotWide((const uint8_t*)a16,(const uint8_t*)query,n,16,1)==-2*n);
+        assert(FlatDotWide(a8,b8,n,8,0)==-2*n);
+        assert(FlatDotWide(a8,(const uint8_t*)query,n,8,1)==-2*n);
+        assert(FlatDotWide((const uint8_t*)a16,(const uint8_t*)b16,n,16,0)==-2*n);
+        assert(FlatDotWide((const uint8_t*)a16,(const uint8_t*)query,n,16,1)==-2*n);
     }
     const uint8_t *flat[4]={a8,b8,(const uint8_t*)a16,(const uint8_t*)b16};
     const uint8_t *flat16[4]={flat[2],flat[3],flat[2],flat[3]};
     float batch[4];
-    flatBatchWide(batch,flat16,query,64,16);
+    FlatBatchWide(batch,flat16,query,64,16);
     assert(batch[0]==-128 && batch[1]==256);
     b8[63]=0xff;
-    flatBatchWide(batch,flat,query,64,8);
+    FlatBatchWide(batch,flat,query,64,8);
     assert(batch[0]==-128 && isnan(batch[1]));
-    assert(isnan(flatDotWide(a8,b8,64,8,0)));
+    assert(isnan(FlatDotWide(a8,b8,64,8,0)));
     a8[7]=0x7f;
-    assert(isnan(flatDotWide(a8,(const uint8_t*)query,8,8,1)));
+    assert(isnan(FlatDotWide(a8,(const uint8_t*)query,8,8,1)));
 
     double sums[3];
-    packedCosineWide(sums,x,y,128);
+    PackedCosineWide(sums,x,y,128);
     assert(sums[0]==-128*36 && sums[1]==128*36 && sums[2]==128*36);
     const uint8_t *rows[4]={x,y,x,y};
     float scores[4],q[32];
     for (int i=0;i<32;i++) q[i]=1;
-    packedBatchWide(scores,rows,q,32);
+    PackedBatchWide(scores,rows,q,32);
     assert(scores[0]==192 && scores[1]==-192 && scores[2]==192 && scores[3]==-192);
-    assert(packedDot32Wide(x,q,8)==48);
-    assert(packedDot32Wide(x,q,24)==144);
-    assert(packedDot32Wide(x,q,16)==96);
-    assert(packedDot32Wide(x,q,32)==192);
+    assert(PackedDot32Wide(x,q,8)==48);
+    assert(PackedDot32Wide(x,q,24)==144);
+    assert(PackedDot32Wide(x,q,16)==96);
+    assert(PackedDot32Wide(x,q,32)==192);
 #endif
     return 0;
 }

@@ -2,7 +2,11 @@
 
 package floats
 
-import "unsafe"
+import (
+	"unsafe"
+
+	"github.com/kelindar/floats/internal/fpsimd"
+)
 
 func searchVector(data []byte, y []float32, w int, cosine bool) (int, float64, float64, float64) {
 	var sums [3]float64
@@ -14,9 +18,9 @@ func searchVector(data []byte, y []float32, w int, cosine bool) (int, float64, f
 	a, b := unsafe.Pointer(&data[0]), unsafe.Pointer(&y[0])
 	if !searchWide(out, a, b, blocks, w, cosine) {
 		if cosine {
-			cosine32SIMD(out, a, b, blocks, w)
+			fpsimd.Cosine32(out, a, b, blocks, w)
 		} else {
-			dotNormSIMD(out, a, b, blocks, w)
+			fpsimd.DotNorm(out, a, b, blocks, w)
 		}
 	}
 	return blocks * 32, sums[0], sums[1], sums[2]

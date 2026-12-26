@@ -31,7 +31,7 @@ for unit in "${units[@]}"; do
 done
 "${LLVM_PROFDATA:-llvm-profdata}" merge -sparse "$tmp/"*.raw -o "$tmp/all.profdata"
 args+=(-instr-profile="$tmp/all.profdata")
-"${LLVM_COV:-llvm-cov}" report "${args[@]}" -show-mcdc-summary csrc | tee "$tmp/report"
+"${LLVM_COV:-llvm-cov}" report "${args[@]}" -show-mcdc-summary internal | tee "$tmp/report"
 # Check exact missed counts. Rounded percentages can hide a missed path.
 # Some architectures have no compound decisions eligible for MC/DC.
 awk '$1=="TOTAL" && NF==16 {

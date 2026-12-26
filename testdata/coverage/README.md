@@ -4,7 +4,8 @@ Run these commands from the repository root.
 
 Run the Go coverage check on amd64 with AVX2, F16C, FMA and AVX-512F,
 BW and VNNI to exercise all dispatch paths. It fails on any
-uncovered Go statement in either the native or the `noasm` build.
+uncovered Go statement across the root and internal packages in either
+the native or the `noasm` build.
 
 ```sh
 bash testdata/coverage/go.sh
@@ -21,7 +22,8 @@ It checks both ends of the inputs for lengths 1 through 8,193, using
 complete blocks for Q formats.
 
 The repository's Go MC/DC checker instruments explicit Boolean expressions
-in the native package using a temporary Go overlay. It runs the suite with
+in the root and internal packages using a temporary Go overlay. The root
+test binary collects each package’s observations. It runs the suite with
 normal CPU detection, then with each required feature separately disabled.
 Go may warn about F16C, AVX-512 VNNI flags handled by `golang.org/x/sys/cpu`.
 Each condition needs two observations where it changes the decision and all

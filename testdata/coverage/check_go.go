@@ -1,4 +1,4 @@
-// Command check_go measures short-circuit MC/DC in the floats package.
+// Command check_go measures short-circuit MC/DC in floats and its internal packages.
 // Run from the module root on amd64 with AVX2, F16C, FMA and AVX-512F/BW/VNNI.
 package main
 
@@ -138,8 +138,8 @@ func instrument(path string) []byte {
 	return out.Bytes()
 }
 
-const recorder = `package floats
-var mcSeen [%d][512]bool
+const recorder = `package %s
+var MCSeen [%d][512]bool
 func mcCondition(bits *int,i int,value bool)bool{
  code:=1
  if value{code=2}
@@ -149,17 +149,19 @@ func mcCondition(bits *int,i int,value bool)bool{
 func mcRecord(id,bits int,value bool)bool{
  bits<<=1
  if value{bits++}
- mcSeen[id][bits]=true
+ MCSeen[id][bits]=true
  return value
 }
 `
 const reporter = `package floats
-import ("os";"testing";"encoding/json")
+import ("os";"testing";"encoding/json";%s)
 func TestMain(m *testing.M) {
  code:=m.Run()
  var hits [][2]int
- for i,row:=range mcSeen{
+ for _,seen:=range [][][512]bool{MCSeen[:],%s}{
+ for i,row:=range seen{
  for j,hit:=range row{if hit{hits=append(hits,[2]int{i,j})}}
+ }
  }
  data,err:=json.Marshal(hits)
  if err!=nil{panic(err)}
@@ -180,18 +182,39 @@ func main() {
 	overlay := map[string]string{}
 	add := func(name string, src []byte) {
 		p := filepath.Join(dir, name)
+		must(os.MkdirAll(filepath.Dir(p), 0755))
 		must(os.WriteFile(p, src, 0600))
 		overlay[filepath.Join(root, name)] = p
 	}
-	list, err := exec.Command("go", "list", "-json", ".").Output()
+	// Give each package a local recorder with global decision IDs. The
+	// root test binary collects all traces, including package initialization.
+	list, err := exec.Command("go", "list", "-json", "./...").Output()
 	must(err)
-	var pkg struct{ GoFiles []string }
-	must(json.Unmarshal(list, &pkg))
-	for _, name := range pkg.GoFiles {
-		add(name, instrument(name))
+	var imports, traces strings.Builder
+	packages := json.NewDecoder(bytes.NewReader(list))
+	for packages.More() {
+		var pkg struct {
+			Dir, Name, ImportPath string
+			GoFiles               []string
+		}
+		must(packages.Decode(&pkg))
+		rel, err := filepath.Rel(root, pkg.Dir)
+		must(err)
+		start := len(decisions)
+		for _, file := range pkg.GoFiles {
+			name := filepath.Join(rel, file)
+			add(name, instrument(name))
+		}
+		if rel != "." {
+			if start == len(decisions) {
+				continue
+			}
+			fmt.Fprintf(&imports, "p%d %q;", start, pkg.ImportPath)
+			fmt.Fprintf(&traces, "p%d.MCSeen[:],", start)
+		}
+		add(filepath.Join(rel, "mc_runtime.go"), []byte(fmt.Sprintf(recorder, pkg.Name, len(decisions))))
 	}
-	add("mc_runtime.go", []byte(fmt.Sprintf(recorder, len(decisions))))
-	add("mc_runtime_test.go", []byte(reporter))
+	add("mc_runtime_test.go", []byte(fmt.Sprintf(reporter, imports.String(), traces.String())))
 	mapping, err := json.Marshal(map[string]any{"Replace": overlay})
 	must(err)
 	config := filepath.Join(dir, "overlay.json")

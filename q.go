@@ -2,10 +2,11 @@ package floats
 
 import (
 	"bytes"
-	"encoding/binary"
 	"errors"
 	"iter"
 	"math"
+
+	"github.com/kelindar/floats/internal/ggml"
 )
 
 // QBlockSize is the number of elements sharing one GGML binary16 scale.
@@ -54,20 +55,6 @@ func (x *qBlocks) unmarshal(src []byte, stride int) error {
 	return nil
 }
 
-func qScale(b []byte) float32 { return FromBits16(binary.LittleEndian.Uint16(b)).Float32() }
-
-func qCode(b []byte, i, w int) int {
-	if w == 8 {
-		return int(int8(b[2+i]))
-	}
-	return q4Code(b, i)
-}
-
-// Bit 4 selects the high nibble for the second half of a block.
-func q4Code(b []byte, i int) int {
-	return int(b[2+(i&15)]>>uint((i&16)>>2)&15) - 8
-}
-
 func (x qBlocks) block(i, stride int) []byte {
 	if uint(i) >= uint(len(x.data)/stride*32) {
 		panic("floats: index out of range")
@@ -75,27 +62,12 @@ func (x qBlocks) block(i, stride int) []byte {
 	return x.data[i/32*stride:]
 }
 
-func (x qBlocks) all(w int) iter.Seq2[int, float32] {
-	return func(yield func(int, float32) bool) {
-		stride := 2 + w*4
-		for j := 0; j < len(x.data); j += stride {
-			b := x.data[j : j+stride]
-			s := qScale(b)
-			for i := range QBlockSize {
-				if !yield(j/stride*32+i, s*float32(qCode(b, i, w))) {
-					return
-				}
-			}
-		}
-	}
-}
-
 func (x qBlocks) encode(src []float32, w int) {
 	if len(src) != x.blocks(w)*QBlockSize {
 		panic("floats: unequal lengths")
 	}
 	if len(src) > 0 && !qEncodeVector(x.data, src, w) {
-		qEncode(x.data, src, w)
+		ggml.Encode(x.data, src, w)
 	}
 }
 
@@ -105,73 +77,7 @@ func (x qBlocks) decode(dst []float32, w int) {
 		panic("floats: short destination")
 	}
 	if n > 0 && !qDecodeVector(dst[:n], x.data, w) {
-		qDecode(dst[:n], x.data, w)
-	}
-}
-
-// GGML chooses codes using the original float32 scale. Rounding it
-// to half before computing the reciprocal changes decision boundaries.
-func qEncode(dst []byte, src []float32, w int) {
-	stride := 2 + 4*w
-	for len(src) > 0 {
-		b, v := dst[:stride], src[:32]
-		dst, src = dst[stride:], src[32:]
-		var peak float32
-		var mag uint32
-		for _, a := range v {
-			if ab := math.Float32bits(a) & 0x7fffffff; ab > mag {
-				mag, peak = ab, a
-			}
-		}
-		if mag >= 0x7f800000 {
-			binary.LittleEndian.PutUint16(b, 0x7e00)
-			clear(b[2:])
-			continue
-		}
-		d := peak / -8
-		if w == 8 {
-			d = math.Float32frombits(mag) / 127
-		}
-		binary.LittleEndian.PutUint16(b, New16(d).Bits())
-		var inv float32
-		if d != 0 {
-			inv = 1 / d
-			if math.IsInf(float64(inv), 0) {
-				inv = 0
-			}
-		}
-		if w == 4 {
-			for i := range 16 {
-				// Explicit rounding prevents fusion of the multiply and offset.
-				a := min(15, int(float32(v[i]*inv)+8.5))
-				c := min(15, int(float32(v[i+16]*inv)+8.5))
-				b[i+2] = byte(a | c<<4)
-			}
-		} else {
-			for i, a := range v {
-				// The product is binary32 in [-127,127]. Adding
-				// signed 0.5 in double preserves its side of every tie.
-				v := float64(a * inv)
-				b[i+2] = byte(int8(v + math.Copysign(.5, v)))
-			}
-		}
-	}
-}
-
-func qDecode(dst []float32, src []byte, w int) {
-	for len(dst) > 0 {
-		s := qScale(src)
-		if w == 4 {
-			for i, c := range src[2:18] {
-				dst[i] = float32(int(c&15)-8) * s
-				dst[i+16] = float32(int(c>>4)-8) * s
-			}
-		} else {
-			for i, c := range src[2:34] {
-				dst[i] = float32(int8(c)) * s
-			}
-		}
-		dst, src = dst[32:], src[2+4*w:]
+		ggml.Decode(dst[:n], x.data, w)
 	}
 }
 
@@ -201,11 +107,11 @@ func (x Q4) Slice(start, end int) Q4 {
 // At returns the decoded element at i.
 func (x Q4) At(i int) float32 {
 	b := qBlocks(x).block(i, 18)
-	return qScale(b) * float32(q4Code(b, i))
+	return ggml.ReadScale(b) * float32(ggml.Code4(b, i))
 }
 
 // All yields indexes and decoded values in order.
-func (x Q4) All() iter.Seq2[int, float32] { return qBlocks(x).all(4) }
+func (x Q4) All() iter.Seq2[int, float32] { return ggml.All(x.data, 4) }
 
 // Encode quantizes exactly Len values. A nonfinite value marks its block NaN.
 func (x Q4) Encode(src []float32) { qBlocks(x).encode(src, 4) }
@@ -226,20 +132,22 @@ func (x Q4) AppendBinary(dst []byte) ([]byte, error) { return append(dst, x.data
 func (x *Q4) UnmarshalBinary(src []byte) error { return (*qBlocks)(x).unmarshal(src, 18) }
 
 func (x Q4) dot32(y []float32) float32 {
-	d, _, _ := qBlocks(x).reduce(nil, y, 4, qDot32)
+	d, _, _ := qBlocks(x).reduce(nil, y, 4, ggml.Dot32)
 	return float32(d)
 }
 
 func (x Q4) dotNorm32(y []float32) (dot, norm2 float32) {
-	d, n, _ := qBlocks(x).reduce(nil, y, 4, qDotNorm32)
+	d, n, _ := qBlocks(x).reduce(nil, y, 4, ggml.DotNorm32)
 	return float32(d), float32(n)
 }
 
-func (x Q4) cosine32(y []float32) float32 { return similarity(qBlocks(x).reduce(nil, y, 4, qCosine32)) }
+func (x Q4) cosine32(y []float32) float32 {
+	return similarity(qBlocks(x).reduce(nil, y, 4, ggml.Cosine32))
+}
 
 // DistanceSquared returns the squared Euclidean distance.
 func (x Q4) DistanceSquared(y Q4) float32 {
-	d, _, _ := qBlocks(x).reduce(y.data, nil, 4, qDistance)
+	d, _, _ := qBlocks(x).reduce(y.data, nil, 4, ggml.Distance)
 	return float32(d)
 }
 
@@ -287,11 +195,11 @@ func (x Q8) Slice(start, end int) Q8 {
 // At returns the decoded element at i.
 func (x Q8) At(i int) float32 {
 	b := qBlocks(x).block(i, 34)
-	return qScale(b) * float32(int8(b[2+i%32]))
+	return ggml.ReadScale(b) * float32(int8(b[2+i%32]))
 }
 
 // All yields indexes and decoded values in order.
-func (x Q8) All() iter.Seq2[int, float32] { return qBlocks(x).all(8) }
+func (x Q8) All() iter.Seq2[int, float32] { return ggml.All(x.data, 8) }
 
 // Encode quantizes exactly Len values. A nonfinite value marks its block NaN.
 func (x Q8) Encode(src []float32) { qBlocks(x).encode(src, 8) }
@@ -312,20 +220,22 @@ func (x Q8) AppendBinary(dst []byte) ([]byte, error) { return append(dst, x.data
 func (x *Q8) UnmarshalBinary(src []byte) error { return (*qBlocks)(x).unmarshal(src, 34) }
 
 func (x Q8) dot32(y []float32) float32 {
-	d, _, _ := qBlocks(x).reduce(nil, y, 8, qDot32)
+	d, _, _ := qBlocks(x).reduce(nil, y, 8, ggml.Dot32)
 	return float32(d)
 }
 
 func (x Q8) dotNorm32(y []float32) (dot, norm2 float32) {
-	d, n, _ := qBlocks(x).reduce(nil, y, 8, qDotNorm32)
+	d, n, _ := qBlocks(x).reduce(nil, y, 8, ggml.DotNorm32)
 	return float32(d), float32(n)
 }
 
-func (x Q8) cosine32(y []float32) float32 { return similarity(qBlocks(x).reduce(nil, y, 8, qCosine32)) }
+func (x Q8) cosine32(y []float32) float32 {
+	return similarity(qBlocks(x).reduce(nil, y, 8, ggml.Cosine32))
+}
 
 // DistanceSquared returns the squared Euclidean distance.
 func (x Q8) DistanceSquared(y Q8) float32 {
-	d, _, _ := qBlocks(x).reduce(y.data, nil, 8, qDistance)
+	d, _, _ := qBlocks(x).reduce(y.data, nil, 8, ggml.Distance)
 	return float32(d)
 }
 

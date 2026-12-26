@@ -26,7 +26,7 @@ type vector[V any] interface {
 
 var (
 	batches      = flag.Bool("batches", false, "measure Q scoring across dimensions and batch sizes instead of the standard suite")
-	scattered    = flag.Bool("scattered", false, "use separate borrowed buffers in the batch matrix")
+	scattered    = flag.Bool("scattered", false, "shuffle scan rows and use separate borrowed buffers in the batch matrix")
 	alternate    = flag.Bool("alternate", false, "alternate two queries between cosine calls")
 	samples      = flag.Int("samples", 7, "samples per hot operation")
 	scans        = flag.Int("scans", 3, "samples per sequential scan")
@@ -141,6 +141,9 @@ func run[V vector[V]](b *bench.B, scan bool, n int, name string, newVector func(
 	for i := range rows {
 		rows[i] = data.Slice(i*n, (i+1)*n)
 		rows[i].Encode(patterns[i%64*n:][:n])
+	}
+	if *scattered {
+		r.Shuffle(count, func(i, j int) { rows[i], rows[j] = rows[j], rows[i] })
 	}
 	scores := make([]float32, count)
 	b.Run(record("DotBatch", count, size), func(int) { floats.DotBatch(scores, rows, q) })

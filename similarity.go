@@ -1,5 +1,7 @@
 package floats
 
+import "github.com/kelindar/floats/internal/ggml"
+
 type formats interface{ FP4 | FP8 | FP16 | Q4 | Q8 }
 type operand interface{ formats | []float32 }
 
@@ -9,7 +11,7 @@ func Dot[X Vector, Y operand](x X, y Y) float32 {
 	if q, ok := any(y).([]float32); ok {
 		return x.dot32(q)
 	}
-	d, _ := compressed(x, y, qDot)
+	d, _ := compressed(x, y, ggml.Dot)
 	return d
 }
 
@@ -19,7 +21,7 @@ func Cosine[X Vector, Y operand](x X, y Y) float32 {
 	if q, ok := any(y).([]float32); ok {
 		return x.cosine32(q)
 	}
-	c, _ := compressed(x, y, qCosine)
+	c, _ := compressed(x, y, ggml.Cosine)
 	return c
 }
 
@@ -29,7 +31,7 @@ func DotNorm[X Vector, Y operand](x X, y Y) (dot, norm2 float32) {
 	if q, ok := any(y).([]float32); ok {
 		return x.dotNorm32(q)
 	}
-	return compressed(x, y, qDotNorm32)
+	return compressed(x, y, ggml.DotNorm32)
 }
 
 func compressed[X Vector, Y operand](x X, y Y, op int) (float32, float32) {
@@ -54,9 +56,9 @@ func scoreFP[X Vector, Y interface {
 }](x X, y Y, op int) (float32, float32) {
 	if a, ok := any(x).(Y); ok {
 		switch op {
-		case qDot:
+		case ggml.Dot:
 			return a.dot(y), 0
-		case qCosine:
+		case ggml.Cosine:
 			return a.cosine(y), 0
 		}
 	}
@@ -76,14 +78,14 @@ func scoreQ[X, Y Vector](x X, y Y, w, op int) (float32, float32) {
 	}
 	b := qBlocks{y.Bytes()}
 	// The mixed kernel takes Q4 first. DotNorm needs the caller's norm.
-	reduction := qCosine
-	if op == qDot {
-		reduction = qDot
+	reduction := ggml.Cosine
+	if op == ggml.Dot {
+		reduction = ggml.Dot
 	}
 	if width != w {
-		reduction = qCross
-		if op == qDot {
-			reduction = qCrossDot
+		reduction = ggml.Cross
+		if op == ggml.Dot {
+			reduction = ggml.CrossDot
 		}
 	}
 	reverse := width > w
@@ -106,10 +108,10 @@ func scoreValues[X, Y Vector](x X, y Y, op int) (float32, float32) {
 	for ; i < n; i++ {
 		a, b := float64(x.At(i)), float64(y.At(i))
 		xy += a * b
-		if op != qDot {
+		if op != ggml.Dot {
 			xx += a * a
 		}
-		if op == qCosine {
+		if op == ggml.Cosine {
 			yy += b * b
 		}
 	}
@@ -117,7 +119,7 @@ func scoreValues[X, Y Vector](x X, y Y, op int) (float32, float32) {
 }
 
 func scoreResult(op int, xy, xx, yy float64) (float32, float32) {
-	if op == qCosine {
+	if op == ggml.Cosine {
 		return similarity(xy, xx, yy), 0
 	}
 	return float32(xy), float32(xx)

@@ -8,6 +8,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/kelindar/floats/internal/ggml"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -99,7 +100,7 @@ func TestQParity(t *testing.T) {
 			}
 			raw := make([]byte, 1+blocks*(2+4*w))[1:]
 			want := make([]byte, len(raw))
-			qEncode(want, src, w)
+			ggml.Encode(want, src, w)
 			got, expected := make([]float32, n), make([]float32, n)
 			if w == 4 {
 				v := NewQ4(n, raw)
@@ -111,7 +112,7 @@ func TestQParity(t *testing.T) {
 				v.Decode(got)
 			}
 			require.Equal(t, want, raw, "Q%d, %d blocks", w, blocks)
-			qDecode(expected, want, w)
+			ggml.Decode(expected, want, w)
 			for i := range expected {
 				checkGGMLValue(t, w, i, expected[i], got[i])
 			}
@@ -180,9 +181,9 @@ func TestQSpecial(t *testing.T) {
 		// reductions where multiplying a final block sum would hide it.
 		assert.True(t, math.IsInf(float64(at(33)), 1))
 		assert.True(t, math.IsNaN(float64(at(32))))
-		dot, _, _ := b.reduce(nil, v[:], w, qDot32)
+		dot, _, _ := b.reduce(nil, v[:], w, ggml.Dot32)
 		assert.True(t, math.IsNaN(dot))
-		d, n, _ := b.reduce(nil, v[:], w, qDotNorm32)
+		d, n, _ := b.reduce(nil, v[:], w, ggml.DotNorm32)
 		assert.True(t, math.IsNaN(d) && math.IsNaN(n))
 		assert.True(t, math.IsNaN(b.norm(w)))
 		v[33] = 0x1p-130
@@ -215,9 +216,9 @@ func TestQArithmetic(t *testing.T) {
 					b[i+2] = 128
 				}
 			}
-			for op := qDot32; op <= qDistance; op++ {
+			for op := ggml.Dot32; op <= ggml.Distance; op++ {
 				a, b, c := qBlocks{x}.reduce(y, q, w, op)
-				d, e, f := qReduce(x, y, q, w, op)
+				d, e, f := ggml.Reduce(x, y, q, w, op)
 				assert.InDelta(t, d, a, 1e-12*max(1, math.Abs(d)))
 				assert.InDelta(t, e, b, 1e-12*max(1, math.Abs(e)))
 				assert.InDelta(t, f, c, 1e-12*max(1, math.Abs(f)))
@@ -280,7 +281,7 @@ func FuzzQ(f *testing.F) {
 				at = Q8(x).At
 			}
 			ref := make([]byte, len(x.data))
-			qEncode(ref, v[:], w)
+			ggml.Encode(ref, v[:], w)
 			x.encode(v[:], w)
 			require.Equal(t, ref, x.data)
 			var dst [96]float32
@@ -363,7 +364,7 @@ func checkQHalf[V Vector](t *testing.T, src FP16, newQ func(int, ...[]byte) V, s
 	ref := newQ(n)
 	src.Decode(tmp)
 	stride := size(n) / (n / 32)
-	qEncode(ref.Bytes(), tmp, (stride-2)/4)
+	ggml.Encode(ref.Bytes(), tmp, (stride-2)/4)
 	Convert(x, src)
 	require.Equal(t, ref.Bytes(), x.Bytes())
 	got, want := NewFP16(n), NewFP16(n)

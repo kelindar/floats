@@ -5,13 +5,10 @@ package floats
 import (
 	"math"
 	"unsafe"
-)
 
-//go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/packed.c -s _amd64 -a amd64 -p floats -O3 -m avx2,f16c --compiler-option=-fno-fast-math
-//go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/packed.c -s _arm64 -a arm64 -p floats -O3 --compiler-option=-fno-fast-math
-//go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/dot_amd64.c -p floats -a amd64 -O3 -m avx2,f16c,fma,avx512f,avx512bw,avx512vnni --compiler-option=-fno-fast-math,-mprefer-vector-width=512
-//go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/dot_arm64.c -p floats -a arm64 -O3 --compiler-option=-fno-fast-math,-march=armv8-a+dotprod
-//go:generate gofmt -w packed_amd64.go packed_arm64.go dot_amd64.go dot_arm64.go
+	"github.com/kelindar/floats/internal/fpsimd"
+	"github.com/kelindar/floats/internal/ocp"
+)
 
 func packedDotVector(x, y []byte, n int) (int, float64) {
 	n &^= 31
@@ -19,9 +16,9 @@ func packedDotVector(x, y []byte, n int) (int, float64) {
 		return 0, 0
 	}
 	if dotProd {
-		return n, packedDotProd(unsafe.Pointer(&x[0]), unsafe.Pointer(&y[0]), n)
+		return n, fpsimd.PackedDotProd(unsafe.Pointer(&x[0]), unsafe.Pointer(&y[0]), n)
 	}
-	return n, packedDotSIMD(unsafe.Pointer(&x[0]), unsafe.Pointer(&y[0]), n)
+	return n, fpsimd.PackedDot(unsafe.Pointer(&x[0]), unsafe.Pointer(&y[0]), n)
 }
 
 func packedDot32Vector(x []byte, y []float32) (int, float32) {
@@ -37,7 +34,7 @@ func packedEncodeVector(dst []byte, src []float32) int {
 	if !vector || n == 0 {
 		return 0
 	}
-	packedEncodeSIMD(unsafe.Pointer(&dst[0]), unsafe.Pointer(&src[0]), n)
+	fpsimd.PackedEncode(unsafe.Pointer(&dst[0]), unsafe.Pointer(&src[0]), n)
 	return n
 }
 
@@ -46,7 +43,7 @@ func packedDecodeVector(dst []float32, src []byte) int {
 	if !vector || n == 0 {
 		return 0
 	}
-	packedDecodeSIMD(unsafe.Pointer(&dst[0]), unsafe.Pointer(&src[0]), n)
+	fpsimd.PackedDecode(unsafe.Pointer(&dst[0]), unsafe.Pointer(&src[0]), n)
 	return n
 }
 
@@ -55,7 +52,7 @@ func (x FP4) sumVector() (int, float64) {
 	if !vector || groups == 0 {
 		return 0, 0
 	}
-	return groups * 8, compactSumSIMD(unsafe.Pointer(&x.data[0]), groups)
+	return groups * 8, fpsimd.CompactSum(unsafe.Pointer(&x.data[0]), groups)
 }
 
 func (x FP4) distanceVector(y FP4) (int, float64) {
@@ -63,7 +60,7 @@ func (x FP4) distanceVector(y FP4) (int, float64) {
 	if !vector || groups == 0 {
 		return 0, 0
 	}
-	return groups * 8, compactDistanceSIMD(unsafe.Pointer(&x.data[0]), unsafe.Pointer(&y.data[0]), groups)
+	return groups * 8, fpsimd.CompactDistance(unsafe.Pointer(&x.data[0]), unsafe.Pointer(&y.data[0]), groups)
 }
 
 func (x FP4) minMaxVector() (int, float32, float32) {
@@ -73,7 +70,7 @@ func (x FP4) minMaxVector() (int, float32, float32) {
 		return 1, v, v
 	}
 	var out [2]float32
-	compactMinMaxSIMD(unsafe.Pointer(&out), unsafe.Pointer(&x.data[0]), groups)
+	fpsimd.CompactMinMax(unsafe.Pointer(&out), unsafe.Pointer(&x.data[0]), groups)
 	return groups * 8, out[0], out[1]
 }
 
@@ -85,10 +82,11 @@ func (x FP4) scaleVector(factor float32) int {
 	data := unsafe.Pointer(&x.data[0])
 
 	var table [16]byte
-	for i, v := range table4 {
+	for i := range table {
+		v := ocp.Decode4(uint8(i))
 		table[i] = New4(v * factor).Bits()
 	}
-	packedScaleSIMD(data, unsafe.Pointer(&table[0]), blocks)
+	fpsimd.PackedScale(data, unsafe.Pointer(&table[0]), blocks)
 	return blocks * 32
 }
 
@@ -97,7 +95,7 @@ func (x FP4) normalizeVector(dst []float32, inv float64) int {
 	if !vector || groups == 0 {
 		return 0
 	}
-	compactNormalizeSIMD(unsafe.Pointer(&dst[0]), unsafe.Pointer(&x.data[0]), groups, inv)
+	fpsimd.CompactNormalize(unsafe.Pointer(&dst[0]), unsafe.Pointer(&x.data[0]), groups, inv)
 	return groups * 8
 }
 
@@ -106,7 +104,7 @@ func axpyVector(dst []float32, data []byte, w int, alpha float32) int {
 	if !vector || n == 0 {
 		return 0
 	}
-	axpySIMD(unsafe.Pointer(&dst[0]), unsafe.Pointer(&data[0]), n, w, alpha)
+	fpsimd.Axpy(unsafe.Pointer(&dst[0]), unsafe.Pointer(&data[0]), n, w, alpha)
 	return n
 }
 
@@ -191,7 +189,7 @@ func convertVector[D, S Vector](dst D, src S, n int) int {
 		qConvertNative(unsafe.Pointer(&d[0]), unsafe.Pointer(&a[0]), blocks, dw, sw)
 		return n
 	}
-	convertSIMD(unsafe.Pointer(&d[0]), unsafe.Pointer(&a[0]), blocks, dw<<8|sw)
+	fpsimd.Convert(unsafe.Pointer(&d[0]), unsafe.Pointer(&a[0]), blocks, dw<<8|sw)
 	return blocks * 32
 }
 

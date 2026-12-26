@@ -26,6 +26,7 @@ timing variability. Use more samples for latency estimates.
   Dot, Cosine, DistanceSquared and Norm were refreshed separately with
   the same sample counts.
 - Each scan visits distinct rows in a contiguous 64 MiB allocation.
+  Pass `-scattered` to shuffle the row views before timing the scans.
   The rows repeat 64 Gaussian input patterns. Batch and cosine comparisons write
   scores. The Scan-prefixed cases accumulate a scalar or pair.
   Effective bandwidth counts encoded bytes once including scales.
@@ -69,6 +70,35 @@ AVX2 and AVX-512 widen the query once for at least 32 rows of up to 3,072
 elements. Aligning the stack buffer to 64 bytes keeps each vector load
 within one cache line. For other sizes AVX-512 Q4 shares query registers across
 two rows and Q8 processes one row at a time.
+
+### Large Q4 and Q8 cosine scans
+
+Median thread CPU time in ns per row for `CosineBatch` on an EPYC 9V74
+with AVX-512, Linux and Go 1.27.5. Each cell shows `9f7bf01` → optimized.
+The 64 MiB scans visit the same borrowed rows in storage order or after
+shuffling row descriptors. Neither implementation uses cached norms.
+
+| Dimensions | Format | Hot, 128 rows | Sequential, 64 MiB | Shuffled, 64 MiB |
+| ---: | --- | ---: | ---: | ---: |
+| 768 | Q4 | 161 → 140 | 157 → 144 | 514 → 223 |
+| 768 | Q8 | 128 → 121 | 134 → 127 | 559 → 262 |
+| 1,536 | Q4 | 313 → 289 | 304 → 285 | 717 → 369 |
+| 1,536 | Q8 | 251 → 231 | 273 → 244 | 831 → 473 |
+| 3,072 | Q4 | 579 → 524 | 629 → 597 | 1,111 → 811 |
+| 3,072 | Q8 | 494 → 445 | 646 → 612 | 1,250 → 880 |
+
+Three paired runs alternated the two builds on one logical CPU using
+kelindar/bench with 15 samples per run. Each scan used unaligned storage
+and repeated 256 deterministic Gaussian rows. The paired check compared
+every score before timing. All scores matched exactly and both builds
+reported zero allocations. The shared host adds timing variability.
+
+AVX2 and AVX-512 prefetch the next nonadjacent row in 64-byte steps
+when a prepared cosine query spans at least four blocks. AVX-512 also
+unrolls four blocks at a time, keeping the original reduction order.
+The gain depends on how often the next row is already in cache.
+For a shuffled wall-clock comparison, run the standard SIMD command
+above with `-scattered` and a separate CSV path.
 
 ### Short queries on amd64
 
