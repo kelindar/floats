@@ -16,6 +16,7 @@ go run .                                 # save a local baseline in bench.gob
 go run . -bench Borrow -size 768 -n      # construct views over preallocated bytes
 go run . -bench Dot32                    # compare and update matching rows
 go run . -bench Dot -size 768 -n         # Dot and Dot32 at embedding length 768
+go run . -bench Pair/ -size 1536 -n       # compressed Q4 and Q8 pairs
 go run . -bench CosineBatch -n           # compare with per-row Cosine32
 go run . -bench DotBatch -n              # score up to 64 rows per call
 go run . -bench Axpy -n                  # accumulate into float32

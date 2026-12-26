@@ -39,6 +39,20 @@ int main(void) {
         assert(qBatchSIMD(cosines,rows,src,2,w,scratch,2));
         src[32]=-1;
         src[48]=1;
+        uint8_t q4[54],q8[102];
+        qEncodeSIMD(q4,src,3,4);
+        qEncodeSIMD(q8,src,3,8);
+        double mixed[3];
+        qReduceSIMD(mixed,q4,q8,3,4,8);
+        assert(mixed[0]>1.8);
+        qReduceSIMD(mixed,q4,q8,3,4,7);
+        assert(mixed[0]>1.8 && mixed[1]>1.75 && mixed[2]>1.9);
+#ifdef __ARM_FEATURE_DOTPROD
+        qReduceProd(mixed,q4,q8,3,4,8);
+        assert(mixed[0]>1.8);
+        qReduceProd(mixed,q4,q8,3,4,7);
+        assert(mixed[0]>1.8 && mixed[1]>1.75 && mixed[2]>1.9);
+#endif
         for (int op=0;op<=6;op++) {
             double result[3]={0};
             qReduceSIMD(result,x,op<3?(const void *)src:x,3,w,op);

@@ -245,11 +245,29 @@ func checkQBatch[V Vector](t *testing.T, x, y V, q []float32) {
 }
 
 func FuzzQ(f *testing.F) {
+	f.Add(bytes.Repeat([]byte{0x80, 0xbc}, 26))
 	f.Add([]byte{0, 0, 0, 0, 0, 0, 128, 63})
 	f.Add([]byte{0xff, 0xff, 0x7f, 0x7f, 1, 0, 0, 0})
 	f.Fuzz(func(t *testing.T, data []byte) {
 		if len(data) < 4 {
 			return
+		}
+		if len(data) >= 52 {
+			x, y := NewQ4(32, data[:18]), NewQ8(32, data[18:52])
+			var xy, xx, yy float64
+			for i := range 32 {
+				a, b := float64(x.At(i)), float64(y.At(i))
+				xy += a * b
+				xx += a * a
+				yy += b * b
+			}
+			// One block has a single pair of scales, so finite products
+			// and their sum are exact in float64 regardless of lane order.
+			d, n := y.DotNorm(x)
+			checkGGMLValue(t, 4, 0, float32(xy), x.Dot(y))
+			checkGGMLValue(t, 8, 0, float32(xy), d)
+			checkGGMLValue(t, 8, 1, float32(yy), n)
+			checkGGMLValue(t, 4, 1, similarity(xy, xx, yy), x.Cosine(y))
 		}
 		var v [96]float32
 		for i := range v {
@@ -394,4 +412,56 @@ func checkQBatchValidation[V Vector](t *testing.T, newVector func(int, ...[]byte
 	assert.Panics(t, func() { DotBatch(dst, rows, make([]float32, 32)) })
 	assert.Panics(t, func() { CosineBatch(dst, rows, make([]float32, 32)) })
 	require.Equal(t, before, dst)
+}
+
+func TestQCross(t *testing.T) {
+	r := rand.New(rand.NewPCG(17, 89))
+	for _, blocks := range []int{0, 1, 2, 3, 11, 48, 97} {
+		n := blocks * QBlockSize
+		x := NewQ4(n, make([]byte, SizeQ4(n)+1)[1:])
+		y := NewQ8(n, make([]byte, SizeQ8(n)+3)[3:])
+		for i := range blocks {
+			a, b := x.Bytes()[i*18:][:18], y.Bytes()[i*34:][:34]
+			binary.LittleEndian.PutUint16(a, New16(float32(r.NormFloat64())).Bits())
+			binary.LittleEndian.PutUint16(b, New16(float32(r.NormFloat64())).Bits())
+			for j := range a[2:] {
+				a[2+j] = byte(r.Uint32())
+			}
+			for j := range b[2:] {
+				b[2+j] = byte(r.Uint32())
+			}
+			a[2+i%16] = 0
+			b[2+i%32] = 128
+		}
+		var xx, xy, yy float64
+		for i := range n {
+			a, b := float64(x.At(i)), float64(y.At(i))
+			xx += a * a
+			xy += a * b
+			yy += b * b
+		}
+		dx, nx := x.DotNorm(y)
+		dy, ny := y.DotNorm(x)
+		for _, v := range []float32{dx, dy, x.Dot(y), y.Dot(x)} {
+			require.Equal(t, float32(xy), v)
+		}
+		require.Equal(t, float32(xx), nx)
+		require.Equal(t, float32(yy), ny)
+		if n > 0 {
+			require.InDelta(t, xy/math.Sqrt(xx*yy), x.Cosine(y), 1e-6)
+			require.Equal(t, x.Cosine(y), y.Cosine(x))
+		}
+	}
+	x, y := NewQ4(32), NewQ8(32)
+	require.Panics(t, func() { x.Dot(NewQ8(64)) })
+	require.Panics(t, func() { y.Cosine(NewQ4(0)) })
+	require.True(t, math.IsNaN(float64(y.Cosine(x))))
+	binary.LittleEndian.PutUint16(x.Bytes(), 0x7c00)
+	x.Bytes()[2] = 0x88
+	d, n := x.DotNorm(y)
+	require.True(t, math.IsNaN(float64(d)) && math.IsNaN(float64(n)))
+	d, n = y.DotNorm(x)
+	require.True(t, math.IsNaN(float64(d)))
+	require.Zero(t, n)
+	require.True(t, math.IsNaN(float64(y.Dot(x))))
 }

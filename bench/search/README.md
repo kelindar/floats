@@ -268,3 +268,36 @@ hot comparison, Q4 dot with a 32-element float32 query took 17 ns
 versus 13 ns with the previous method. At 1,536 elements it took 282
 versus 280 ns. Cross-format dot and cosine use portable accumulation.
 The batch APIs dispatch independently of the public single-row methods.
+
+## Compressed Q4 and Q8 pairs
+
+The mixed Q4/Q8 kernel uses the same block reductions as Q4/Q4 and
+Q8/Q8. It pairs low nibbles with the first 16 Q8 codes, high nibbles
+with the next 16, and widens signed codes before multiplication where
+needed to preserve −128. Dot skips both norm reductions. DotNorm and
+cosine share a kernel. The float32 query and batch kernels are separate.
+
+Hot medians in ns per 1,536-element pair on the same EPYC, 11 samples
+of 128-call groups with kelindar/bench. The baseline is `5699776`.
+Inputs are pre-encoded. All measurements had zero heap allocations.
+
+| Operation | Before | After | Speedup |
+| --- | ---: | ---: | ---: |
+| Q4.Dot(Q8) | 12,300 | 151 | 81× |
+| Q4.Cosine(Q8) | 12,900 | 310 | 42× |
+| Q4.DotNorm(Q8) | 13,000 | 307 | 42× |
+| Q8.DotNorm(Q4) | 12,500 | 303 | 41× |
+| Q4.DotNorm(Q4) | 13,100 | 316 | 41× |
+| Q8.DotNorm(Q8) | 11,200 | 271 | 41× |
+
+The previous fallback called At on both operands for every component.
+A separate 41-sample paired check found Q4/Q4 cosine unchanged at
+336 ns. With SIMD disabled, Q4/Q8 cosine improved from 24.1 to 5.2 µs
+in that check. Timings vary with host load.
+
+Run the current pair cases from `bench` with the standard input generator.
+
+```sh
+GOMAXPROCS=1 go run . -bench Pair/ -size 1536 -n
+GOMAXPROCS=1 go run -tags noasm . -bench Pair/ -size 1536 -n
+```

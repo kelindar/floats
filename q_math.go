@@ -15,12 +15,18 @@ const (
 	qCosine
 	qNorm
 	qDistance
+	qCross // Q4 on the left, Q8 on the right
+	qCrossDot
 )
 
 func (x qBlocks) checkReduction(y []byte, q []float32, w, op int) int {
 	n := x.blocks(w)
 	if op <= qCosine32 {
 		if len(q) != n*QBlockSize {
+			panic("floats: unequal lengths")
+		}
+	} else if op >= qCross {
+		if n != len(y)/34 {
 			panic("floats: unequal lengths")
 		}
 	} else if op != qNorm && len(y) != len(x.data) {
@@ -117,6 +123,18 @@ func qReduce(x, y []byte, q []float32, w, op int) (xy, xx, yy float64) {
 					square(int(int8(v)))
 				}
 			}
+			continue
+		}
+		if op >= qCross {
+			c := y[:34]
+			t := float64(qScale(c))
+			for i, v := range c[2:] {
+				a, r := float64(q4Code(b, i))*s, float64(int8(v))*t
+				xy += a * r
+				xx += a * a
+				yy += r * r
+			}
+			y = y[34:]
 			continue
 		}
 		c := y[j : j+stride]

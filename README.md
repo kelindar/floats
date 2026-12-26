@@ -155,10 +155,15 @@ cross := row.Cosine(other)
 dot, norm2 := row.DotNorm(query)
 ```
 
-Same-format dot products and cosine similarity use the existing specialized
-kernels. Float32 queries retain their full precision. Cross-format pairs
-and compressed `DotNorm` use a portable loop with float64 sums. They read
-both inputs directly, without allocating a decoded vector.
+Q4 and Q8 can be paired in either order. Their SIMD kernels accumulate
+integer products directly from each block and apply its scales once.
+`x.DotNorm(y)` always reports the squared norm of `x`. Float32 queries
+retain their full precision.
+
+Same-format FP dot and cosine also use specialized kernels. Mixed pairs
+involving an FP format and compressed `DotNorm` with an FP operand use
+portable float64 sums. All paths read both inputs directly without
+allocating a decoded vector.
 
 When writing generic Go code, use the package functions. Go interfaces
 cannot declare methods with their own type parameters.

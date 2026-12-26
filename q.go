@@ -225,11 +225,6 @@ func (x Q4) AppendBinary(dst []byte) ([]byte, error) { return append(dst, x.data
 // UnmarshalBinary replaces x with a copy. Invalid lengths leave x unchanged.
 func (x *Q4) UnmarshalBinary(src []byte) error { return (*qBlocks)(x).unmarshal(src, 18) }
 
-func (x Q4) dot(y Q4) float32 {
-	d, _, _ := qBlocks(x).reduce(y.data, nil, 4, qDot)
-	return float32(d)
-}
-
 func (x Q4) dot32(y []float32) float32 {
 	d, _, _ := qBlocks(x).reduce(nil, y, 4, qDot32)
 	return float32(d)
@@ -239,8 +234,6 @@ func (x Q4) dotNorm32(y []float32) (dot, norm2 float32) {
 	d, n, _ := qBlocks(x).reduce(nil, y, 4, qDotNorm32)
 	return float32(d), float32(n)
 }
-
-func (x Q4) cosine(y Q4) float32 { return similarity(qBlocks(x).reduce(y.data, nil, 4, qCosine)) }
 
 func (x Q4) cosine32(y []float32) float32 { return similarity(qBlocks(x).reduce(nil, y, 4, qCosine32)) }
 
@@ -318,11 +311,6 @@ func (x Q8) AppendBinary(dst []byte) ([]byte, error) { return append(dst, x.data
 // UnmarshalBinary replaces x with a copy. Invalid lengths leave x unchanged.
 func (x *Q8) UnmarshalBinary(src []byte) error { return (*qBlocks)(x).unmarshal(src, 34) }
 
-func (x Q8) dot(y Q8) float32 {
-	d, _, _ := qBlocks(x).reduce(y.data, nil, 8, qDot)
-	return float32(d)
-}
-
 func (x Q8) dot32(y []float32) float32 {
 	d, _, _ := qBlocks(x).reduce(nil, y, 8, qDot32)
 	return float32(d)
@@ -332,8 +320,6 @@ func (x Q8) dotNorm32(y []float32) (dot, norm2 float32) {
 	d, n, _ := qBlocks(x).reduce(nil, y, 8, qDotNorm32)
 	return float32(d), float32(n)
 }
-
-func (x Q8) cosine(y Q8) float32 { return similarity(qBlocks(x).reduce(y.data, nil, 8, qCosine)) }
 
 func (x Q8) cosine32(y []float32) float32 { return similarity(qBlocks(x).reduce(nil, y, 8, qCosine32)) }
 

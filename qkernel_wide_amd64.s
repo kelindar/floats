@@ -298,26 +298,26 @@ LBB1_6:
 	VZEROUPPER // <--                                  // vzeroupper
 	RET        // <--                                  // ret
 
-DATA LCPI2_0<>+0x00(SB)/8, $0xc000000000000000
-GLOBL LCPI2_0<>(SB), (RODATA|NOPTR), $8
+DATA LCPI2_0<>+0x00(SB)/8, $0x0f0f0f0f0f0f0f0f
+DATA LCPI2_0<>+0x08(SB)/8, $0x0f0f0f0f0f0f0f0f
+DATA LCPI2_0<>+0x10(SB)/8, $0x0f0f0f0f0f0f0f0f
+DATA LCPI2_0<>+0x18(SB)/8, $0x0f0f0f0f0f0f0f0f
+GLOBL LCPI2_0<>(SB), (RODATA|NOPTR), $32
 
-DATA LCPI2_1<>+0x00(SB)/8, $0x0f0f0f0f0f0f0f0f
-DATA LCPI2_1<>+0x08(SB)/8, $0x0f0f0f0f0f0f0f0f
-DATA LCPI2_1<>+0x10(SB)/8, $0x0f0f0f0f0f0f0f0f
-DATA LCPI2_1<>+0x18(SB)/8, $0x0f0f0f0f0f0f0f0f
+DATA LCPI2_1<>+0x00(SB)/8, $0xf8f8f8f8f8f8f8f8
+DATA LCPI2_1<>+0x08(SB)/8, $0xf8f8f8f8f8f8f8f8
+DATA LCPI2_1<>+0x10(SB)/8, $0xf8f8f8f8f8f8f8f8
+DATA LCPI2_1<>+0x18(SB)/8, $0xf8f8f8f8f8f8f8f8
 GLOBL LCPI2_1<>(SB), (RODATA|NOPTR), $32
-
-DATA LCPI2_2<>+0x00(SB)/8, $0xf8f8f8f8f8f8f8f8
-DATA LCPI2_2<>+0x08(SB)/8, $0xf8f8f8f8f8f8f8f8
-DATA LCPI2_2<>+0x10(SB)/8, $0xf8f8f8f8f8f8f8f8
-DATA LCPI2_2<>+0x18(SB)/8, $0xf8f8f8f8f8f8f8f8
-GLOBL LCPI2_2<>(SB), (RODATA|NOPTR), $32
 
 DATA LCPI2_3<>+0x00(SB)/8, $0x0001000100010001
 DATA LCPI2_3<>+0x08(SB)/8, $0x0001000100010001
 DATA LCPI2_3<>+0x10(SB)/8, $0x0001000100010001
 DATA LCPI2_3<>+0x18(SB)/8, $0x0001000100010001
 GLOBL LCPI2_3<>(SB), (RODATA|NOPTR), $32
+
+DATA LCPI2_2<>+0x00(SB)/8, $0xc000000000000000
+GLOBL LCPI2_2<>(SB), (RODATA|NOPTR), $8
 
 DATA LCPI2_4<>+0x00(SB)/8, $0x0f0f0f0f0f0f0f0f
 DATA LCPI2_4<>+0x08(SB)/8, $0x0f0f0f0f0f0f0f0f
@@ -358,16 +358,544 @@ TEXT ·qReduceSIMDWide(SB), NOSPLIT, $0-48
 	NOP                             // (skipped)                            // and	rsp, -8
 	CMPQ         R8, $0x4           // <--                                  // cmp	r8, 4
 	JNE          LBB2_8             // <--                                  // jne	.LBB2_8
-	CMPL         R9, $0x2           // <--                                  // cmp	r9d, 2
+	CMPL         R9, $0x3           // <--                                  // cmp	r9d, 3
 	JG           LBB2_15            // <--                                  // jg	.LBB2_15
-	TESTL        R9, R9             // <--                                  // test	r9d, r9d
-	JE           LBB2_27            // <--                                  // je	.LBB2_27
 	CMPL         R9, $0x1           // <--                                  // cmp	r9d, 1
-	JE           LBB2_46            // <--                                  // je	.LBB2_46
-	CMPL         R9, $0x2           // <--                                  // cmp	r9d, 2
-	JNE          LBB2_39            // <--                                  // jne	.LBB2_39
+	JG           LBB2_27            // <--                                  // jg	.LBB2_27
+	TESTL        R9, R9             // <--                                  // test	r9d, r9d
+	JE           LBB2_47            // <--                                  // je	.LBB2_47
+	CMPL         R9, $0x1           // <--                                  // cmp	r9d, 1
+	JNE          LBB2_73            // <--                                  // jne	.LBB2_73
 	TESTQ        CX, CX             // <--                                  // test	rcx, rcx
-	JLE          LBB2_58            // <--                                  // jle	.LBB2_58
+	JLE          LBB2_81            // <--                                  // jle	.LBB2_81
+	VXORPS       X0, X0, X0         // <--                                  // vxorps	xmm0, xmm0, xmm0
+	VPBROADCASTB LCPI2_9<>(SB), X2  // <--                                  // vpbroadcastb	xmm2, byte ptr [rip + .LCPI2_9]
+	VMOVDQA      LCPI2_5<>(SB), X3  // <--                                  // vmovdqa	xmm3, xmmword ptr [rip + .LCPI2_5]
+	VPXOR        X4, X4, X4         // <--                                  // vpxor	xmm4, xmm4, xmm4
+	VPBROADCASTB LCPI2_10<>(SB), X5 // <--                                  // vpbroadcastb	xmm5, byte ptr [rip + .LCPI2_10]
+	VXORPD       X1, X1, X1         // <--                                  // vxorpd	xmm1, xmm1, xmm1
+
+LBB2_7:
+	VCVTPS2PD    0(DX), Z6           // <--                                  // vcvtps2pd	zmm6, ymmword ptr [rdx]
+	VCVTPS2PD    0x20(DX), Z7        // <--                                  // vcvtps2pd	zmm7, ymmword ptr [rdx + 32]
+	VCVTPS2PD    0x40(DX), Z8        // <--                                  // vcvtps2pd	zmm8, ymmword ptr [rdx + 64]
+	VCVTPS2PD    0x60(DX), Z9        // <--                                  // vcvtps2pd	zmm9, ymmword ptr [rdx + 96]
+	WORD         $0xb70f; BYTE $0x06 // MOVZX 0(SI), AX                      // movzx	eax, word ptr [rsi]
+	VMOVD        AX, X10             // <--                                  // vmovd	xmm10, eax
+	VCVTPH2PS    X10, X10            // <--                                  // vcvtph2ps	xmm10, xmm10
+	VCVTSS2SD    X10, X10, X10       // <--                                  // vcvtss2sd	xmm10, xmm10, xmm10
+	VMOVDQU      0x2(SI), X11        // <--                                  // vmovdqu	xmm11, xmmword ptr [rsi + 2]
+	VPSRLW       $0x4, X11, X12      // <--                                  // vpsrlw	xmm12, xmm11, 4
+	VPAND        X2, X12, X12        // <--                                  // vpand	xmm12, xmm12, xmm2
+	VPAND        X2, X11, X11        // <--                                  // vpand	xmm11, xmm11, xmm2
+	VPSHUFB      X11, X3, X13        // <--                                  // vpshufb	xmm13, xmm3, xmm11
+	VPSHUFB      X12, X3, X14        // <--                                  // vpshufb	xmm14, xmm3, xmm12
+	VPADDB       X13, X14, X13       // <--                                  // vpaddb	xmm13, xmm14, xmm13
+	VPSADBW      X4, X13, X13        // <--                                  // vpsadbw	xmm13, xmm13, xmm4
+	VCVTDQ2PD    Y13, Z13            // <--                                  // vcvtdq2pd	zmm13, ymm13
+	VMULSD       X10, X10, X14       // <--                                  // vmulsd	xmm14, xmm10, xmm10
+	VBROADCASTSD X14, Z14            // <--                                  // vbroadcastsd	zmm14, xmm14
+	VFMADD231PD  Z14, Z13, Z1        // <--                                  // vfmadd231pd	zmm1, zmm13, zmm14
+	VPADDB       X5, X11, X11        // <--                                  // vpaddb	xmm11, xmm11, xmm5
+	VPADDB       X5, X12, X12        // <--                                  // vpaddb	xmm12, xmm12, xmm5
+	VPMOVSXBD    X11, Y13            // <--                                  // vpmovsxbd	ymm13, xmm11
+	VCVTDQ2PD    Y13, Z13            // <--                                  // vcvtdq2pd	zmm13, ymm13
+	VPSHUFD      $0xee, X11, X11     // <--                                  // vpshufd	xmm11, xmm11, 238
+	VPMOVSXBD    X11, Y11            // <--                                  // vpmovsxbd	ymm11, xmm11
+	VCVTDQ2PD    Y11, Z11            // <--                                  // vcvtdq2pd	zmm11, ymm11
+	VMULPD       Z11, Z7, Z7         // <--                                  // vmulpd	zmm7, zmm7, zmm11
+	VFMADD231PD  Z13, Z6, Z7         // <--                                  // vfmadd231pd	zmm7, zmm6, zmm13
+	VPMOVSXBD    X12, Y6             // <--                                  // vpmovsxbd	ymm6, xmm12
+	VCVTDQ2PD    Y6, Z6              // <--                                  // vcvtdq2pd	zmm6, ymm6
+	VPSHUFD      $0xee, X12, X11     // <--                                  // vpshufd	xmm11, xmm12, 238
+	VPMOVSXBD    X11, Y11            // <--                                  // vpmovsxbd	ymm11, xmm11
+	VCVTDQ2PD    Y11, Z11            // <--                                  // vcvtdq2pd	zmm11, ymm11
+	VMULPD       Z11, Z9, Z9         // <--                                  // vmulpd	zmm9, zmm9, zmm11
+	VFMADD231PD  Z6, Z8, Z9          // <--                                  // vfmadd231pd	zmm9, zmm8, zmm6
+	VADDPD       Z9, Z7, Z6          // <--                                  // vaddpd	zmm6, zmm7, zmm9
+	VBROADCASTSD X10, Z7             // <--                                  // vbroadcastsd	zmm7, xmm10
+	VFMADD231PD  Z7, Z6, Z0          // <--                                  // vfmadd231pd	zmm0, zmm6, zmm7
+	ADDQ         $0x12, SI           // <--                                  // add	rsi, 18
+	SUBQ         $-0x80, DX          // <--                                  // sub	rdx, -128
+	DECQ         CX                  // <--                                  // dec	rcx
+	JNE          LBB2_7              // <--                                  // jne	.LBB2_7
+	JMP          LBB2_82             // <--                                  // jmp	.LBB2_82
+
+LBB2_8:
+	CMPL   R9, $0x3   // <--                                  // cmp	r9d, 3
+	JG     LBB2_21    // <--                                  // jg	.LBB2_21
+	CMPL   R9, $0x1   // <--                                  // cmp	r9d, 1
+	JG     LBB2_32    // <--                                  // jg	.LBB2_32
+	TESTL  R9, R9     // <--                                  // test	r9d, r9d
+	JE     LBB2_50    // <--                                  // je	.LBB2_50
+	CMPL   R9, $0x1   // <--                                  // cmp	r9d, 1
+	JNE    LBB2_76    // <--                                  // jne	.LBB2_76
+	TESTQ  CX, CX     // <--                                  // test	rcx, rcx
+	JLE    LBB2_81    // <--                                  // jle	.LBB2_81
+	VXORPS X0, X0, X0 // <--                                  // vxorps	xmm0, xmm0, xmm0
+	VXORPD X1, X1, X1 // <--                                  // vxorpd	xmm1, xmm1, xmm1
+
+LBB2_14:
+	VCVTPS2PD    0(DX), Z2           // <--                                  // vcvtps2pd	zmm2, ymmword ptr [rdx]
+	VCVTPS2PD    0x20(DX), Z3        // <--                                  // vcvtps2pd	zmm3, ymmword ptr [rdx + 32]
+	VCVTPS2PD    0x40(DX), Z4        // <--                                  // vcvtps2pd	zmm4, ymmword ptr [rdx + 64]
+	VCVTPS2PD    0x60(DX), Z5        // <--                                  // vcvtps2pd	zmm5, ymmword ptr [rdx + 96]
+	WORD         $0xb70f; BYTE $0x06 // MOVZX 0(SI), AX                      // movzx	eax, word ptr [rsi]
+	VMOVD        AX, X6              // <--                                  // vmovd	xmm6, eax
+	VCVTPH2PS    X6, X6              // <--                                  // vcvtph2ps	xmm6, xmm6
+	VPMOVSXBD    0x2(SI), Y7         // <--                                  // vpmovsxbd	ymm7, qword ptr [rsi + 2]
+	VCVTDQ2PD    Y7, Z7              // <--                                  // vcvtdq2pd	zmm7, ymm7
+	VPMOVSXBD    0xa(SI), Y8         // <--                                  // vpmovsxbd	ymm8, qword ptr [rsi + 10]
+	VCVTDQ2PD    Y8, Z8              // <--                                  // vcvtdq2pd	zmm8, ymm8
+	VPMOVSXBD    0x12(SI), Y9        // <--                                  // vpmovsxbd	ymm9, qword ptr [rsi + 18]
+	VCVTDQ2PD    Y9, Z9              // <--                                  // vcvtdq2pd	zmm9, ymm9
+	VPMOVSXBD    0x1a(SI), Y10       // <--                                  // vpmovsxbd	ymm10, qword ptr [rsi + 26]
+	VCVTSS2SD    X6, X6, X6          // <--                                  // vcvtss2sd	xmm6, xmm6, xmm6
+	VCVTDQ2PD    Y10, Z10            // <--                                  // vcvtdq2pd	zmm10, ymm10
+	VMULPD       Z10, Z10, Z11       // <--                                  // vmulpd	zmm11, zmm10, zmm10
+	VFMADD231PD  Z9, Z9, Z11         // <--                                  // vfmadd231pd	zmm11, zmm9, zmm9
+	VFMADD231PD  Z8, Z8, Z11         // <--                                  // vfmadd231pd	zmm11, zmm8, zmm8
+	VFMADD231PD  Z7, Z7, Z11         // <--                                  // vfmadd231pd	zmm11, zmm7, zmm7
+	VMULSD       X6, X6, X12         // <--                                  // vmulsd	xmm12, xmm6, xmm6
+	VBROADCASTSD X12, Z12            // <--                                  // vbroadcastsd	zmm12, xmm12
+	VFMADD231PD  Z12, Z11, Z1        // <--                                  // vfmadd231pd	zmm1, zmm11, zmm12
+	VMULPD       Z8, Z3, Z3          // <--                                  // vmulpd	zmm3, zmm3, zmm8
+	VFMADD231PD  Z2, Z7, Z3          // <--                                  // vfmadd231pd	zmm3, zmm7, zmm2
+	VMULPD       Z10, Z5, Z2         // <--                                  // vmulpd	zmm2, zmm5, zmm10
+	VFMADD231PD  Z4, Z9, Z2          // <--                                  // vfmadd231pd	zmm2, zmm9, zmm4
+	VADDPD       Z2, Z3, Z2          // <--                                  // vaddpd	zmm2, zmm3, zmm2
+	VBROADCASTSD X6, Z3              // <--                                  // vbroadcastsd	zmm3, xmm6
+	VFMADD231PD  Z3, Z2, Z0          // <--                                  // vfmadd231pd	zmm0, zmm2, zmm3
+	ADDQ         $0x22, SI           // <--                                  // add	rsi, 34
+	SUBQ         $-0x80, DX          // <--                                  // sub	rdx, -128
+	DECQ         CX                  // <--                                  // dec	rcx
+	JNE          LBB2_14             // <--                                  // jne	.LBB2_14
+	JMP          LBB2_82             // <--                                  // jmp	.LBB2_82
+
+LBB2_15:
+	CMPL         R9, $0x6           // <--                                  // cmp	r9d, 6
+	JG           LBB2_37            // <--                                  // jg	.LBB2_37
+	CMPL         R9, $0x4           // <--                                  // cmp	r9d, 4
+	JE           LBB2_53            // <--                                  // je	.LBB2_53
+	CMPL         R9, $0x5           // <--                                  // cmp	r9d, 5
+	JNE          LBB2_73            // <--                                  // jne	.LBB2_73
+	TESTQ        CX, CX             // <--                                  // test	rcx, rcx
+	JLE          LBB2_87            // <--                                  // jle	.LBB2_87
+	ADDQ         $0x2, SI           // <--                                  // add	rsi, 2
+	VXORPS       X0, X0, X0         // <--                                  // vxorps	xmm0, xmm0, xmm0
+	VPBROADCASTB LCPI2_9<>(SB), Y1  // <--                                  // vpbroadcastb	ymm1, byte ptr [rip + .LCPI2_9]
+	VPBROADCASTB LCPI2_10<>(SB), Y2 // <--                                  // vpbroadcastb	ymm2, byte ptr [rip + .LCPI2_10]
+	VPBROADCASTW LCPI2_11<>(SB), Y3 // <--                                  // vpbroadcastw	ymm3, word ptr [rip + .LCPI2_11]
+
+LBB2_20:
+	VPMOVZXBW    0(SI), Y4    // <--                                  // vpmovzxbw	ymm4, xmmword ptr [rsi]
+	VPSLLW       $0x4, Y4, Y5 // <--                                  // vpsllw	ymm5, ymm4, 4
+	VPOR         Y4, Y5, Y4   // <--                                  // vpor	ymm4, ymm5, ymm4
+	VPAND        Y1, Y4, Y4   // <--                                  // vpand	ymm4, ymm4, ymm1
+	VPADDB       Y2, Y4, Y4   // <--                                  // vpaddb	ymm4, ymm4, ymm2
+	LONG         $0xfe46b70f  // MOVZX -0x2(SI), AX                   // movzx	eax, word ptr [rsi - 2]
+	VMOVD        AX, X5       // <--                                  // vmovd	xmm5, eax
+	VCVTPH2PS    X5, X5       // <--                                  // vcvtph2ps	xmm5, xmm5
+	VMULSS       X5, X5, X5   // <--                                  // vmulss	xmm5, xmm5, xmm5
+	VCVTSS2SD    X5, X5, X5   // <--                                  // vcvtss2sd	xmm5, xmm5, xmm5
+	VPABSB       Y4, Y6       // <--                                  // vpabsb	ymm6, ymm4
+	VPSIGNB      Y4, Y4, Y4   // <--                                  // vpsignb	ymm4, ymm4, ymm4
+	VPMADDUBSW   Y4, Y6, Y4   // <--                                  // vpmaddubsw	ymm4, ymm6, ymm4
+	VPMADDWD     Y3, Y4, Y4   // <--                                  // vpmaddwd	ymm4, ymm4, ymm3
+	VCVTDQ2PD    Y4, Z4       // <--                                  // vcvtdq2pd	zmm4, ymm4
+	VBROADCASTSD X5, Z5       // <--                                  // vbroadcastsd	zmm5, xmm5
+	VFMADD231PD  Z4, Z5, Z0   // <--                                  // vfmadd231pd	zmm0, zmm5, zmm4
+	ADDQ         $0x12, SI    // <--                                  // add	rsi, 18
+	DECQ         CX           // <--                                  // dec	rcx
+	JNE          LBB2_20      // <--                                  // jne	.LBB2_20
+	JMP          LBB2_88      // <--                                  // jmp	.LBB2_88
+
+LBB2_21:
+	CMPL   R9, $0x6   // <--                                  // cmp	r9d, 6
+	JG     LBB2_42    // <--                                  // jg	.LBB2_42
+	CMPL   R9, $0x4   // <--                                  // cmp	r9d, 4
+	JE     LBB2_56    // <--                                  // je	.LBB2_56
+	CMPL   R9, $0x5   // <--                                  // cmp	r9d, 5
+	JNE    LBB2_76    // <--                                  // jne	.LBB2_76
+	TESTQ  CX, CX     // <--                                  // test	rcx, rcx
+	JLE    LBB2_87    // <--                                  // jle	.LBB2_87
+	ADDQ   $0x2, SI   // <--                                  // add	rsi, 2
+	VXORPS X0, X0, X0 // <--                                  // vxorps	xmm0, xmm0, xmm0
+
+LBB2_26:
+	VPMOVSXBW     0(SI), Z1    // <--                                  // vpmovsxbw	zmm1, ymmword ptr [rsi]
+	LONG          $0xfe46b70f  // MOVZX -0x2(SI), AX                   // movzx	eax, word ptr [rsi - 2]
+	VMOVD         AX, X2       // <--                                  // vmovd	xmm2, eax
+	VCVTPH2PS     X2, X2       // <--                                  // vcvtph2ps	xmm2, xmm2
+	VMULSS        X2, X2, X2   // <--                                  // vmulss	xmm2, xmm2, xmm2
+	VCVTSS2SD     X2, X2, X2   // <--                                  // vcvtss2sd	xmm2, xmm2, xmm2
+	VPMADDWD      Z1, Z1, Z1   // <--                                  // vpmaddwd	zmm1, zmm1, zmm1
+	VEXTRACTI64X4 $0x1, Z1, Y3 // <--                                  // vextracti64x4	ymm3, zmm1, 1
+	VPADDD        Y3, Y1, Y1   // <--                                  // vpaddd	ymm1, ymm1, ymm3
+	VCVTDQ2PD     Y1, Z1       // <--                                  // vcvtdq2pd	zmm1, ymm1
+	VBROADCASTSD  X2, Z2       // <--                                  // vbroadcastsd	zmm2, xmm2
+	VFMADD231PD   Z1, Z2, Z0   // <--                                  // vfmadd231pd	zmm0, zmm2, zmm1
+	ADDQ          $0x22, SI    // <--                                  // add	rsi, 34
+	DECQ          CX           // <--                                  // dec	rcx
+	JNE           LBB2_26      // <--                                  // jne	.LBB2_26
+	JMP           LBB2_88      // <--                                  // jmp	.LBB2_88
+
+LBB2_27:
+	CMPL         R9, $0x2           // <--                                  // cmp	r9d, 2
+	JE           LBB2_59            // <--                                  // je	.LBB2_59
+	CMPL         R9, $0x3           // <--                                  // cmp	r9d, 3
+	JNE          LBB2_73            // <--                                  // jne	.LBB2_73
+	VXORPS       X0, X0, X0         // <--                                  // vxorps	xmm0, xmm0, xmm0
+	TESTQ        CX, CX             // <--                                  // test	rcx, rcx
+	JLE          LBB2_91            // <--                                  // jle	.LBB2_91
+	MOVL         $0x2, AX           // <--                                  // mov	eax, 2
+	VPBROADCASTB LCPI2_9<>(SB), Y1  // <--                                  // vpbroadcastb	ymm1, byte ptr [rip + .LCPI2_9]
+	VPBROADCASTB LCPI2_10<>(SB), Y2 // <--                                  // vpbroadcastb	ymm2, byte ptr [rip + .LCPI2_10]
+	VPBROADCASTW LCPI2_11<>(SB), Y3 // <--                                  // vpbroadcastw	ymm3, word ptr [rip + .LCPI2_11]
+
+LBB2_31:
+	VPMOVZXBW    0(SI)(AX*1), Y4           // <--                                  // vpmovzxbw	ymm4, xmmword ptr [rsi + rax]
+	VPSLLW       $0x4, Y4, Y5              // <--                                  // vpsllw	ymm5, ymm4, 4
+	VPOR         Y4, Y5, Y4                // <--                                  // vpor	ymm4, ymm5, ymm4
+	VPAND        Y1, Y4, Y4                // <--                                  // vpand	ymm4, ymm4, ymm1
+	VPADDB       Y2, Y4, Y4                // <--                                  // vpaddb	ymm4, ymm4, ymm2
+	LONG         $0x44b70f44; WORD $0xfe06 // MOVZX -0x2(SI)(AX*1), R8             // movzx	r8d, word ptr [rsi + rax - 2]
+	VMOVD        R8, X5                    // <--                                  // vmovd	xmm5, r8d
+	VPMOVZXBW    0(DX)(AX*1), Y6           // <--                                  // vpmovzxbw	ymm6, xmmword ptr [rdx + rax]
+	VCVTPH2PS    X5, X5                    // <--                                  // vcvtph2ps	xmm5, xmm5
+	VPSLLW       $0x4, Y6, Y7              // <--                                  // vpsllw	ymm7, ymm6, 4
+	VPOR         Y6, Y7, Y6                // <--                                  // vpor	ymm6, ymm7, ymm6
+	VPAND        Y1, Y6, Y6                // <--                                  // vpand	ymm6, ymm6, ymm1
+	VPADDB       Y2, Y6, Y6                // <--                                  // vpaddb	ymm6, ymm6, ymm2
+	LONG         $0x44b70f44; WORD $0xfe02 // MOVZX -0x2(DX)(AX*1), R8             // movzx	r8d, word ptr [rdx + rax - 2]
+	VMOVD        R8, X7                    // <--                                  // vmovd	xmm7, r8d
+	VCVTPH2PS    X7, X7                    // <--                                  // vcvtph2ps	xmm7, xmm7
+	VMULSS       X7, X5, X5                // <--                                  // vmulss	xmm5, xmm5, xmm7
+	VCVTSS2SD    X5, X5, X5                // <--                                  // vcvtss2sd	xmm5, xmm5, xmm5
+	VPABSB       Y4, Y7                    // <--                                  // vpabsb	ymm7, ymm4
+	VPSIGNB      Y4, Y6, Y4                // <--                                  // vpsignb	ymm4, ymm6, ymm4
+	VPMADDUBSW   Y4, Y7, Y4                // <--                                  // vpmaddubsw	ymm4, ymm7, ymm4
+	VPMADDWD     Y3, Y4, Y4                // <--                                  // vpmaddwd	ymm4, ymm4, ymm3
+	VCVTDQ2PD    Y4, Z4                    // <--                                  // vcvtdq2pd	zmm4, ymm4
+	VBROADCASTSD X5, Z5                    // <--                                  // vbroadcastsd	zmm5, xmm5
+	VFMADD231PD  Z4, Z5, Z0                // <--                                  // vfmadd231pd	zmm0, zmm5, zmm4
+	ADDQ         $0x12, AX                 // <--                                  // add	rax, 18
+	DECQ         CX                        // <--                                  // dec	rcx
+	JNE          LBB2_31                   // <--                                  // jne	.LBB2_31
+	JMP          LBB2_91                   // <--                                  // jmp	.LBB2_91
+
+LBB2_32:
+	CMPL   R9, $0x2   // <--                                  // cmp	r9d, 2
+	JE     LBB2_62    // <--                                  // je	.LBB2_62
+	CMPL   R9, $0x3   // <--                                  // cmp	r9d, 3
+	JNE    LBB2_76    // <--                                  // jne	.LBB2_76
+	VXORPS X0, X0, X0 // <--                                  // vxorps	xmm0, xmm0, xmm0
+	TESTQ  CX, CX     // <--                                  // test	rcx, rcx
+	JLE    LBB2_91    // <--                                  // jle	.LBB2_91
+	MOVL   $0x2, AX   // <--                                  // mov	eax, 2
+
+LBB2_36:
+	VPMOVSXBW     0(SI)(AX*1), Z1           // <--                                  // vpmovsxbw	zmm1, ymmword ptr [rsi + rax]
+	LONG          $0x44b70f44; WORD $0xfe06 // MOVZX -0x2(SI)(AX*1), R8             // movzx	r8d, word ptr [rsi + rax - 2]
+	VMOVD         R8, X2                    // <--                                  // vmovd	xmm2, r8d
+	VCVTPH2PS     X2, X2                    // <--                                  // vcvtph2ps	xmm2, xmm2
+	VPMOVSXBW     0(DX)(AX*1), Z3           // <--                                  // vpmovsxbw	zmm3, ymmword ptr [rdx + rax]
+	VPMADDWD      Z3, Z1, Z1                // <--                                  // vpmaddwd	zmm1, zmm1, zmm3
+	LONG          $0x44b70f44; WORD $0xfe02 // MOVZX -0x2(DX)(AX*1), R8             // movzx	r8d, word ptr [rdx + rax - 2]
+	VMOVD         R8, X3                    // <--                                  // vmovd	xmm3, r8d
+	VCVTPH2PS     X3, X3                    // <--                                  // vcvtph2ps	xmm3, xmm3
+	VMULSS        X3, X2, X2                // <--                                  // vmulss	xmm2, xmm2, xmm3
+	VCVTSS2SD     X2, X2, X2                // <--                                  // vcvtss2sd	xmm2, xmm2, xmm2
+	VEXTRACTI64X4 $0x1, Z1, Y3              // <--                                  // vextracti64x4	ymm3, zmm1, 1
+	VPADDD        Y3, Y1, Y1                // <--                                  // vpaddd	ymm1, ymm1, ymm3
+	VCVTDQ2PD     Y1, Z1                    // <--                                  // vcvtdq2pd	zmm1, ymm1
+	VBROADCASTSD  X2, Z2                    // <--                                  // vbroadcastsd	zmm2, xmm2
+	VFMADD231PD   Z1, Z2, Z0                // <--                                  // vfmadd231pd	zmm0, zmm2, zmm1
+	ADDQ          $0x22, AX                 // <--                                  // add	rax, 34
+	DECQ          CX                        // <--                                  // dec	rcx
+	JNE           LBB2_36                   // <--                                  // jne	.LBB2_36
+	JMP           LBB2_91                   // <--                                  // jmp	.LBB2_91
+
+LBB2_37:
+	CMPL         R9, $0x7           // <--                                  // cmp	r9d, 7
+	JE           LBB2_65            // <--                                  // je	.LBB2_65
+	CMPL         R9, $0x8           // <--                                  // cmp	r9d, 8
+	JNE          LBB2_73            // <--                                  // jne	.LBB2_73
+	TESTQ        CX, CX             // <--                                  // test	rcx, rcx
+	JLE          LBB2_90            // <--                                  // jle	.LBB2_90
+	ADDQ         $0x2, SI           // <--                                  // add	rsi, 2
+	ADDQ         $0x2, DX           // <--                                  // add	rdx, 2
+	VXORPS       X0, X0, X0         // <--                                  // vxorps	xmm0, xmm0, xmm0
+	VPBROADCASTB LCPI2_9<>(SB), Y1  // <--                                  // vpbroadcastb	ymm1, byte ptr [rip + .LCPI2_9]
+	VPBROADCASTB LCPI2_10<>(SB), Y2 // <--                                  // vpbroadcastb	ymm2, byte ptr [rip + .LCPI2_10]
+
+LBB2_41:
+	VMOVDQU       0(SI), X3        // <--                                  // vmovdqu	xmm3, xmmword ptr [rsi]
+	VPSRLW        $0x4, X3, X4     // <--                                  // vpsrlw	xmm4, xmm3, 4
+	VINSERTI128   $0x1, X4, Y3, Y3 // <--                                  // vinserti128	ymm3, ymm3, xmm4, 1
+	VPAND         Y1, Y3, Y3       // <--                                  // vpand	ymm3, ymm3, ymm1
+	VPADDB        Y2, Y3, Y3       // <--                                  // vpaddb	ymm3, ymm3, ymm2
+	LONG          $0xfe46b70f      // MOVZX -0x2(SI), AX                   // movzx	eax, word ptr [rsi - 2]
+	VMOVD         AX, X4           // <--                                  // vmovd	xmm4, eax
+	VCVTPH2PS     X4, X4           // <--                                  // vcvtph2ps	xmm4, xmm4
+	VPMOVSXBW     0(DX), Z5        // <--                                  // vpmovsxbw	zmm5, ymmword ptr [rdx]
+	LONG          $0xfe42b70f      // MOVZX -0x2(DX), AX                   // movzx	eax, word ptr [rdx - 2]
+	VMOVD         AX, X6           // <--                                  // vmovd	xmm6, eax
+	VCVTPH2PS     X6, X6           // <--                                  // vcvtph2ps	xmm6, xmm6
+	VMULSS        X6, X4, X4       // <--                                  // vmulss	xmm4, xmm4, xmm6
+	VCVTSS2SD     X4, X4, X4       // <--                                  // vcvtss2sd	xmm4, xmm4, xmm4
+	VBROADCASTSD  X4, Z4           // <--                                  // vbroadcastsd	zmm4, xmm4
+	VPMOVSXBW     Y3, Z3           // <--                                  // vpmovsxbw	zmm3, ymm3
+	VPMADDWD      Z5, Z3, Z3       // <--                                  // vpmaddwd	zmm3, zmm3, zmm5
+	VEXTRACTI64X4 $0x1, Z3, Y5     // <--                                  // vextracti64x4	ymm5, zmm3, 1
+	VPADDD        Y5, Y3, Y3       // <--                                  // vpaddd	ymm3, ymm3, ymm5
+	VCVTDQ2PD     Y3, Z3           // <--                                  // vcvtdq2pd	zmm3, ymm3
+	VFMADD231PD   Z3, Z4, Z0       // <--                                  // vfmadd231pd	zmm0, zmm4, zmm3
+	ADDQ          $0x12, SI        // <--                                  // add	rsi, 18
+	ADDQ          $0x22, DX        // <--                                  // add	rdx, 34
+	DECQ          CX               // <--                                  // dec	rcx
+	JNE           LBB2_41          // <--                                  // jne	.LBB2_41
+	JMP           LBB2_91          // <--                                  // jmp	.LBB2_91
+
+LBB2_42:
+	CMPL         R9, $0x7           // <--                                  // cmp	r9d, 7
+	JE           LBB2_68            // <--                                  // je	.LBB2_68
+	CMPL         R9, $0x8           // <--                                  // cmp	r9d, 8
+	JNE          LBB2_76            // <--                                  // jne	.LBB2_76
+	TESTQ        CX, CX             // <--                                  // test	rcx, rcx
+	JLE          LBB2_90            // <--                                  // jle	.LBB2_90
+	ADDQ         $0x2, SI           // <--                                  // add	rsi, 2
+	ADDQ         $0x2, DX           // <--                                  // add	rdx, 2
+	VXORPS       X0, X0, X0         // <--                                  // vxorps	xmm0, xmm0, xmm0
+	VPBROADCASTB LCPI2_9<>(SB), Y1  // <--                                  // vpbroadcastb	ymm1, byte ptr [rip + .LCPI2_9]
+	VPBROADCASTB LCPI2_10<>(SB), Y2 // <--                                  // vpbroadcastb	ymm2, byte ptr [rip + .LCPI2_10]
+
+LBB2_46:
+	VMOVDQU       0(SI), X3        // <--                                  // vmovdqu	xmm3, xmmword ptr [rsi]
+	VPSRLW        $0x4, X3, X4     // <--                                  // vpsrlw	xmm4, xmm3, 4
+	VINSERTI128   $0x1, X4, Y3, Y3 // <--                                  // vinserti128	ymm3, ymm3, xmm4, 1
+	VPAND         Y1, Y3, Y3       // <--                                  // vpand	ymm3, ymm3, ymm1
+	VPADDB        Y2, Y3, Y3       // <--                                  // vpaddb	ymm3, ymm3, ymm2
+	LONG          $0xfe46b70f      // MOVZX -0x2(SI), AX                   // movzx	eax, word ptr [rsi - 2]
+	VMOVD         AX, X4           // <--                                  // vmovd	xmm4, eax
+	VCVTPH2PS     X4, X4           // <--                                  // vcvtph2ps	xmm4, xmm4
+	VPMOVSXBW     0(DX), Z5        // <--                                  // vpmovsxbw	zmm5, ymmword ptr [rdx]
+	LONG          $0xfe42b70f      // MOVZX -0x2(DX), AX                   // movzx	eax, word ptr [rdx - 2]
+	VMOVD         AX, X6           // <--                                  // vmovd	xmm6, eax
+	VCVTPH2PS     X6, X6           // <--                                  // vcvtph2ps	xmm6, xmm6
+	VMULSS        X6, X4, X4       // <--                                  // vmulss	xmm4, xmm4, xmm6
+	VCVTSS2SD     X4, X4, X4       // <--                                  // vcvtss2sd	xmm4, xmm4, xmm4
+	VBROADCASTSD  X4, Z4           // <--                                  // vbroadcastsd	zmm4, xmm4
+	VPMOVSXBW     Y3, Z3           // <--                                  // vpmovsxbw	zmm3, ymm3
+	VPMADDWD      Z5, Z3, Z3       // <--                                  // vpmaddwd	zmm3, zmm3, zmm5
+	VEXTRACTI64X4 $0x1, Z3, Y5     // <--                                  // vextracti64x4	ymm5, zmm3, 1
+	VPADDD        Y5, Y3, Y3       // <--                                  // vpaddd	ymm3, ymm3, ymm5
+	VCVTDQ2PD     Y3, Z3           // <--                                  // vcvtdq2pd	zmm3, ymm3
+	VFMADD231PD   Z3, Z4, Z0       // <--                                  // vfmadd231pd	zmm0, zmm4, zmm3
+	ADDQ          $0x12, SI        // <--                                  // add	rsi, 18
+	ADDQ          $0x22, DX        // <--                                  // add	rdx, 34
+	DECQ          CX               // <--                                  // dec	rcx
+	JNE           LBB2_46          // <--                                  // jne	.LBB2_46
+	JMP           LBB2_91          // <--                                  // jmp	.LBB2_91
+
+LBB2_47:
+	VXORPS       X0, X0, X0        // <--                                  // vxorps	xmm0, xmm0, xmm0
+	TESTQ        CX, CX            // <--                                  // test	rcx, rcx
+	JLE          LBB2_52           // <--                                  // jle	.LBB2_52
+	VPBROADCASTD LCPI2_7<>(SB), Y1 // <--                                  // vpbroadcastd	ymm1, dword ptr [rip + .LCPI2_7]
+	VPBROADCASTD LCPI2_8<>(SB), Y2 // <--                                  // vpbroadcastd	ymm2, dword ptr [rip + .LCPI2_8]
+
+LBB2_49:
+	VCVTPS2PD    0(DX), Z3           // <--                                  // vcvtps2pd	zmm3, ymmword ptr [rdx]
+	VCVTPS2PD    0x20(DX), Z4        // <--                                  // vcvtps2pd	zmm4, ymmword ptr [rdx + 32]
+	VCVTPS2PD    0x40(DX), Z5        // <--                                  // vcvtps2pd	zmm5, ymmword ptr [rdx + 64]
+	VCVTPS2PD    0x60(DX), Z6        // <--                                  // vcvtps2pd	zmm6, ymmword ptr [rdx + 96]
+	WORD         $0xb70f; BYTE $0x06 // MOVZX 0(SI), AX                      // movzx	eax, word ptr [rsi]
+	VMOVD        AX, X7              // <--                                  // vmovd	xmm7, eax
+	VCVTPH2PS    X7, X7              // <--                                  // vcvtph2ps	xmm7, xmm7
+	VCVTSS2SD    X7, X7, X7          // <--                                  // vcvtss2sd	xmm7, xmm7, xmm7
+	VPMOVZXBD    0x2(SI), Y8         // <--                                  // vpmovzxbd	ymm8, qword ptr [rsi + 2]
+	VPMOVZXBD    0xa(SI), Y9         // <--                                  // vpmovzxbd	ymm9, qword ptr [rsi + 10]
+	VPAND        Y1, Y8, Y10         // <--                                  // vpand	ymm10, ymm8, ymm1
+	VPADDD       Y2, Y10, Y10        // <--                                  // vpaddd	ymm10, ymm10, ymm2
+	VCVTDQ2PD    Y10, Z10            // <--                                  // vcvtdq2pd	zmm10, ymm10
+	VPAND        Y1, Y9, Y11         // <--                                  // vpand	ymm11, ymm9, ymm1
+	VPADDD       Y2, Y11, Y11        // <--                                  // vpaddd	ymm11, ymm11, ymm2
+	VCVTDQ2PD    Y11, Z11            // <--                                  // vcvtdq2pd	zmm11, ymm11
+	VMULPD       Z11, Z4, Z4         // <--                                  // vmulpd	zmm4, zmm4, zmm11
+	VFMADD231PD  Z10, Z3, Z4         // <--                                  // vfmadd231pd	zmm4, zmm3, zmm10
+	VPSRLD       $0x4, Y8, Y3        // <--                                  // vpsrld	ymm3, ymm8, 4
+	VPADDD       Y2, Y3, Y3          // <--                                  // vpaddd	ymm3, ymm3, ymm2
+	VCVTDQ2PD    Y3, Z3              // <--                                  // vcvtdq2pd	zmm3, ymm3
+	VPSRLD       $0x4, Y9, Y8        // <--                                  // vpsrld	ymm8, ymm9, 4
+	VPADDD       Y2, Y8, Y8          // <--                                  // vpaddd	ymm8, ymm8, ymm2
+	VCVTDQ2PD    Y8, Z8              // <--                                  // vcvtdq2pd	zmm8, ymm8
+	VMULPD       Z8, Z6, Z6          // <--                                  // vmulpd	zmm6, zmm6, zmm8
+	VFMADD231PD  Z3, Z5, Z6          // <--                                  // vfmadd231pd	zmm6, zmm5, zmm3
+	VADDPD       Z6, Z4, Z3          // <--                                  // vaddpd	zmm3, zmm4, zmm6
+	VBROADCASTSD X7, Z4              // <--                                  // vbroadcastsd	zmm4, xmm7
+	VFMADD231PD  Z4, Z3, Z0          // <--                                  // vfmadd231pd	zmm0, zmm3, zmm4
+	ADDQ         $0x12, SI           // <--                                  // add	rsi, 18
+	SUBQ         $-0x80, DX          // <--                                  // sub	rdx, -128
+	DECQ         CX                  // <--                                  // dec	rcx
+	JNE          LBB2_49             // <--                                  // jne	.LBB2_49
+	JMP          LBB2_52             // <--                                  // jmp	.LBB2_52
+
+LBB2_50:
+	VXORPS X0, X0, X0 // <--                                  // vxorps	xmm0, xmm0, xmm0
+	TESTQ  CX, CX     // <--                                  // test	rcx, rcx
+	JLE    LBB2_52    // <--                                  // jle	.LBB2_52
+
+LBB2_51:
+	VCVTPS2PD    0(DX), Z1           // <--                                  // vcvtps2pd	zmm1, ymmword ptr [rdx]
+	VCVTPS2PD    0x20(DX), Z2        // <--                                  // vcvtps2pd	zmm2, ymmword ptr [rdx + 32]
+	VCVTPS2PD    0x40(DX), Z3        // <--                                  // vcvtps2pd	zmm3, ymmword ptr [rdx + 64]
+	VCVTPS2PD    0x60(DX), Z4        // <--                                  // vcvtps2pd	zmm4, ymmword ptr [rdx + 96]
+	WORD         $0xb70f; BYTE $0x06 // MOVZX 0(SI), AX                      // movzx	eax, word ptr [rsi]
+	VMOVD        AX, X5              // <--                                  // vmovd	xmm5, eax
+	VCVTPH2PS    X5, X5              // <--                                  // vcvtph2ps	xmm5, xmm5
+	VCVTSS2SD    X5, X5, X5          // <--                                  // vcvtss2sd	xmm5, xmm5, xmm5
+	VPMOVSXBD    0x2(SI), Y6         // <--                                  // vpmovsxbd	ymm6, qword ptr [rsi + 2]
+	VCVTDQ2PD    Y6, Z6              // <--                                  // vcvtdq2pd	zmm6, ymm6
+	VPMOVSXBD    0xa(SI), Y7         // <--                                  // vpmovsxbd	ymm7, qword ptr [rsi + 10]
+	VCVTDQ2PD    Y7, Z7              // <--                                  // vcvtdq2pd	zmm7, ymm7
+	VMULPD       Z7, Z2, Z2          // <--                                  // vmulpd	zmm2, zmm2, zmm7
+	VFMADD231PD  Z6, Z1, Z2          // <--                                  // vfmadd231pd	zmm2, zmm1, zmm6
+	VPMOVSXBD    0x12(SI), Y1        // <--                                  // vpmovsxbd	ymm1, qword ptr [rsi + 18]
+	VCVTDQ2PD    Y1, Z1              // <--                                  // vcvtdq2pd	zmm1, ymm1
+	VPMOVSXBD    0x1a(SI), Y6        // <--                                  // vpmovsxbd	ymm6, qword ptr [rsi + 26]
+	VCVTDQ2PD    Y6, Z6              // <--                                  // vcvtdq2pd	zmm6, ymm6
+	VMULPD       Z6, Z4, Z4          // <--                                  // vmulpd	zmm4, zmm4, zmm6
+	VFMADD231PD  Z1, Z3, Z4          // <--                                  // vfmadd231pd	zmm4, zmm3, zmm1
+	VADDPD       Z4, Z2, Z1          // <--                                  // vaddpd	zmm1, zmm2, zmm4
+	VBROADCASTSD X5, Z2              // <--                                  // vbroadcastsd	zmm2, xmm5
+	VFMADD231PD  Z2, Z1, Z0          // <--                                  // vfmadd231pd	zmm0, zmm1, zmm2
+	ADDQ         $0x22, SI           // <--                                  // add	rsi, 34
+	SUBQ         $-0x80, DX          // <--                                  // sub	rdx, -128
+	DECQ         CX                  // <--                                  // dec	rcx
+	JNE          LBB2_51             // <--                                  // jne	.LBB2_51
+
+LBB2_52:
+	VEXTRACTF64X4 $0x1, Z0, Y1     // <--                                  // vextractf64x4	ymm1, zmm0, 1
+	VADDPD        Y1, Y0, Y0       // <--                                  // vaddpd	ymm0, ymm0, ymm1
+	VEXTRACTF128  $0x1, Y0, X1     // <--                                  // vextractf128	xmm1, ymm0, 1
+	VADDPD        X1, X0, X0       // <--                                  // vaddpd	xmm0, xmm0, xmm1
+	VSHUFPD       $0x1, X0, X0, X1 // <--                                  // vshufpd	xmm1, xmm0, xmm0, 1
+	VADDSD        X1, X0, X0       // <--                                  // vaddsd	xmm0, xmm0, xmm1
+	VMOVSD        X0, 0(DI)        // <--                                  // vmovsd	qword ptr [rdi], xmm0
+	NOP                            // (skipped)                            // mov	rsp, rbp
+	NOP                            // (skipped)                            // pop	rbp
+	VZEROUPPER                     // <--                                  // vzeroupper
+	RET                            // <--                                  // ret
+
+LBB2_53:
+	TESTQ        CX, CX             // <--                                  // test	rcx, rcx
+	JLE          LBB2_83            // <--                                  // jle	.LBB2_83
+	VXORPD       X1, X1, X1         // <--                                  // vxorpd	xmm1, xmm1, xmm1
+	MOVL         $0x2, AX           // <--                                  // mov	eax, 2
+	VPBROADCASTB LCPI2_9<>(SB), Y3  // <--                                  // vpbroadcastb	ymm3, byte ptr [rip + .LCPI2_9]
+	VPBROADCASTB LCPI2_10<>(SB), Y4 // <--                                  // vpbroadcastb	ymm4, byte ptr [rip + .LCPI2_10]
+	VPBROADCASTW LCPI2_11<>(SB), Y5 // <--                                  // vpbroadcastw	ymm5, word ptr [rip + .LCPI2_11]
+	VXORPD       X2, X2, X2         // <--                                  // vxorpd	xmm2, xmm2, xmm2
+	VXORPS       X0, X0, X0         // <--                                  // vxorps	xmm0, xmm0, xmm0
+
+LBB2_55:
+	VPMOVZXBW    0(SI)(AX*1), Y6           // <--                                  // vpmovzxbw	ymm6, xmmword ptr [rsi + rax]
+	VPSLLW       $0x4, Y6, Y7              // <--                                  // vpsllw	ymm7, ymm6, 4
+	VPOR         Y6, Y7, Y6                // <--                                  // vpor	ymm6, ymm7, ymm6
+	VPAND        Y3, Y6, Y6                // <--                                  // vpand	ymm6, ymm6, ymm3
+	VPADDB       Y4, Y6, Y6                // <--                                  // vpaddb	ymm6, ymm6, ymm4
+	LONG         $0x44b70f44; WORD $0xfe06 // MOVZX -0x2(SI)(AX*1), R8             // movzx	r8d, word ptr [rsi + rax - 2]
+	VMOVD        R8, X7                    // <--                                  // vmovd	xmm7, r8d
+	VCVTPH2PS    X7, X7                    // <--                                  // vcvtph2ps	xmm7, xmm7
+	VMULSS       X7, X7, X8                // <--                                  // vmulss	xmm8, xmm7, xmm7
+	VCVTSS2SD    X8, X8, X8                // <--                                  // vcvtss2sd	xmm8, xmm8, xmm8
+	VPABSB       Y6, Y9                    // <--                                  // vpabsb	ymm9, ymm6
+	VPSIGNB      Y6, Y6, Y10               // <--                                  // vpsignb	ymm10, ymm6, ymm6
+	VPMADDUBSW   Y10, Y9, Y10              // <--                                  // vpmaddubsw	ymm10, ymm9, ymm10
+	VPMADDWD     Y5, Y10, Y10              // <--                                  // vpmaddwd	ymm10, ymm10, ymm5
+	VCVTDQ2PD    Y10, Z10                  // <--                                  // vcvtdq2pd	zmm10, ymm10
+	VBROADCASTSD X8, Z8                    // <--                                  // vbroadcastsd	zmm8, xmm8
+	VFMADD231PD  Z10, Z8, Z2               // <--                                  // vfmadd231pd	zmm2, zmm8, zmm10
+	VPMOVZXBW    0(DX)(AX*1), Y8           // <--                                  // vpmovzxbw	ymm8, xmmword ptr [rdx + rax]
+	VPSLLW       $0x4, Y8, Y10             // <--                                  // vpsllw	ymm10, ymm8, 4
+	VPOR         Y8, Y10, Y8               // <--                                  // vpor	ymm8, ymm10, ymm8
+	VPAND        Y3, Y8, Y8                // <--                                  // vpand	ymm8, ymm8, ymm3
+	VPADDB       Y4, Y8, Y8                // <--                                  // vpaddb	ymm8, ymm8, ymm4
+	LONG         $0x44b70f44; WORD $0xfe02 // MOVZX -0x2(DX)(AX*1), R8             // movzx	r8d, word ptr [rdx + rax - 2]
+	VMOVD        R8, X10                   // <--                                  // vmovd	xmm10, r8d
+	VCVTPH2PS    X10, X10                  // <--                                  // vcvtph2ps	xmm10, xmm10
+	VMULSS       X7, X10, X7               // <--                                  // vmulss	xmm7, xmm10, xmm7
+	VCVTSS2SD    X7, X7, X7                // <--                                  // vcvtss2sd	xmm7, xmm7, xmm7
+	VBROADCASTSD X7, Z7                    // <--                                  // vbroadcastsd	zmm7, xmm7
+	VPSIGNB      Y6, Y8, Y6                // <--                                  // vpsignb	ymm6, ymm8, ymm6
+	VPMADDUBSW   Y6, Y9, Y6                // <--                                  // vpmaddubsw	ymm6, ymm9, ymm6
+	VPMADDWD     Y5, Y6, Y6                // <--                                  // vpmaddwd	ymm6, ymm6, ymm5
+	VCVTDQ2PD    Y6, Z6                    // <--                                  // vcvtdq2pd	zmm6, ymm6
+	VFMADD231PD  Z6, Z7, Z1                // <--                                  // vfmadd231pd	zmm1, zmm7, zmm6
+	VMULSS       X10, X10, X6              // <--                                  // vmulss	xmm6, xmm10, xmm10
+	VCVTSS2SD    X6, X6, X6                // <--                                  // vcvtss2sd	xmm6, xmm6, xmm6
+	VPABSB       Y8, Y7                    // <--                                  // vpabsb	ymm7, ymm8
+	VPSIGNB      Y8, Y8, Y8                // <--                                  // vpsignb	ymm8, ymm8, ymm8
+	VPMADDUBSW   Y8, Y7, Y7                // <--                                  // vpmaddubsw	ymm7, ymm7, ymm8
+	VPMADDWD     Y5, Y7, Y7                // <--                                  // vpmaddwd	ymm7, ymm7, ymm5
+	VCVTDQ2PD    Y7, Z7                    // <--                                  // vcvtdq2pd	zmm7, ymm7
+	VBROADCASTSD X6, Z6                    // <--                                  // vbroadcastsd	zmm6, xmm6
+	VFMADD231PD  Z7, Z6, Z0                // <--                                  // vfmadd231pd	zmm0, zmm6, zmm7
+	ADDQ         $0x12, AX                 // <--                                  // add	rax, 18
+	DECQ         CX                        // <--                                  // dec	rcx
+	JNE          LBB2_55                   // <--                                  // jne	.LBB2_55
+	JMP          LBB2_84                   // <--                                  // jmp	.LBB2_84
+
+LBB2_56:
+	TESTQ  CX, CX     // <--                                  // test	rcx, rcx
+	JLE    LBB2_71    // <--                                  // jle	.LBB2_71
+	VXORPD X2, X2, X2 // <--                                  // vxorpd	xmm2, xmm2, xmm2
+	MOVL   $0x2, AX   // <--                                  // mov	eax, 2
+	VXORPD X1, X1, X1 // <--                                  // vxorpd	xmm1, xmm1, xmm1
+	VXORPS X0, X0, X0 // <--                                  // vxorps	xmm0, xmm0, xmm0
+
+LBB2_58:
+	VPMOVSXBW     0(SI)(AX*1), Z3           // <--                                  // vpmovsxbw	zmm3, ymmword ptr [rsi + rax]
+	LONG          $0x44b70f44; WORD $0xfe06 // MOVZX -0x2(SI)(AX*1), R8             // movzx	r8d, word ptr [rsi + rax - 2]
+	VMOVD         R8, X4                    // <--                                  // vmovd	xmm4, r8d
+	VCVTPH2PS     X4, X4                    // <--                                  // vcvtph2ps	xmm4, xmm4
+	VMULSS        X4, X4, X5                // <--                                  // vmulss	xmm5, xmm4, xmm4
+	VCVTSS2SD     X5, X5, X5                // <--                                  // vcvtss2sd	xmm5, xmm5, xmm5
+	VBROADCASTSD  X5, Z5                    // <--                                  // vbroadcastsd	zmm5, xmm5
+	VPMADDWD      Z3, Z3, Z6                // <--                                  // vpmaddwd	zmm6, zmm3, zmm3
+	VEXTRACTI64X4 $0x1, Z6, Y7              // <--                                  // vextracti64x4	ymm7, zmm6, 1
+	VPADDD        Y7, Y6, Y6                // <--                                  // vpaddd	ymm6, ymm6, ymm7
+	VCVTDQ2PD     Y6, Z6                    // <--                                  // vcvtdq2pd	zmm6, ymm6
+	VPMOVSXBW     0(DX)(AX*1), Z7           // <--                                  // vpmovsxbw	zmm7, ymmword ptr [rdx + rax]
+	VFMADD231PD   Z6, Z5, Z1                // <--                                  // vfmadd231pd	zmm1, zmm5, zmm6
+	LONG          $0x44b70f44; WORD $0xfe02 // MOVZX -0x2(DX)(AX*1), R8             // movzx	r8d, word ptr [rdx + rax - 2]
+	VMOVD         R8, X5                    // <--                                  // vmovd	xmm5, r8d
+	VCVTPH2PS     X5, X5                    // <--                                  // vcvtph2ps	xmm5, xmm5
+	VMULSS        X5, X4, X4                // <--                                  // vmulss	xmm4, xmm4, xmm5
+	VCVTSS2SD     X4, X4, X4                // <--                                  // vcvtss2sd	xmm4, xmm4, xmm4
+	VBROADCASTSD  X4, Z4                    // <--                                  // vbroadcastsd	zmm4, xmm4
+	VPMADDWD      Z7, Z3, Z3                // <--                                  // vpmaddwd	zmm3, zmm3, zmm7
+	VEXTRACTI64X4 $0x1, Z3, Y6              // <--                                  // vextracti64x4	ymm6, zmm3, 1
+	VPADDD        Y6, Y3, Y3                // <--                                  // vpaddd	ymm3, ymm3, ymm6
+	VCVTDQ2PD     Y3, Z3                    // <--                                  // vcvtdq2pd	zmm3, ymm3
+	VFMADD231PD   Z3, Z4, Z2                // <--                                  // vfmadd231pd	zmm2, zmm4, zmm3
+	VMULSS        X5, X5, X3                // <--                                  // vmulss	xmm3, xmm5, xmm5
+	VCVTSS2SD     X3, X3, X3                // <--                                  // vcvtss2sd	xmm3, xmm3, xmm3
+	VPMADDWD      Z7, Z7, Z4                // <--                                  // vpmaddwd	zmm4, zmm7, zmm7
+	VEXTRACTI64X4 $0x1, Z4, Y5              // <--                                  // vextracti64x4	ymm5, zmm4, 1
+	VPADDD        Y5, Y4, Y4                // <--                                  // vpaddd	ymm4, ymm4, ymm5
+	VCVTDQ2PD     Y4, Z4                    // <--                                  // vcvtdq2pd	zmm4, ymm4
+	VBROADCASTSD  X3, Z3                    // <--                                  // vbroadcastsd	zmm3, xmm3
+	VFMADD231PD   Z4, Z3, Z0                // <--                                  // vfmadd231pd	zmm0, zmm3, zmm4
+	ADDQ          $0x22, AX                 // <--                                  // add	rax, 34
+	DECQ          CX                        // <--                                  // dec	rcx
+	JNE           LBB2_58                   // <--                                  // jne	.LBB2_58
+	JMP           LBB2_72                   // <--                                  // jmp	.LBB2_72
+
+LBB2_59:
+	TESTQ        CX, CX             // <--                                  // test	rcx, rcx
+	JLE          LBB2_79            // <--                                  // jle	.LBB2_79
 	VXORPS       X0, X0, X0         // <--                                  // vxorps	xmm0, xmm0, xmm0
 	VPBROADCASTB LCPI2_9<>(SB), X3  // <--                                  // vpbroadcastb	xmm3, byte ptr [rip + .LCPI2_9]
 	VMOVDQA      LCPI2_5<>(SB), X4  // <--                                  // vmovdqa	xmm4, xmmword ptr [rip + .LCPI2_5]
@@ -376,7 +904,7 @@ TEXT ·qReduceSIMDWide(SB), NOSPLIT, $0-48
 	VXORPD       X1, X1, X1         // <--                                  // vxorpd	xmm1, xmm1, xmm1
 	VXORPD       X2, X2, X2         // <--                                  // vxorpd	xmm2, xmm2, xmm2
 
-LBB2_7:
+LBB2_61:
 	VCVTPS2PD    0(DX), Z7           // <--                                  // vcvtps2pd	zmm7, ymmword ptr [rdx]
 	VCVTPS2PD    0x20(DX), Z8        // <--                                  // vcvtps2pd	zmm8, ymmword ptr [rdx + 32]
 	VCVTPS2PD    0x40(DX), Z9        // <--                                  // vcvtps2pd	zmm9, ymmword ptr [rdx + 64]
@@ -425,25 +953,17 @@ LBB2_7:
 	ADDQ         $0x12, SI           // <--                                  // add	rsi, 18
 	SUBQ         $-0x80, DX          // <--                                  // sub	rdx, -128
 	DECQ         CX                  // <--                                  // dec	rcx
-	JNE          LBB2_7              // <--                                  // jne	.LBB2_7
-	JMP          LBB2_59             // <--                                  // jmp	.LBB2_59
+	JNE          LBB2_61             // <--                                  // jne	.LBB2_61
+	JMP          LBB2_80             // <--                                  // jmp	.LBB2_80
 
-LBB2_8:
-	CMPL   R9, $0x2   // <--                                  // cmp	r9d, 2
-	JG     LBB2_21    // <--                                  // jg	.LBB2_21
-	TESTL  R9, R9     // <--                                  // test	r9d, r9d
-	JE     LBB2_30    // <--                                  // je	.LBB2_30
-	CMPL   R9, $0x1   // <--                                  // cmp	r9d, 1
-	JE     LBB2_49    // <--                                  // je	.LBB2_49
-	CMPL   R9, $0x2   // <--                                  // cmp	r9d, 2
-	JNE    LBB2_42    // <--                                  // jne	.LBB2_42
+LBB2_62:
 	TESTQ  CX, CX     // <--                                  // test	rcx, rcx
-	JLE    LBB2_58    // <--                                  // jle	.LBB2_58
+	JLE    LBB2_79    // <--                                  // jle	.LBB2_79
 	VXORPS X0, X0, X0 // <--                                  // vxorps	xmm0, xmm0, xmm0
 	VXORPD X1, X1, X1 // <--                                  // vxorpd	xmm1, xmm1, xmm1
 	VXORPD X2, X2, X2 // <--                                  // vxorpd	xmm2, xmm2, xmm2
 
-LBB2_14:
+LBB2_64:
 	VCVTPS2PD    0(DX), Z3           // <--                                  // vcvtps2pd	zmm3, ymmword ptr [rdx]
 	VCVTPS2PD    0x20(DX), Z4        // <--                                  // vcvtps2pd	zmm4, ymmword ptr [rdx + 32]
 	VCVTPS2PD    0x40(DX), Z5        // <--                                  // vcvtps2pd	zmm5, ymmword ptr [rdx + 64]
@@ -483,295 +1003,147 @@ LBB2_14:
 	ADDQ         $0x22, SI           // <--                                  // add	rsi, 34
 	SUBQ         $-0x80, DX          // <--                                  // sub	rdx, -128
 	DECQ         CX                  // <--                                  // dec	rcx
-	JNE          LBB2_14             // <--                                  // jne	.LBB2_14
-	JMP          LBB2_59             // <--                                  // jmp	.LBB2_59
+	JNE          LBB2_64             // <--                                  // jne	.LBB2_64
+	JMP          LBB2_80             // <--                                  // jmp	.LBB2_80
 
-LBB2_15:
-	CMPL         R9, $0x3           // <--                                  // cmp	r9d, 3
-	JE           LBB2_33            // <--                                  // je	.LBB2_33
-	CMPL         R9, $0x5           // <--                                  // cmp	r9d, 5
-	JE           LBB2_52            // <--                                  // je	.LBB2_52
-	CMPL         R9, $0x4           // <--                                  // cmp	r9d, 4
-	JNE          LBB2_39            // <--                                  // jne	.LBB2_39
+LBB2_65:
 	TESTQ        CX, CX             // <--                                  // test	rcx, rcx
-	JLE          LBB2_62            // <--                                  // jle	.LBB2_62
-	VXORPD       X1, X1, X1         // <--                                  // vxorpd	xmm1, xmm1, xmm1
-	MOVL         $0x2, AX           // <--                                  // mov	eax, 2
+	JLE          LBB2_71            // <--                                  // jle	.LBB2_71
+	ADDQ         $0x2, SI           // <--                                  // add	rsi, 2
+	ADDQ         $0x2, DX           // <--                                  // add	rdx, 2
+	VXORPD       X2, X2, X2         // <--                                  // vxorpd	xmm2, xmm2, xmm2
 	VPBROADCASTB LCPI2_9<>(SB), Y3  // <--                                  // vpbroadcastb	ymm3, byte ptr [rip + .LCPI2_9]
 	VPBROADCASTB LCPI2_10<>(SB), Y4 // <--                                  // vpbroadcastb	ymm4, byte ptr [rip + .LCPI2_10]
-	VPBROADCASTW LCPI2_11<>(SB), Y5 // <--                                  // vpbroadcastw	ymm5, word ptr [rip + .LCPI2_11]
+	VXORPD       X1, X1, X1         // <--                                  // vxorpd	xmm1, xmm1, xmm1
+	VXORPS       X0, X0, X0         // <--                                  // vxorps	xmm0, xmm0, xmm0
+
+LBB2_67:
+	VMOVDQU       0(SI), X5        // <--                                  // vmovdqu	xmm5, xmmword ptr [rsi]
+	VPSRLW        $0x4, X5, X6     // <--                                  // vpsrlw	xmm6, xmm5, 4
+	VINSERTI128   $0x1, X6, Y5, Y5 // <--                                  // vinserti128	ymm5, ymm5, xmm6, 1
+	VPAND         Y3, Y5, Y5       // <--                                  // vpand	ymm5, ymm5, ymm3
+	VPADDB        Y4, Y5, Y5       // <--                                  // vpaddb	ymm5, ymm5, ymm4
+	LONG          $0xfe46b70f      // MOVZX -0x2(SI), AX                   // movzx	eax, word ptr [rsi - 2]
+	VMOVD         AX, X6           // <--                                  // vmovd	xmm6, eax
+	VCVTPH2PS     X6, X6           // <--                                  // vcvtph2ps	xmm6, xmm6
+	VMULSS        X6, X6, X7       // <--                                  // vmulss	xmm7, xmm6, xmm6
+	VCVTSS2SD     X7, X7, X7       // <--                                  // vcvtss2sd	xmm7, xmm7, xmm7
+	VPMOVSXBW     Y5, Z5           // <--                                  // vpmovsxbw	zmm5, ymm5
+	VPMADDWD      Z5, Z5, Z8       // <--                                  // vpmaddwd	zmm8, zmm5, zmm5
+	VEXTRACTI64X4 $0x1, Z8, Y9     // <--                                  // vextracti64x4	ymm9, zmm8, 1
+	VPADDD        Y9, Y8, Y8       // <--                                  // vpaddd	ymm8, ymm8, ymm9
+	VCVTDQ2PD     Y8, Z8           // <--                                  // vcvtdq2pd	zmm8, ymm8
+	VBROADCASTSD  X7, Z7           // <--                                  // vbroadcastsd	zmm7, xmm7
+	VFMADD231PD   Z8, Z7, Z1       // <--                                  // vfmadd231pd	zmm1, zmm7, zmm8
+	VPMOVSXBW     0(DX), Z7        // <--                                  // vpmovsxbw	zmm7, ymmword ptr [rdx]
+	LONG          $0xfe42b70f      // MOVZX -0x2(DX), AX                   // movzx	eax, word ptr [rdx - 2]
+	VMOVD         AX, X8           // <--                                  // vmovd	xmm8, eax
+	VCVTPH2PS     X8, X8           // <--                                  // vcvtph2ps	xmm8, xmm8
+	VMULSS        X6, X8, X6       // <--                                  // vmulss	xmm6, xmm8, xmm6
+	VCVTSS2SD     X6, X6, X6       // <--                                  // vcvtss2sd	xmm6, xmm6, xmm6
+	VBROADCASTSD  X6, Z6           // <--                                  // vbroadcastsd	zmm6, xmm6
+	VPMADDWD      Z7, Z5, Z5       // <--                                  // vpmaddwd	zmm5, zmm5, zmm7
+	VEXTRACTI64X4 $0x1, Z5, Y9     // <--                                  // vextracti64x4	ymm9, zmm5, 1
+	VPADDD        Y5, Y9, Y5       // <--                                  // vpaddd	ymm5, ymm9, ymm5
+	VCVTDQ2PD     Y5, Z5           // <--                                  // vcvtdq2pd	zmm5, ymm5
+	VFMADD231PD   Z5, Z6, Z2       // <--                                  // vfmadd231pd	zmm2, zmm6, zmm5
+	VMULSS        X8, X8, X5       // <--                                  // vmulss	xmm5, xmm8, xmm8
+	VCVTSS2SD     X5, X5, X5       // <--                                  // vcvtss2sd	xmm5, xmm5, xmm5
+	VBROADCASTSD  X5, Z5           // <--                                  // vbroadcastsd	zmm5, xmm5
+	VPMADDWD      Z7, Z7, Z6       // <--                                  // vpmaddwd	zmm6, zmm7, zmm7
+	VEXTRACTI64X4 $0x1, Z6, Y7     // <--                                  // vextracti64x4	ymm7, zmm6, 1
+	VPADDD        Y7, Y6, Y6       // <--                                  // vpaddd	ymm6, ymm6, ymm7
+	VCVTDQ2PD     Y6, Z6           // <--                                  // vcvtdq2pd	zmm6, ymm6
+	VFMADD231PD   Z6, Z5, Z0       // <--                                  // vfmadd231pd	zmm0, zmm5, zmm6
+	ADDQ          $0x12, SI        // <--                                  // add	rsi, 18
+	ADDQ          $0x22, DX        // <--                                  // add	rdx, 34
+	DECQ          CX               // <--                                  // dec	rcx
+	JNE           LBB2_67          // <--                                  // jne	.LBB2_67
+	JMP           LBB2_72          // <--                                  // jmp	.LBB2_72
+
+LBB2_68:
+	TESTQ        CX, CX             // <--                                  // test	rcx, rcx
+	JLE          LBB2_71            // <--                                  // jle	.LBB2_71
+	ADDQ         $0x2, SI           // <--                                  // add	rsi, 2
+	ADDQ         $0x2, DX           // <--                                  // add	rdx, 2
 	VXORPD       X2, X2, X2         // <--                                  // vxorpd	xmm2, xmm2, xmm2
+	VPBROADCASTB LCPI2_9<>(SB), Y3  // <--                                  // vpbroadcastb	ymm3, byte ptr [rip + .LCPI2_9]
+	VPBROADCASTB LCPI2_10<>(SB), Y4 // <--                                  // vpbroadcastb	ymm4, byte ptr [rip + .LCPI2_10]
+	VXORPD       X1, X1, X1         // <--                                  // vxorpd	xmm1, xmm1, xmm1
 	VXORPS       X0, X0, X0         // <--                                  // vxorps	xmm0, xmm0, xmm0
 
-LBB2_20:
-	VPMOVZXBW    0(SI)(AX*1), Y6           // <--                                  // vpmovzxbw	ymm6, xmmword ptr [rsi + rax]
-	VPSLLW       $0x4, Y6, Y7              // <--                                  // vpsllw	ymm7, ymm6, 4
-	VPOR         Y6, Y7, Y6                // <--                                  // vpor	ymm6, ymm7, ymm6
-	VPAND        Y3, Y6, Y6                // <--                                  // vpand	ymm6, ymm6, ymm3
-	VPADDB       Y4, Y6, Y6                // <--                                  // vpaddb	ymm6, ymm6, ymm4
-	LONG         $0x44b70f44; WORD $0xfe06 // MOVZX -0x2(SI)(AX*1), R8             // movzx	r8d, word ptr [rsi + rax - 2]
-	VMOVD        R8, X7                    // <--                                  // vmovd	xmm7, r8d
-	VCVTPH2PS    X7, X7                    // <--                                  // vcvtph2ps	xmm7, xmm7
-	VMULSS       X7, X7, X8                // <--                                  // vmulss	xmm8, xmm7, xmm7
-	VCVTSS2SD    X8, X8, X8                // <--                                  // vcvtss2sd	xmm8, xmm8, xmm8
-	VPABSB       Y6, Y9                    // <--                                  // vpabsb	ymm9, ymm6
-	VPSIGNB      Y6, Y6, Y10               // <--                                  // vpsignb	ymm10, ymm6, ymm6
-	VPMADDUBSW   Y10, Y9, Y10              // <--                                  // vpmaddubsw	ymm10, ymm9, ymm10
-	VPMADDWD     Y5, Y10, Y10              // <--                                  // vpmaddwd	ymm10, ymm10, ymm5
-	VCVTDQ2PD    Y10, Z10                  // <--                                  // vcvtdq2pd	zmm10, ymm10
-	VBROADCASTSD X8, Z8                    // <--                                  // vbroadcastsd	zmm8, xmm8
-	VFMADD231PD  Z10, Z8, Z2               // <--                                  // vfmadd231pd	zmm2, zmm8, zmm10
-	VPMOVZXBW    0(DX)(AX*1), Y8           // <--                                  // vpmovzxbw	ymm8, xmmword ptr [rdx + rax]
-	VPSLLW       $0x4, Y8, Y10             // <--                                  // vpsllw	ymm10, ymm8, 4
-	VPOR         Y8, Y10, Y8               // <--                                  // vpor	ymm8, ymm10, ymm8
-	VPAND        Y3, Y8, Y8                // <--                                  // vpand	ymm8, ymm8, ymm3
-	VPADDB       Y4, Y8, Y8                // <--                                  // vpaddb	ymm8, ymm8, ymm4
-	LONG         $0x44b70f44; WORD $0xfe02 // MOVZX -0x2(DX)(AX*1), R8             // movzx	r8d, word ptr [rdx + rax - 2]
-	VMOVD        R8, X10                   // <--                                  // vmovd	xmm10, r8d
-	VCVTPH2PS    X10, X10                  // <--                                  // vcvtph2ps	xmm10, xmm10
-	VMULSS       X7, X10, X7               // <--                                  // vmulss	xmm7, xmm10, xmm7
-	VCVTSS2SD    X7, X7, X7                // <--                                  // vcvtss2sd	xmm7, xmm7, xmm7
-	VBROADCASTSD X7, Z7                    // <--                                  // vbroadcastsd	zmm7, xmm7
-	VPSIGNB      Y6, Y8, Y6                // <--                                  // vpsignb	ymm6, ymm8, ymm6
-	VPMADDUBSW   Y6, Y9, Y6                // <--                                  // vpmaddubsw	ymm6, ymm9, ymm6
-	VPMADDWD     Y5, Y6, Y6                // <--                                  // vpmaddwd	ymm6, ymm6, ymm5
-	VCVTDQ2PD    Y6, Z6                    // <--                                  // vcvtdq2pd	zmm6, ymm6
-	VFMADD231PD  Z6, Z7, Z1                // <--                                  // vfmadd231pd	zmm1, zmm7, zmm6
-	VMULSS       X10, X10, X6              // <--                                  // vmulss	xmm6, xmm10, xmm10
-	VCVTSS2SD    X6, X6, X6                // <--                                  // vcvtss2sd	xmm6, xmm6, xmm6
-	VPABSB       Y8, Y7                    // <--                                  // vpabsb	ymm7, ymm8
-	VPSIGNB      Y8, Y8, Y8                // <--                                  // vpsignb	ymm8, ymm8, ymm8
-	VPMADDUBSW   Y8, Y7, Y7                // <--                                  // vpmaddubsw	ymm7, ymm7, ymm8
-	VPMADDWD     Y5, Y7, Y7                // <--                                  // vpmaddwd	ymm7, ymm7, ymm5
-	VCVTDQ2PD    Y7, Z7                    // <--                                  // vcvtdq2pd	zmm7, ymm7
-	VBROADCASTSD X6, Z6                    // <--                                  // vbroadcastsd	zmm6, xmm6
-	VFMADD231PD  Z7, Z6, Z0                // <--                                  // vfmadd231pd	zmm0, zmm6, zmm7
-	ADDQ         $0x12, AX                 // <--                                  // add	rax, 18
-	DECQ         CX                        // <--                                  // dec	rcx
-	JNE          LBB2_20                   // <--                                  // jne	.LBB2_20
-	JMP          LBB2_63                   // <--                                  // jmp	.LBB2_63
+LBB2_70:
+	VMOVDQU       0(SI), X5        // <--                                  // vmovdqu	xmm5, xmmword ptr [rsi]
+	VPSRLW        $0x4, X5, X6     // <--                                  // vpsrlw	xmm6, xmm5, 4
+	VINSERTI128   $0x1, X6, Y5, Y5 // <--                                  // vinserti128	ymm5, ymm5, xmm6, 1
+	VPAND         Y3, Y5, Y5       // <--                                  // vpand	ymm5, ymm5, ymm3
+	VPADDB        Y4, Y5, Y5       // <--                                  // vpaddb	ymm5, ymm5, ymm4
+	LONG          $0xfe46b70f      // MOVZX -0x2(SI), AX                   // movzx	eax, word ptr [rsi - 2]
+	VMOVD         AX, X6           // <--                                  // vmovd	xmm6, eax
+	VCVTPH2PS     X6, X6           // <--                                  // vcvtph2ps	xmm6, xmm6
+	VMULSS        X6, X6, X7       // <--                                  // vmulss	xmm7, xmm6, xmm6
+	VCVTSS2SD     X7, X7, X7       // <--                                  // vcvtss2sd	xmm7, xmm7, xmm7
+	VPMOVSXBW     Y5, Z5           // <--                                  // vpmovsxbw	zmm5, ymm5
+	VPMADDWD      Z5, Z5, Z8       // <--                                  // vpmaddwd	zmm8, zmm5, zmm5
+	VEXTRACTI64X4 $0x1, Z8, Y9     // <--                                  // vextracti64x4	ymm9, zmm8, 1
+	VPADDD        Y9, Y8, Y8       // <--                                  // vpaddd	ymm8, ymm8, ymm9
+	VCVTDQ2PD     Y8, Z8           // <--                                  // vcvtdq2pd	zmm8, ymm8
+	VBROADCASTSD  X7, Z7           // <--                                  // vbroadcastsd	zmm7, xmm7
+	VFMADD231PD   Z8, Z7, Z1       // <--                                  // vfmadd231pd	zmm1, zmm7, zmm8
+	VPMOVSXBW     0(DX), Z7        // <--                                  // vpmovsxbw	zmm7, ymmword ptr [rdx]
+	LONG          $0xfe42b70f      // MOVZX -0x2(DX), AX                   // movzx	eax, word ptr [rdx - 2]
+	VMOVD         AX, X8           // <--                                  // vmovd	xmm8, eax
+	VCVTPH2PS     X8, X8           // <--                                  // vcvtph2ps	xmm8, xmm8
+	VMULSS        X6, X8, X6       // <--                                  // vmulss	xmm6, xmm8, xmm6
+	VCVTSS2SD     X6, X6, X6       // <--                                  // vcvtss2sd	xmm6, xmm6, xmm6
+	VBROADCASTSD  X6, Z6           // <--                                  // vbroadcastsd	zmm6, xmm6
+	VPMADDWD      Z7, Z5, Z5       // <--                                  // vpmaddwd	zmm5, zmm5, zmm7
+	VEXTRACTI64X4 $0x1, Z5, Y9     // <--                                  // vextracti64x4	ymm9, zmm5, 1
+	VPADDD        Y5, Y9, Y5       // <--                                  // vpaddd	ymm5, ymm9, ymm5
+	VCVTDQ2PD     Y5, Z5           // <--                                  // vcvtdq2pd	zmm5, ymm5
+	VFMADD231PD   Z5, Z6, Z2       // <--                                  // vfmadd231pd	zmm2, zmm6, zmm5
+	VMULSS        X8, X8, X5       // <--                                  // vmulss	xmm5, xmm8, xmm8
+	VCVTSS2SD     X5, X5, X5       // <--                                  // vcvtss2sd	xmm5, xmm5, xmm5
+	VBROADCASTSD  X5, Z5           // <--                                  // vbroadcastsd	zmm5, xmm5
+	VPMADDWD      Z7, Z7, Z6       // <--                                  // vpmaddwd	zmm6, zmm7, zmm7
+	VEXTRACTI64X4 $0x1, Z6, Y7     // <--                                  // vextracti64x4	ymm7, zmm6, 1
+	VPADDD        Y7, Y6, Y6       // <--                                  // vpaddd	ymm6, ymm6, ymm7
+	VCVTDQ2PD     Y6, Z6           // <--                                  // vcvtdq2pd	zmm6, ymm6
+	VFMADD231PD   Z6, Z5, Z0       // <--                                  // vfmadd231pd	zmm0, zmm5, zmm6
+	ADDQ          $0x12, SI        // <--                                  // add	rsi, 18
+	ADDQ          $0x22, DX        // <--                                  // add	rdx, 34
+	DECQ          CX               // <--                                  // dec	rcx
+	JNE           LBB2_70          // <--                                  // jne	.LBB2_70
+	JMP           LBB2_72          // <--                                  // jmp	.LBB2_72
 
-LBB2_21:
-	CMPL   R9, $0x3   // <--                                  // cmp	r9d, 3
-	JE     LBB2_36    // <--                                  // je	.LBB2_36
-	CMPL   R9, $0x5   // <--                                  // cmp	r9d, 5
-	JE     LBB2_55    // <--                                  // je	.LBB2_55
-	CMPL   R9, $0x4   // <--                                  // cmp	r9d, 4
-	JNE    LBB2_42    // <--                                  // jne	.LBB2_42
-	TESTQ  CX, CX     // <--                                  // test	rcx, rcx
-	JLE    LBB2_64    // <--                                  // jle	.LBB2_64
-	VXORPD X2, X2, X2 // <--                                  // vxorpd	xmm2, xmm2, xmm2
-	MOVL   $0x2, AX   // <--                                  // mov	eax, 2
+LBB2_71:
+	VXORPS X0, X0, X0 // <--                                  // vxorps	xmm0, xmm0, xmm0
 	VXORPD X1, X1, X1 // <--                                  // vxorpd	xmm1, xmm1, xmm1
-	VXORPS X0, X0, X0 // <--                                  // vxorps	xmm0, xmm0, xmm0
+	VXORPD X2, X2, X2 // <--                                  // vxorpd	xmm2, xmm2, xmm2
 
-LBB2_26:
-	VPMOVSXBW     0(SI)(AX*1), Z3           // <--                                  // vpmovsxbw	zmm3, ymmword ptr [rsi + rax]
-	LONG          $0x44b70f44; WORD $0xfe06 // MOVZX -0x2(SI)(AX*1), R8             // movzx	r8d, word ptr [rsi + rax - 2]
-	VMOVD         R8, X4                    // <--                                  // vmovd	xmm4, r8d
-	VCVTPH2PS     X4, X4                    // <--                                  // vcvtph2ps	xmm4, xmm4
-	VMULSS        X4, X4, X5                // <--                                  // vmulss	xmm5, xmm4, xmm4
-	VCVTSS2SD     X5, X5, X5                // <--                                  // vcvtss2sd	xmm5, xmm5, xmm5
-	VBROADCASTSD  X5, Z5                    // <--                                  // vbroadcastsd	zmm5, xmm5
-	VPMADDWD      Z3, Z3, Z6                // <--                                  // vpmaddwd	zmm6, zmm3, zmm3
-	VEXTRACTI64X4 $0x1, Z6, Y7              // <--                                  // vextracti64x4	ymm7, zmm6, 1
-	VPADDD        Y7, Y6, Y6                // <--                                  // vpaddd	ymm6, ymm6, ymm7
-	VCVTDQ2PD     Y6, Z6                    // <--                                  // vcvtdq2pd	zmm6, ymm6
-	VPMOVSXBW     0(DX)(AX*1), Z7           // <--                                  // vpmovsxbw	zmm7, ymmword ptr [rdx + rax]
-	VFMADD231PD   Z6, Z5, Z1                // <--                                  // vfmadd231pd	zmm1, zmm5, zmm6
-	LONG          $0x44b70f44; WORD $0xfe02 // MOVZX -0x2(DX)(AX*1), R8             // movzx	r8d, word ptr [rdx + rax - 2]
-	VMOVD         R8, X5                    // <--                                  // vmovd	xmm5, r8d
-	VCVTPH2PS     X5, X5                    // <--                                  // vcvtph2ps	xmm5, xmm5
-	VMULSS        X5, X4, X4                // <--                                  // vmulss	xmm4, xmm4, xmm5
-	VCVTSS2SD     X4, X4, X4                // <--                                  // vcvtss2sd	xmm4, xmm4, xmm4
-	VBROADCASTSD  X4, Z4                    // <--                                  // vbroadcastsd	zmm4, xmm4
-	VPMADDWD      Z7, Z3, Z3                // <--                                  // vpmaddwd	zmm3, zmm3, zmm7
-	VEXTRACTI64X4 $0x1, Z3, Y6              // <--                                  // vextracti64x4	ymm6, zmm3, 1
-	VPADDD        Y6, Y3, Y3                // <--                                  // vpaddd	ymm3, ymm3, ymm6
-	VCVTDQ2PD     Y3, Z3                    // <--                                  // vcvtdq2pd	zmm3, ymm3
-	VFMADD231PD   Z3, Z4, Z2                // <--                                  // vfmadd231pd	zmm2, zmm4, zmm3
-	VMULSS        X5, X5, X3                // <--                                  // vmulss	xmm3, xmm5, xmm5
-	VCVTSS2SD     X3, X3, X3                // <--                                  // vcvtss2sd	xmm3, xmm3, xmm3
-	VPMADDWD      Z7, Z7, Z4                // <--                                  // vpmaddwd	zmm4, zmm7, zmm7
-	VEXTRACTI64X4 $0x1, Z4, Y5              // <--                                  // vextracti64x4	ymm5, zmm4, 1
-	VPADDD        Y5, Y4, Y4                // <--                                  // vpaddd	ymm4, ymm4, ymm5
-	VCVTDQ2PD     Y4, Z4                    // <--                                  // vcvtdq2pd	zmm4, ymm4
-	VBROADCASTSD  X3, Z3                    // <--                                  // vbroadcastsd	zmm3, xmm3
-	VFMADD231PD   Z4, Z3, Z0                // <--                                  // vfmadd231pd	zmm0, zmm3, zmm4
-	ADDQ          $0x22, AX                 // <--                                  // add	rax, 34
-	DECQ          CX                        // <--                                  // dec	rcx
-	JNE           LBB2_26                   // <--                                  // jne	.LBB2_26
-	JMP           LBB2_65                   // <--                                  // jmp	.LBB2_65
+LBB2_72:
+	VEXTRACTF64X4 $0x1, Z2, Y3 // <--                                  // vextractf64x4	ymm3, zmm2, 1
+	VADDPD        Y3, Y2, Y2   // <--                                  // vaddpd	ymm2, ymm2, ymm3
+	VEXTRACTF128  $0x1, Y2, X3 // <--                                  // vextractf128	xmm3, ymm2, 1
+	VADDPD        X3, X2, X2   // <--                                  // vaddpd	xmm2, xmm2, xmm3
+	VEXTRACTF64X4 $0x1, Z1, Y3 // <--                                  // vextractf64x4	ymm3, zmm1, 1
+	VADDPD        Y3, Y1, Y1   // <--                                  // vaddpd	ymm1, ymm1, ymm3
+	VEXTRACTF128  $0x1, Y1, X3 // <--                                  // vextractf128	xmm3, ymm1, 1
+	VADDPD        X3, X1, X1   // <--                                  // vaddpd	xmm1, xmm1, xmm3
+	VHADDPD       X1, X2, X1   // <--                                  // vhaddpd	xmm1, xmm2, xmm1
+	JMP           LBB2_85      // <--                                  // jmp	.LBB2_85
 
-LBB2_27:
-	VXORPS       X0, X0, X0        // <--                                  // vxorps	xmm0, xmm0, xmm0
-	TESTQ        CX, CX            // <--                                  // test	rcx, rcx
-	JLE          LBB2_32           // <--                                  // jle	.LBB2_32
-	VPBROADCASTD LCPI2_7<>(SB), Y1 // <--                                  // vpbroadcastd	ymm1, dword ptr [rip + .LCPI2_7]
-	VPBROADCASTD LCPI2_8<>(SB), Y2 // <--                                  // vpbroadcastd	ymm2, dword ptr [rip + .LCPI2_8]
-
-LBB2_29:
-	VCVTPS2PD    0(DX), Z3           // <--                                  // vcvtps2pd	zmm3, ymmword ptr [rdx]
-	VCVTPS2PD    0x20(DX), Z4        // <--                                  // vcvtps2pd	zmm4, ymmword ptr [rdx + 32]
-	VCVTPS2PD    0x40(DX), Z5        // <--                                  // vcvtps2pd	zmm5, ymmword ptr [rdx + 64]
-	VCVTPS2PD    0x60(DX), Z6        // <--                                  // vcvtps2pd	zmm6, ymmword ptr [rdx + 96]
-	WORD         $0xb70f; BYTE $0x06 // MOVZX 0(SI), AX                      // movzx	eax, word ptr [rsi]
-	VMOVD        AX, X7              // <--                                  // vmovd	xmm7, eax
-	VCVTPH2PS    X7, X7              // <--                                  // vcvtph2ps	xmm7, xmm7
-	VCVTSS2SD    X7, X7, X7          // <--                                  // vcvtss2sd	xmm7, xmm7, xmm7
-	VPMOVZXBD    0x2(SI), Y8         // <--                                  // vpmovzxbd	ymm8, qword ptr [rsi + 2]
-	VPMOVZXBD    0xa(SI), Y9         // <--                                  // vpmovzxbd	ymm9, qword ptr [rsi + 10]
-	VPAND        Y1, Y8, Y10         // <--                                  // vpand	ymm10, ymm8, ymm1
-	VPADDD       Y2, Y10, Y10        // <--                                  // vpaddd	ymm10, ymm10, ymm2
-	VCVTDQ2PD    Y10, Z10            // <--                                  // vcvtdq2pd	zmm10, ymm10
-	VPAND        Y1, Y9, Y11         // <--                                  // vpand	ymm11, ymm9, ymm1
-	VPADDD       Y2, Y11, Y11        // <--                                  // vpaddd	ymm11, ymm11, ymm2
-	VCVTDQ2PD    Y11, Z11            // <--                                  // vcvtdq2pd	zmm11, ymm11
-	VMULPD       Z11, Z4, Z4         // <--                                  // vmulpd	zmm4, zmm4, zmm11
-	VFMADD231PD  Z10, Z3, Z4         // <--                                  // vfmadd231pd	zmm4, zmm3, zmm10
-	VPSRLD       $0x4, Y8, Y3        // <--                                  // vpsrld	ymm3, ymm8, 4
-	VPADDD       Y2, Y3, Y3          // <--                                  // vpaddd	ymm3, ymm3, ymm2
-	VCVTDQ2PD    Y3, Z3              // <--                                  // vcvtdq2pd	zmm3, ymm3
-	VPSRLD       $0x4, Y9, Y8        // <--                                  // vpsrld	ymm8, ymm9, 4
-	VPADDD       Y2, Y8, Y8          // <--                                  // vpaddd	ymm8, ymm8, ymm2
-	VCVTDQ2PD    Y8, Z8              // <--                                  // vcvtdq2pd	zmm8, ymm8
-	VMULPD       Z8, Z6, Z6          // <--                                  // vmulpd	zmm6, zmm6, zmm8
-	VFMADD231PD  Z3, Z5, Z6          // <--                                  // vfmadd231pd	zmm6, zmm5, zmm3
-	VADDPD       Z6, Z4, Z3          // <--                                  // vaddpd	zmm3, zmm4, zmm6
-	VBROADCASTSD X7, Z4              // <--                                  // vbroadcastsd	zmm4, xmm7
-	VFMADD231PD  Z4, Z3, Z0          // <--                                  // vfmadd231pd	zmm0, zmm3, zmm4
-	ADDQ         $0x12, SI           // <--                                  // add	rsi, 18
-	SUBQ         $-0x80, DX          // <--                                  // sub	rdx, -128
-	DECQ         CX                  // <--                                  // dec	rcx
-	JNE          LBB2_29             // <--                                  // jne	.LBB2_29
-	JMP          LBB2_32             // <--                                  // jmp	.LBB2_32
-
-LBB2_30:
-	VXORPS X0, X0, X0 // <--                                  // vxorps	xmm0, xmm0, xmm0
-	TESTQ  CX, CX     // <--                                  // test	rcx, rcx
-	JLE    LBB2_32    // <--                                  // jle	.LBB2_32
-
-LBB2_31:
-	VCVTPS2PD    0(DX), Z1           // <--                                  // vcvtps2pd	zmm1, ymmword ptr [rdx]
-	VCVTPS2PD    0x20(DX), Z2        // <--                                  // vcvtps2pd	zmm2, ymmword ptr [rdx + 32]
-	VCVTPS2PD    0x40(DX), Z3        // <--                                  // vcvtps2pd	zmm3, ymmword ptr [rdx + 64]
-	VCVTPS2PD    0x60(DX), Z4        // <--                                  // vcvtps2pd	zmm4, ymmword ptr [rdx + 96]
-	WORD         $0xb70f; BYTE $0x06 // MOVZX 0(SI), AX                      // movzx	eax, word ptr [rsi]
-	VMOVD        AX, X5              // <--                                  // vmovd	xmm5, eax
-	VCVTPH2PS    X5, X5              // <--                                  // vcvtph2ps	xmm5, xmm5
-	VCVTSS2SD    X5, X5, X5          // <--                                  // vcvtss2sd	xmm5, xmm5, xmm5
-	VPMOVSXBD    0x2(SI), Y6         // <--                                  // vpmovsxbd	ymm6, qword ptr [rsi + 2]
-	VCVTDQ2PD    Y6, Z6              // <--                                  // vcvtdq2pd	zmm6, ymm6
-	VPMOVSXBD    0xa(SI), Y7         // <--                                  // vpmovsxbd	ymm7, qword ptr [rsi + 10]
-	VCVTDQ2PD    Y7, Z7              // <--                                  // vcvtdq2pd	zmm7, ymm7
-	VMULPD       Z7, Z2, Z2          // <--                                  // vmulpd	zmm2, zmm2, zmm7
-	VFMADD231PD  Z6, Z1, Z2          // <--                                  // vfmadd231pd	zmm2, zmm1, zmm6
-	VPMOVSXBD    0x12(SI), Y1        // <--                                  // vpmovsxbd	ymm1, qword ptr [rsi + 18]
-	VCVTDQ2PD    Y1, Z1              // <--                                  // vcvtdq2pd	zmm1, ymm1
-	VPMOVSXBD    0x1a(SI), Y6        // <--                                  // vpmovsxbd	ymm6, qword ptr [rsi + 26]
-	VCVTDQ2PD    Y6, Z6              // <--                                  // vcvtdq2pd	zmm6, ymm6
-	VMULPD       Z6, Z4, Z4          // <--                                  // vmulpd	zmm4, zmm4, zmm6
-	VFMADD231PD  Z1, Z3, Z4          // <--                                  // vfmadd231pd	zmm4, zmm3, zmm1
-	VADDPD       Z4, Z2, Z1          // <--                                  // vaddpd	zmm1, zmm2, zmm4
-	VBROADCASTSD X5, Z2              // <--                                  // vbroadcastsd	zmm2, xmm5
-	VFMADD231PD  Z2, Z1, Z0          // <--                                  // vfmadd231pd	zmm0, zmm1, zmm2
-	ADDQ         $0x22, SI           // <--                                  // add	rsi, 34
-	SUBQ         $-0x80, DX          // <--                                  // sub	rdx, -128
-	DECQ         CX                  // <--                                  // dec	rcx
-	JNE          LBB2_31             // <--                                  // jne	.LBB2_31
-
-LBB2_32:
-	VEXTRACTF64X4 $0x1, Z0, Y1     // <--                                  // vextractf64x4	ymm1, zmm0, 1
-	VADDPD        Y1, Y0, Y0       // <--                                  // vaddpd	ymm0, ymm0, ymm1
-	VEXTRACTF128  $0x1, Y0, X1     // <--                                  // vextractf128	xmm1, ymm0, 1
-	VADDPD        X1, X0, X0       // <--                                  // vaddpd	xmm0, xmm0, xmm1
-	VSHUFPD       $0x1, X0, X0, X1 // <--                                  // vshufpd	xmm1, xmm0, xmm0, 1
-	VADDSD        X1, X0, X0       // <--                                  // vaddsd	xmm0, xmm0, xmm1
-	VMOVSD        X0, 0(DI)        // <--                                  // vmovsd	qword ptr [rdi], xmm0
-	NOP                            // (skipped)                            // mov	rsp, rbp
-	NOP                            // (skipped)                            // pop	rbp
-	VZEROUPPER                     // <--                                  // vzeroupper
-	RET                            // <--                                  // ret
-
-LBB2_33:
+LBB2_73:
 	VXORPS       X0, X0, X0         // <--                                  // vxorps	xmm0, xmm0, xmm0
 	TESTQ        CX, CX             // <--                                  // test	rcx, rcx
-	JLE          LBB2_45            // <--                                  // jle	.LBB2_45
+	JLE          LBB2_91            // <--                                  // jle	.LBB2_91
 	MOVL         $0x2, AX           // <--                                  // mov	eax, 2
 	VPBROADCASTB LCPI2_9<>(SB), Y1  // <--                                  // vpbroadcastb	ymm1, byte ptr [rip + .LCPI2_9]
 	VPBROADCASTB LCPI2_10<>(SB), Y2 // <--                                  // vpbroadcastb	ymm2, byte ptr [rip + .LCPI2_10]
 	VPBROADCASTW LCPI2_11<>(SB), Y3 // <--                                  // vpbroadcastw	ymm3, word ptr [rip + .LCPI2_11]
+	VBROADCASTSD LCPI2_2<>(SB), Z4  // <--                                  // vbroadcastsd	zmm4, qword ptr [rip + .LCPI2_2]
 
-LBB2_35:
-	VPMOVZXBW    0(SI)(AX*1), Y4           // <--                                  // vpmovzxbw	ymm4, xmmword ptr [rsi + rax]
-	VPSLLW       $0x4, Y4, Y5              // <--                                  // vpsllw	ymm5, ymm4, 4
-	VPOR         Y4, Y5, Y4                // <--                                  // vpor	ymm4, ymm5, ymm4
-	VPAND        Y1, Y4, Y4                // <--                                  // vpand	ymm4, ymm4, ymm1
-	VPADDB       Y2, Y4, Y4                // <--                                  // vpaddb	ymm4, ymm4, ymm2
-	LONG         $0x44b70f44; WORD $0xfe06 // MOVZX -0x2(SI)(AX*1), R8             // movzx	r8d, word ptr [rsi + rax - 2]
-	VMOVD        R8, X5                    // <--                                  // vmovd	xmm5, r8d
-	VPMOVZXBW    0(DX)(AX*1), Y6           // <--                                  // vpmovzxbw	ymm6, xmmword ptr [rdx + rax]
-	VCVTPH2PS    X5, X5                    // <--                                  // vcvtph2ps	xmm5, xmm5
-	VPSLLW       $0x4, Y6, Y7              // <--                                  // vpsllw	ymm7, ymm6, 4
-	VPOR         Y6, Y7, Y6                // <--                                  // vpor	ymm6, ymm7, ymm6
-	VPAND        Y1, Y6, Y6                // <--                                  // vpand	ymm6, ymm6, ymm1
-	VPADDB       Y2, Y6, Y6                // <--                                  // vpaddb	ymm6, ymm6, ymm2
-	LONG         $0x44b70f44; WORD $0xfe02 // MOVZX -0x2(DX)(AX*1), R8             // movzx	r8d, word ptr [rdx + rax - 2]
-	VMOVD        R8, X7                    // <--                                  // vmovd	xmm7, r8d
-	VCVTPH2PS    X7, X7                    // <--                                  // vcvtph2ps	xmm7, xmm7
-	VMULSS       X7, X5, X5                // <--                                  // vmulss	xmm5, xmm5, xmm7
-	VCVTSS2SD    X5, X5, X5                // <--                                  // vcvtss2sd	xmm5, xmm5, xmm5
-	VPABSB       Y4, Y7                    // <--                                  // vpabsb	ymm7, ymm4
-	VPSIGNB      Y4, Y6, Y4                // <--                                  // vpsignb	ymm4, ymm6, ymm4
-	VPMADDUBSW   Y4, Y7, Y4                // <--                                  // vpmaddubsw	ymm4, ymm7, ymm4
-	VPMADDWD     Y3, Y4, Y4                // <--                                  // vpmaddwd	ymm4, ymm4, ymm3
-	VCVTDQ2PD    Y4, Z4                    // <--                                  // vcvtdq2pd	zmm4, ymm4
-	VBROADCASTSD X5, Z5                    // <--                                  // vbroadcastsd	zmm5, xmm5
-	VFMADD231PD  Z4, Z5, Z0                // <--                                  // vfmadd231pd	zmm0, zmm5, zmm4
-	ADDQ         $0x12, AX                 // <--                                  // add	rax, 18
-	DECQ         CX                        // <--                                  // dec	rcx
-	JNE          LBB2_35                   // <--                                  // jne	.LBB2_35
-	JMP          LBB2_45                   // <--                                  // jmp	.LBB2_45
-
-LBB2_36:
-	VXORPS X0, X0, X0 // <--                                  // vxorps	xmm0, xmm0, xmm0
-	TESTQ  CX, CX     // <--                                  // test	rcx, rcx
-	JLE    LBB2_45    // <--                                  // jle	.LBB2_45
-	MOVL   $0x2, AX   // <--                                  // mov	eax, 2
-
-LBB2_38:
-	VPMOVSXBW     0(SI)(AX*1), Z1           // <--                                  // vpmovsxbw	zmm1, ymmword ptr [rsi + rax]
-	LONG          $0x44b70f44; WORD $0xfe06 // MOVZX -0x2(SI)(AX*1), R8             // movzx	r8d, word ptr [rsi + rax - 2]
-	VMOVD         R8, X2                    // <--                                  // vmovd	xmm2, r8d
-	VCVTPH2PS     X2, X2                    // <--                                  // vcvtph2ps	xmm2, xmm2
-	VPMOVSXBW     0(DX)(AX*1), Z3           // <--                                  // vpmovsxbw	zmm3, ymmword ptr [rdx + rax]
-	VPMADDWD      Z3, Z1, Z1                // <--                                  // vpmaddwd	zmm1, zmm1, zmm3
-	LONG          $0x44b70f44; WORD $0xfe02 // MOVZX -0x2(DX)(AX*1), R8             // movzx	r8d, word ptr [rdx + rax - 2]
-	VMOVD         R8, X3                    // <--                                  // vmovd	xmm3, r8d
-	VCVTPH2PS     X3, X3                    // <--                                  // vcvtph2ps	xmm3, xmm3
-	VMULSS        X3, X2, X2                // <--                                  // vmulss	xmm2, xmm2, xmm3
-	VCVTSS2SD     X2, X2, X2                // <--                                  // vcvtss2sd	xmm2, xmm2, xmm2
-	VEXTRACTI64X4 $0x1, Z1, Y3              // <--                                  // vextracti64x4	ymm3, zmm1, 1
-	VPADDD        Y3, Y1, Y1                // <--                                  // vpaddd	ymm1, ymm1, ymm3
-	VCVTDQ2PD     Y1, Z1                    // <--                                  // vcvtdq2pd	zmm1, ymm1
-	VBROADCASTSD  X2, Z2                    // <--                                  // vbroadcastsd	zmm2, xmm2
-	VFMADD231PD   Z1, Z2, Z0                // <--                                  // vfmadd231pd	zmm0, zmm2, zmm1
-	ADDQ          $0x22, AX                 // <--                                  // add	rax, 34
-	DECQ          CX                        // <--                                  // dec	rcx
-	JNE           LBB2_38                   // <--                                  // jne	.LBB2_38
-	JMP           LBB2_45                   // <--                                  // jmp	.LBB2_45
-
-LBB2_39:
-	VXORPS       X0, X0, X0         // <--                                  // vxorps	xmm0, xmm0, xmm0
-	TESTQ        CX, CX             // <--                                  // test	rcx, rcx
-	JLE          LBB2_45            // <--                                  // jle	.LBB2_45
-	MOVL         $0x2, AX           // <--                                  // mov	eax, 2
-	VPBROADCASTB LCPI2_9<>(SB), Y1  // <--                                  // vpbroadcastb	ymm1, byte ptr [rip + .LCPI2_9]
-	VPBROADCASTB LCPI2_10<>(SB), Y2 // <--                                  // vpbroadcastb	ymm2, byte ptr [rip + .LCPI2_10]
-	VPBROADCASTW LCPI2_11<>(SB), Y3 // <--                                  // vpbroadcastw	ymm3, word ptr [rip + .LCPI2_11]
-	VBROADCASTSD LCPI2_0<>(SB), Z4  // <--                                  // vbroadcastsd	zmm4, qword ptr [rip + .LCPI2_0]
-
-LBB2_41:
+LBB2_75:
 	VPMOVZXBW    0(SI)(AX*1), Y5           // <--                                  // vpmovzxbw	ymm5, xmmword ptr [rsi + rax]
 	VPSLLW       $0x4, Y5, Y6              // <--                                  // vpsllw	ymm6, ymm5, 4
 	VPOR         Y5, Y6, Y5                // <--                                  // vpor	ymm5, ymm6, ymm5
@@ -818,17 +1190,17 @@ LBB2_41:
 	VADDPD       Z6, Z0, Z0                // <--                                  // vaddpd	zmm0, zmm0, zmm6
 	ADDQ         $0x12, AX                 // <--                                  // add	rax, 18
 	DECQ         CX                        // <--                                  // dec	rcx
-	JNE          LBB2_41                   // <--                                  // jne	.LBB2_41
-	JMP          LBB2_45                   // <--                                  // jmp	.LBB2_45
+	JNE          LBB2_75                   // <--                                  // jne	.LBB2_75
+	JMP          LBB2_91                   // <--                                  // jmp	.LBB2_91
 
-LBB2_42:
+LBB2_76:
 	VXORPS       X0, X0, X0        // <--                                  // vxorps	xmm0, xmm0, xmm0
 	TESTQ        CX, CX            // <--                                  // test	rcx, rcx
-	JLE          LBB2_45           // <--                                  // jle	.LBB2_45
+	JLE          LBB2_91           // <--                                  // jle	.LBB2_91
 	MOVL         $0x2, AX          // <--                                  // mov	eax, 2
-	VBROADCASTSD LCPI2_0<>(SB), Z1 // <--                                  // vbroadcastsd	zmm1, qword ptr [rip + .LCPI2_0]
+	VBROADCASTSD LCPI2_2<>(SB), Z1 // <--                                  // vbroadcastsd	zmm1, qword ptr [rip + .LCPI2_2]
 
-LBB2_44:
+LBB2_78:
 	VPMOVSXBW     0(SI)(AX*1), Z2           // <--                                  // vpmovsxbw	zmm2, ymmword ptr [rsi + rax]
 	LONG          $0x44b70f44; WORD $0xfe06 // MOVZX -0x2(SI)(AX*1), R8             // movzx	r8d, word ptr [rsi + rax - 2]
 	VMOVD         R8, X3                    // <--                                  // vmovd	xmm3, r8d
@@ -865,184 +1237,15 @@ LBB2_44:
 	VADDPD        Z3, Z0, Z0                // <--                                  // vaddpd	zmm0, zmm0, zmm3
 	ADDQ          $0x22, AX                 // <--                                  // add	rax, 34
 	DECQ          CX                        // <--                                  // dec	rcx
-	JNE           LBB2_44                   // <--                                  // jne	.LBB2_44
+	JNE           LBB2_78                   // <--                                  // jne	.LBB2_78
+	JMP           LBB2_91                   // <--                                  // jmp	.LBB2_91
 
-LBB2_45:
-	VEXTRACTF64X4 $0x1, Z0, Y1     // <--                                  // vextractf64x4	ymm1, zmm0, 1
-	VADDPD        Y1, Y0, Y0       // <--                                  // vaddpd	ymm0, ymm0, ymm1
-	VEXTRACTF128  $0x1, Y0, X1     // <--                                  // vextractf128	xmm1, ymm0, 1
-	VADDPD        X1, X0, X0       // <--                                  // vaddpd	xmm0, xmm0, xmm1
-	VSHUFPD       $0x1, X0, X0, X1 // <--                                  // vshufpd	xmm1, xmm0, xmm0, 1
-	VADDSD        X1, X0, X0       // <--                                  // vaddsd	xmm0, xmm0, xmm1
-	VMOVSD        X0, 0(DI)        // <--                                  // vmovsd	qword ptr [rdi], xmm0
-	VXORPD        X0, X0, X0       // <--                                  // vxorpd	xmm0, xmm0, xmm0
-	VMOVUPD       X0, 0x8(DI)      // <--                                  // vmovupd	xmmword ptr [rdi + 8], xmm0
-	NOP                            // (skipped)                            // mov	rsp, rbp
-	NOP                            // (skipped)                            // pop	rbp
-	VZEROUPPER                     // <--                                  // vzeroupper
-	RET                            // <--                                  // ret
-
-LBB2_46:
-	TESTQ        CX, CX             // <--                                  // test	rcx, rcx
-	JLE          LBB2_60            // <--                                  // jle	.LBB2_60
-	VXORPS       X0, X0, X0         // <--                                  // vxorps	xmm0, xmm0, xmm0
-	VPBROADCASTB LCPI2_9<>(SB), X2  // <--                                  // vpbroadcastb	xmm2, byte ptr [rip + .LCPI2_9]
-	VMOVDQA      LCPI2_5<>(SB), X3  // <--                                  // vmovdqa	xmm3, xmmword ptr [rip + .LCPI2_5]
-	VPXOR        X4, X4, X4         // <--                                  // vpxor	xmm4, xmm4, xmm4
-	VPBROADCASTB LCPI2_10<>(SB), X5 // <--                                  // vpbroadcastb	xmm5, byte ptr [rip + .LCPI2_10]
-	VXORPD       X1, X1, X1         // <--                                  // vxorpd	xmm1, xmm1, xmm1
-
-LBB2_48:
-	VCVTPS2PD    0(DX), Z6           // <--                                  // vcvtps2pd	zmm6, ymmword ptr [rdx]
-	VCVTPS2PD    0x20(DX), Z7        // <--                                  // vcvtps2pd	zmm7, ymmword ptr [rdx + 32]
-	VCVTPS2PD    0x40(DX), Z8        // <--                                  // vcvtps2pd	zmm8, ymmword ptr [rdx + 64]
-	VCVTPS2PD    0x60(DX), Z9        // <--                                  // vcvtps2pd	zmm9, ymmword ptr [rdx + 96]
-	WORD         $0xb70f; BYTE $0x06 // MOVZX 0(SI), AX                      // movzx	eax, word ptr [rsi]
-	VMOVD        AX, X10             // <--                                  // vmovd	xmm10, eax
-	VCVTPH2PS    X10, X10            // <--                                  // vcvtph2ps	xmm10, xmm10
-	VCVTSS2SD    X10, X10, X10       // <--                                  // vcvtss2sd	xmm10, xmm10, xmm10
-	VMOVDQU      0x2(SI), X11        // <--                                  // vmovdqu	xmm11, xmmword ptr [rsi + 2]
-	VPSRLW       $0x4, X11, X12      // <--                                  // vpsrlw	xmm12, xmm11, 4
-	VPAND        X2, X12, X12        // <--                                  // vpand	xmm12, xmm12, xmm2
-	VPAND        X2, X11, X11        // <--                                  // vpand	xmm11, xmm11, xmm2
-	VPSHUFB      X11, X3, X13        // <--                                  // vpshufb	xmm13, xmm3, xmm11
-	VPSHUFB      X12, X3, X14        // <--                                  // vpshufb	xmm14, xmm3, xmm12
-	VPADDB       X13, X14, X13       // <--                                  // vpaddb	xmm13, xmm14, xmm13
-	VPSADBW      X4, X13, X13        // <--                                  // vpsadbw	xmm13, xmm13, xmm4
-	VCVTDQ2PD    Y13, Z13            // <--                                  // vcvtdq2pd	zmm13, ymm13
-	VMULSD       X10, X10, X14       // <--                                  // vmulsd	xmm14, xmm10, xmm10
-	VBROADCASTSD X14, Z14            // <--                                  // vbroadcastsd	zmm14, xmm14
-	VFMADD231PD  Z14, Z13, Z1        // <--                                  // vfmadd231pd	zmm1, zmm13, zmm14
-	VPADDB       X5, X11, X11        // <--                                  // vpaddb	xmm11, xmm11, xmm5
-	VPADDB       X5, X12, X12        // <--                                  // vpaddb	xmm12, xmm12, xmm5
-	VPMOVSXBD    X11, Y13            // <--                                  // vpmovsxbd	ymm13, xmm11
-	VCVTDQ2PD    Y13, Z13            // <--                                  // vcvtdq2pd	zmm13, ymm13
-	VPSHUFD      $0xee, X11, X11     // <--                                  // vpshufd	xmm11, xmm11, 238
-	VPMOVSXBD    X11, Y11            // <--                                  // vpmovsxbd	ymm11, xmm11
-	VCVTDQ2PD    Y11, Z11            // <--                                  // vcvtdq2pd	zmm11, ymm11
-	VMULPD       Z11, Z7, Z7         // <--                                  // vmulpd	zmm7, zmm7, zmm11
-	VFMADD231PD  Z13, Z6, Z7         // <--                                  // vfmadd231pd	zmm7, zmm6, zmm13
-	VPMOVSXBD    X12, Y6             // <--                                  // vpmovsxbd	ymm6, xmm12
-	VCVTDQ2PD    Y6, Z6              // <--                                  // vcvtdq2pd	zmm6, ymm6
-	VPSHUFD      $0xee, X12, X11     // <--                                  // vpshufd	xmm11, xmm12, 238
-	VPMOVSXBD    X11, Y11            // <--                                  // vpmovsxbd	ymm11, xmm11
-	VCVTDQ2PD    Y11, Z11            // <--                                  // vcvtdq2pd	zmm11, ymm11
-	VMULPD       Z11, Z9, Z9         // <--                                  // vmulpd	zmm9, zmm9, zmm11
-	VFMADD231PD  Z6, Z8, Z9          // <--                                  // vfmadd231pd	zmm9, zmm8, zmm6
-	VADDPD       Z9, Z7, Z6          // <--                                  // vaddpd	zmm6, zmm7, zmm9
-	VBROADCASTSD X10, Z7             // <--                                  // vbroadcastsd	zmm7, xmm10
-	VFMADD231PD  Z7, Z6, Z0          // <--                                  // vfmadd231pd	zmm0, zmm6, zmm7
-	ADDQ         $0x12, SI           // <--                                  // add	rsi, 18
-	SUBQ         $-0x80, DX          // <--                                  // sub	rdx, -128
-	DECQ         CX                  // <--                                  // dec	rcx
-	JNE          LBB2_48             // <--                                  // jne	.LBB2_48
-	JMP          LBB2_61             // <--                                  // jmp	.LBB2_61
-
-LBB2_49:
-	TESTQ  CX, CX     // <--                                  // test	rcx, rcx
-	JLE    LBB2_60    // <--                                  // jle	.LBB2_60
-	VXORPS X0, X0, X0 // <--                                  // vxorps	xmm0, xmm0, xmm0
-	VXORPD X1, X1, X1 // <--                                  // vxorpd	xmm1, xmm1, xmm1
-
-LBB2_51:
-	VCVTPS2PD    0(DX), Z2           // <--                                  // vcvtps2pd	zmm2, ymmword ptr [rdx]
-	VCVTPS2PD    0x20(DX), Z3        // <--                                  // vcvtps2pd	zmm3, ymmword ptr [rdx + 32]
-	VCVTPS2PD    0x40(DX), Z4        // <--                                  // vcvtps2pd	zmm4, ymmword ptr [rdx + 64]
-	VCVTPS2PD    0x60(DX), Z5        // <--                                  // vcvtps2pd	zmm5, ymmword ptr [rdx + 96]
-	WORD         $0xb70f; BYTE $0x06 // MOVZX 0(SI), AX                      // movzx	eax, word ptr [rsi]
-	VMOVD        AX, X6              // <--                                  // vmovd	xmm6, eax
-	VCVTPH2PS    X6, X6              // <--                                  // vcvtph2ps	xmm6, xmm6
-	VPMOVSXBD    0x2(SI), Y7         // <--                                  // vpmovsxbd	ymm7, qword ptr [rsi + 2]
-	VCVTDQ2PD    Y7, Z7              // <--                                  // vcvtdq2pd	zmm7, ymm7
-	VPMOVSXBD    0xa(SI), Y8         // <--                                  // vpmovsxbd	ymm8, qword ptr [rsi + 10]
-	VCVTDQ2PD    Y8, Z8              // <--                                  // vcvtdq2pd	zmm8, ymm8
-	VPMOVSXBD    0x12(SI), Y9        // <--                                  // vpmovsxbd	ymm9, qword ptr [rsi + 18]
-	VCVTDQ2PD    Y9, Z9              // <--                                  // vcvtdq2pd	zmm9, ymm9
-	VPMOVSXBD    0x1a(SI), Y10       // <--                                  // vpmovsxbd	ymm10, qword ptr [rsi + 26]
-	VCVTSS2SD    X6, X6, X6          // <--                                  // vcvtss2sd	xmm6, xmm6, xmm6
-	VCVTDQ2PD    Y10, Z10            // <--                                  // vcvtdq2pd	zmm10, ymm10
-	VMULPD       Z10, Z10, Z11       // <--                                  // vmulpd	zmm11, zmm10, zmm10
-	VFMADD231PD  Z9, Z9, Z11         // <--                                  // vfmadd231pd	zmm11, zmm9, zmm9
-	VFMADD231PD  Z8, Z8, Z11         // <--                                  // vfmadd231pd	zmm11, zmm8, zmm8
-	VFMADD231PD  Z7, Z7, Z11         // <--                                  // vfmadd231pd	zmm11, zmm7, zmm7
-	VMULSD       X6, X6, X12         // <--                                  // vmulsd	xmm12, xmm6, xmm6
-	VBROADCASTSD X12, Z12            // <--                                  // vbroadcastsd	zmm12, xmm12
-	VFMADD231PD  Z12, Z11, Z1        // <--                                  // vfmadd231pd	zmm1, zmm11, zmm12
-	VMULPD       Z8, Z3, Z3          // <--                                  // vmulpd	zmm3, zmm3, zmm8
-	VFMADD231PD  Z2, Z7, Z3          // <--                                  // vfmadd231pd	zmm3, zmm7, zmm2
-	VMULPD       Z10, Z5, Z2         // <--                                  // vmulpd	zmm2, zmm5, zmm10
-	VFMADD231PD  Z4, Z9, Z2          // <--                                  // vfmadd231pd	zmm2, zmm9, zmm4
-	VADDPD       Z2, Z3, Z2          // <--                                  // vaddpd	zmm2, zmm3, zmm2
-	VBROADCASTSD X6, Z3              // <--                                  // vbroadcastsd	zmm3, xmm6
-	VFMADD231PD  Z3, Z2, Z0          // <--                                  // vfmadd231pd	zmm0, zmm2, zmm3
-	ADDQ         $0x22, SI           // <--                                  // add	rsi, 34
-	SUBQ         $-0x80, DX          // <--                                  // sub	rdx, -128
-	DECQ         CX                  // <--                                  // dec	rcx
-	JNE          LBB2_51             // <--                                  // jne	.LBB2_51
-	JMP          LBB2_61             // <--                                  // jmp	.LBB2_61
-
-LBB2_52:
-	TESTQ        CX, CX             // <--                                  // test	rcx, rcx
-	JLE          LBB2_68            // <--                                  // jle	.LBB2_68
-	ADDQ         $0x2, SI           // <--                                  // add	rsi, 2
-	VXORPS       X0, X0, X0         // <--                                  // vxorps	xmm0, xmm0, xmm0
-	VPBROADCASTB LCPI2_9<>(SB), Y1  // <--                                  // vpbroadcastb	ymm1, byte ptr [rip + .LCPI2_9]
-	VPBROADCASTB LCPI2_10<>(SB), Y2 // <--                                  // vpbroadcastb	ymm2, byte ptr [rip + .LCPI2_10]
-	VPBROADCASTW LCPI2_11<>(SB), Y3 // <--                                  // vpbroadcastw	ymm3, word ptr [rip + .LCPI2_11]
-
-LBB2_54:
-	VPMOVZXBW    0(SI), Y4    // <--                                  // vpmovzxbw	ymm4, xmmword ptr [rsi]
-	VPSLLW       $0x4, Y4, Y5 // <--                                  // vpsllw	ymm5, ymm4, 4
-	VPOR         Y4, Y5, Y4   // <--                                  // vpor	ymm4, ymm5, ymm4
-	VPAND        Y1, Y4, Y4   // <--                                  // vpand	ymm4, ymm4, ymm1
-	VPADDB       Y2, Y4, Y4   // <--                                  // vpaddb	ymm4, ymm4, ymm2
-	LONG         $0xfe46b70f  // MOVZX -0x2(SI), AX                   // movzx	eax, word ptr [rsi - 2]
-	VMOVD        AX, X5       // <--                                  // vmovd	xmm5, eax
-	VCVTPH2PS    X5, X5       // <--                                  // vcvtph2ps	xmm5, xmm5
-	VMULSS       X5, X5, X5   // <--                                  // vmulss	xmm5, xmm5, xmm5
-	VCVTSS2SD    X5, X5, X5   // <--                                  // vcvtss2sd	xmm5, xmm5, xmm5
-	VPABSB       Y4, Y6       // <--                                  // vpabsb	ymm6, ymm4
-	VPSIGNB      Y4, Y4, Y4   // <--                                  // vpsignb	ymm4, ymm4, ymm4
-	VPMADDUBSW   Y4, Y6, Y4   // <--                                  // vpmaddubsw	ymm4, ymm6, ymm4
-	VPMADDWD     Y3, Y4, Y4   // <--                                  // vpmaddwd	ymm4, ymm4, ymm3
-	VCVTDQ2PD    Y4, Z4       // <--                                  // vcvtdq2pd	zmm4, ymm4
-	VBROADCASTSD X5, Z5       // <--                                  // vbroadcastsd	zmm5, xmm5
-	VFMADD231PD  Z4, Z5, Z0   // <--                                  // vfmadd231pd	zmm0, zmm5, zmm4
-	ADDQ         $0x12, SI    // <--                                  // add	rsi, 18
-	DECQ         CX           // <--                                  // dec	rcx
-	JNE          LBB2_54      // <--                                  // jne	.LBB2_54
-	JMP          LBB2_69      // <--                                  // jmp	.LBB2_69
-
-LBB2_55:
-	TESTQ  CX, CX     // <--                                  // test	rcx, rcx
-	JLE    LBB2_68    // <--                                  // jle	.LBB2_68
-	ADDQ   $0x2, SI   // <--                                  // add	rsi, 2
-	VXORPS X0, X0, X0 // <--                                  // vxorps	xmm0, xmm0, xmm0
-
-LBB2_57:
-	VPMOVSXBW     0(SI), Z1    // <--                                  // vpmovsxbw	zmm1, ymmword ptr [rsi]
-	LONG          $0xfe46b70f  // MOVZX -0x2(SI), AX                   // movzx	eax, word ptr [rsi - 2]
-	VMOVD         AX, X2       // <--                                  // vmovd	xmm2, eax
-	VCVTPH2PS     X2, X2       // <--                                  // vcvtph2ps	xmm2, xmm2
-	VMULSS        X2, X2, X2   // <--                                  // vmulss	xmm2, xmm2, xmm2
-	VCVTSS2SD     X2, X2, X2   // <--                                  // vcvtss2sd	xmm2, xmm2, xmm2
-	VPMADDWD      Z1, Z1, Z1   // <--                                  // vpmaddwd	zmm1, zmm1, zmm1
-	VEXTRACTI64X4 $0x1, Z1, Y3 // <--                                  // vextracti64x4	ymm3, zmm1, 1
-	VPADDD        Y3, Y1, Y1   // <--                                  // vpaddd	ymm1, ymm1, ymm3
-	VCVTDQ2PD     Y1, Z1       // <--                                  // vcvtdq2pd	zmm1, ymm1
-	VBROADCASTSD  X2, Z2       // <--                                  // vbroadcastsd	zmm2, xmm2
-	VFMADD231PD   Z1, Z2, Z0   // <--                                  // vfmadd231pd	zmm0, zmm2, zmm1
-	ADDQ          $0x22, SI    // <--                                  // add	rsi, 34
-	DECQ          CX           // <--                                  // dec	rcx
-	JNE           LBB2_57      // <--                                  // jne	.LBB2_57
-	JMP           LBB2_69      // <--                                  // jmp	.LBB2_69
-
-LBB2_58:
+LBB2_79:
 	VXORPD X2, X2, X2 // <--                                  // vxorpd	xmm2, xmm2, xmm2
 	VXORPD X1, X1, X1 // <--                                  // vxorpd	xmm1, xmm1, xmm1
 	VXORPS X0, X0, X0 // <--                                  // vxorps	xmm0, xmm0, xmm0
 
-LBB2_59:
+LBB2_80:
 	VEXTRACTF64X4 $0x1, Z2, Y3     // <--                                  // vextractf64x4	ymm3, zmm2, 1
 	VADDPD        Y3, Y2, Y2       // <--                                  // vaddpd	ymm2, ymm2, ymm3
 	VEXTRACTF128  $0x1, Y2, X3     // <--                                  // vextractf128	xmm3, ymm2, 1
@@ -1065,11 +1268,11 @@ LBB2_59:
 	VZEROUPPER                     // <--                                  // vzeroupper
 	RET                            // <--                                  // ret
 
-LBB2_60:
+LBB2_81:
 	VXORPD X1, X1, X1 // <--                                  // vxorpd	xmm1, xmm1, xmm1
 	VXORPS X0, X0, X0 // <--                                  // vxorps	xmm0, xmm0, xmm0
 
-LBB2_61:
+LBB2_82:
 	VEXTRACTF64X4 $0x1, Z1, Y2   // <--                                  // vextractf64x4	ymm2, zmm1, 1
 	VADDPD        Y2, Y1, Y1     // <--                                  // vaddpd	ymm1, ymm1, ymm2
 	VEXTRACTF128  $0x1, Y1, X2   // <--                                  // vextractf128	xmm2, ymm1, 1
@@ -1086,10 +1289,10 @@ LBB2_61:
 	VZEROUPPER                   // <--                                  // vzeroupper
 	RET                          // <--                                  // ret
 
-LBB2_68:
+LBB2_87:
 	VXORPS X0, X0, X0 // <--                                  // vxorps	xmm0, xmm0, xmm0
 
-LBB2_69:
+LBB2_88:
 	MOVQ          $0x0, 0(DI)      // <--                                  // mov	qword ptr [rdi], 0
 	VEXTRACTF64X4 $0x1, Z0, Y1     // <--                                  // vextractf64x4	ymm1, zmm0, 1
 	VADDPD        Y1, Y0, Y0       // <--                                  // vaddpd	ymm0, ymm0, ymm1
@@ -1104,12 +1307,30 @@ LBB2_69:
 	VZEROUPPER                     // <--                                  // vzeroupper
 	RET                            // <--                                  // ret
 
-LBB2_62:
+LBB2_90:
+	VXORPS X0, X0, X0 // <--                                  // vxorps	xmm0, xmm0, xmm0
+
+LBB2_91:
+	VEXTRACTF64X4 $0x1, Z0, Y1     // <--                                  // vextractf64x4	ymm1, zmm0, 1
+	VADDPD        Y1, Y0, Y0       // <--                                  // vaddpd	ymm0, ymm0, ymm1
+	VEXTRACTF128  $0x1, Y0, X1     // <--                                  // vextractf128	xmm1, ymm0, 1
+	VADDPD        X1, X0, X0       // <--                                  // vaddpd	xmm0, xmm0, xmm1
+	VSHUFPD       $0x1, X0, X0, X1 // <--                                  // vshufpd	xmm1, xmm0, xmm0, 1
+	VADDSD        X1, X0, X0       // <--                                  // vaddsd	xmm0, xmm0, xmm1
+	VMOVSD        X0, 0(DI)        // <--                                  // vmovsd	qword ptr [rdi], xmm0
+	VXORPD        X0, X0, X0       // <--                                  // vxorpd	xmm0, xmm0, xmm0
+	VMOVUPD       X0, 0x8(DI)      // <--                                  // vmovupd	xmmword ptr [rdi + 8], xmm0
+	NOP                            // (skipped)                            // mov	rsp, rbp
+	NOP                            // (skipped)                            // pop	rbp
+	VZEROUPPER                     // <--                                  // vzeroupper
+	RET                            // <--                                  // ret
+
+LBB2_83:
 	VXORPS X0, X0, X0 // <--                                  // vxorps	xmm0, xmm0, xmm0
 	VXORPD X2, X2, X2 // <--                                  // vxorpd	xmm2, xmm2, xmm2
 	VXORPD X1, X1, X1 // <--                                  // vxorpd	xmm1, xmm1, xmm1
 
-LBB2_63:
+LBB2_84:
 	VEXTRACTF64X4 $0x1, Z1, Y3 // <--                                  // vextractf64x4	ymm3, zmm1, 1
 	VADDPD        Y3, Y1, Y1   // <--                                  // vaddpd	ymm1, ymm1, ymm3
 	VEXTRACTF128  $0x1, Y1, X3 // <--                                  // vextractf128	xmm3, ymm1, 1
@@ -1119,25 +1340,8 @@ LBB2_63:
 	VEXTRACTF128  $0x1, Y2, X3 // <--                                  // vextractf128	xmm3, ymm2, 1
 	VADDPD        X3, X2, X2   // <--                                  // vaddpd	xmm2, xmm2, xmm3
 	VHADDPD       X2, X1, X1   // <--                                  // vhaddpd	xmm1, xmm1, xmm2
-	JMP           LBB2_66      // <--                                  // jmp	.LBB2_66
 
-LBB2_64:
-	VXORPS X0, X0, X0 // <--                                  // vxorps	xmm0, xmm0, xmm0
-	VXORPD X1, X1, X1 // <--                                  // vxorpd	xmm1, xmm1, xmm1
-	VXORPD X2, X2, X2 // <--                                  // vxorpd	xmm2, xmm2, xmm2
-
-LBB2_65:
-	VEXTRACTF64X4 $0x1, Z2, Y3 // <--                                  // vextractf64x4	ymm3, zmm2, 1
-	VADDPD        Y3, Y2, Y2   // <--                                  // vaddpd	ymm2, ymm2, ymm3
-	VEXTRACTF128  $0x1, Y2, X3 // <--                                  // vextractf128	xmm3, ymm2, 1
-	VADDPD        X3, X2, X2   // <--                                  // vaddpd	xmm2, xmm2, xmm3
-	VEXTRACTF64X4 $0x1, Z1, Y3 // <--                                  // vextractf64x4	ymm3, zmm1, 1
-	VADDPD        Y3, Y1, Y1   // <--                                  // vaddpd	ymm1, ymm1, ymm3
-	VEXTRACTF128  $0x1, Y1, X3 // <--                                  // vextractf128	xmm3, ymm1, 1
-	VADDPD        X3, X1, X1   // <--                                  // vaddpd	xmm1, xmm1, xmm3
-	VHADDPD       X1, X2, X1   // <--                                  // vhaddpd	xmm1, xmm2, xmm1
-
-LBB2_66:
+LBB2_85:
 	VMOVUPD       X1, 0(DI)        // <--                                  // vmovupd	xmmword ptr [rdi], xmm1
 	VEXTRACTF64X4 $0x1, Z0, Y1     // <--                                  // vextractf64x4	ymm1, zmm0, 1
 	VADDPD        Y1, Y0, Y0       // <--                                  // vaddpd	ymm0, ymm0, ymm1

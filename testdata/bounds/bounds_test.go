@@ -73,8 +73,15 @@ func TestGuardedDots(t *testing.T) {
 			if n%floats.QBlockSize != 0 {
 				continue
 			}
-			checkKernels(t, floats.NewQ4(n, take(left, floats.SizeQ4(n))), q, nonzero, dst[:n], half[:n])
-			checkKernels(t, floats.NewQ8(n, take(left, floats.SizeQ8(n))), q, nonzero, dst[:n], half[:n])
+			q4 := floats.NewQ4(n, take(left, floats.SizeQ4(n)))
+			q8 := floats.NewQ8(n, take(left, floats.SizeQ8(n)))
+			checkKernels(t, q4, q, nonzero, dst[:n], half[:n])
+			checkKernels(t, q8, q, nonzero, dst[:n], half[:n])
+			// The 0x22 payload represents negative Q4 and positive Q8 codes.
+			d, _ := q8.DotNorm(q4)
+			if d >= 0 || q4.Dot(q8) != d || q4.Cosine(q8) != -1 {
+				t.Fatalf("mixed Q length %d end=%t", n, end)
+			}
 		}
 	}
 }

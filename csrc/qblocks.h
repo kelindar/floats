@@ -110,29 +110,32 @@ INLINE codes pairCodes(const uint8_t *p, int w) {
 // Two half scales multiply exactly in float32 (22 significant bits).
 // The integer dot adds at most 20 more bits, so even the scaled product
 // is exact in double and the accumulation can use FMA.
-INLINE void pair(double *out,const uint8_t *x,const uint8_t *y,long n,int w,int op) {
+INLINE void pair(double *out,const uint8_t *x,const uint8_t *y,long n,int w,int yw,int op) {
 #ifdef __AVX512F__
     #pragma clang fp contract(fast)
 #endif
     acc xy=0,xx=0,yy=0;
     int stride=4*w+2;
     for (long i=0;i<n;i++) {
-        codes a=pairCodes(x+i*stride,w);
+        // Mixed Q4/Q8 pairs need the ordinary split-half order on both
+        // sides. Only same-format Q4 pairs can use interleaved lanes.
+        codes a=w==yw?pairCodes(x+i*stride,w):unpack(x+i*stride,w);
         float sx=scale(x+i*stride);
         acc u=0;
-        if (op!=3) u=sx*sx*pairDot(a,a,w);
+        if (op!=3) u=sx*sx*pairDot(a,a,yw);
         if (op==5) {
             xx+=u;
             continue;
         }
-        codes b=pairCodes(y+i*stride,w);
-        float sy=scale(y+i*stride);
-        acc d=sx*sy*pairDot(a,b,w);
+        const uint8_t *block=y+i*(4*yw+2);
+        codes b=pairCodes(block,yw);
+        float sy=scale(block);
+        acc d=sx*sy*pairDot(a,b,yw);
         if (op==3) {
             xy+=d;
             continue;
         }
-        acc v=sy*sy*pairDot(b,b,w);
+        acc v=sy*sy*pairDot(b,b,yw);
         if (op==6) xy+=(u+v)-2*d;
         else {
             xy+=d;
@@ -146,12 +149,14 @@ INLINE void pair(double *out,const uint8_t *x,const uint8_t *y,long n,int w,int 
 }
 
 INLINE void pairs(double *out,const uint8_t *x,const uint8_t *y,long n,int w,int op) {
-    if (op==3) pair(out,x,y,n,w,3);
-    else if (op==5) pair(out,x,y,n,w,5);
+    if (op==7) pair(out,x,y,n,4,8,4);
+    else if (op==8) pair(out,x,y,n,4,8,3);
+    else if (op==3) pair(out,x,y,n,w,w,3);
+    else if (op==5) pair(out,x,y,n,w,w,5);
 #ifdef __AVX512F__
-    else if (op==4) pair(out,x,y,n,w,4);
-    else pair(out,x,y,n,w,6);
+    else if (op==4) pair(out,x,y,n,w,w,4);
+    else pair(out,x,y,n,w,w,6);
 #else
-    else pair(out,x,y,n,w,op);
+    else pair(out,x,y,n,w,w,op);
 #endif
 }

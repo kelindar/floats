@@ -35,19 +35,19 @@ func DotNorm[X Vector, Y operand](x X, y Y) (dot, norm2 float32) {
 func compressed[X Vector, Y operand](x X, y Y, op int) (float32, float32) {
 	switch v := any(y).(type) {
 	case FP4:
-		return scorePair(x, v, op)
+		return scoreFP(x, v, op)
 	case FP8:
-		return scorePair(x, v, op)
+		return scoreFP(x, v, op)
 	case FP16:
-		return scorePair(x, v, op)
+		return scoreFP(x, v, op)
 	case Q4:
-		return scorePair(x, v, op)
+		return scoreQ(x, v, 4, op)
 	default:
-		return scorePair(x, any(y).(Q8), op)
+		return scoreQ(x, any(y).(Q8), 8, op)
 	}
 }
 
-func scorePair[X Vector, Y interface {
+func scoreFP[X Vector, Y interface {
 	Vector
 	dot(Y) float32
 	cosine(Y) float32
@@ -60,6 +60,44 @@ func scorePair[X Vector, Y interface {
 			return a.cosine(y), 0
 		}
 	}
+	return scoreValues(x, y, op)
+}
+
+func scoreQ[X, Y Vector](x X, y Y, w, op int) (float32, float32) {
+	var a qBlocks
+	var width int
+	switch v := any(x).(type) {
+	case Q4:
+		a, width = qBlocks(v), 4
+	case Q8:
+		a, width = qBlocks(v), 8
+	default:
+		return scoreValues(x, y, op)
+	}
+	b := qBlocks{y.Bytes()}
+	// The mixed kernel takes Q4 first. DotNorm needs the caller's norm.
+	reduction := qCosine
+	if op == qDot {
+		reduction = qDot
+	}
+	if width != w {
+		reduction = qCross
+		if op == qDot {
+			reduction = qCrossDot
+		}
+	}
+	reverse := width > w
+	if reverse {
+		a, b, width = b, a, w
+	}
+	xy, xx, yy := a.reduce(b.data, nil, width, reduction)
+	if reverse {
+		xx, yy = yy, xx
+	}
+	return scoreResult(op, xy, xx, yy)
+}
+
+func scoreValues[X, Y Vector](x X, y Y, op int) (float32, float32) {
 	n := x.Len()
 	if n != y.Len() {
 		panic("floats: unequal lengths")
@@ -75,6 +113,10 @@ func scorePair[X Vector, Y interface {
 			yy += b * b
 		}
 	}
+	return scoreResult(op, xy, xx, yy)
+}
+
+func scoreResult(op int, xy, xx, yy float64) (float32, float32) {
 	if op == qCosine {
 		return similarity(xy, xx, yy), 0
 	}
