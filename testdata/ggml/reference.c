@@ -1,3 +1,6 @@
+// Copyright (c) Roman Atachiants and contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root
+
 // Build against the pinned GGML checkout only when regenerating the fixture.
 #include "ggml-quants.h"
 #include <float.h>

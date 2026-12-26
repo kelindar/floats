@@ -1,4 +1,7 @@
 #!/bin/sh
+# Copyright (c) Roman Atachiants and contributors. All rights reserved.
+# Licensed under the MIT license. See LICENSE file in the project root
+
 # From the floats repository root, pass a clean GGML source checkout.
 set -eu
 ggml=${1:?usage: sh testdata/ggml/verify.sh /path/to/ggml}

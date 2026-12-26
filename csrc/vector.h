@@ -1,3 +1,6 @@
+// Copyright (c) Roman Atachiants and contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root
+
 // Clang specializes these loops for each storage width. All calls receive a
 // positive multiple of eight. The Go caller handles tails and edge cases.
 #define INLINE static inline __attribute__((always_inline))

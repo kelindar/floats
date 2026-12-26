@@ -1,3 +1,6 @@
+// Copyright (c) Roman Atachiants and contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root
+
 #include "qkernel.h"
 
 // gocc: qEncodeSIMD(dst unsafe.Pointer, x unsafe.Pointer, n int, w int)

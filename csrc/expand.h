@@ -1,3 +1,6 @@
+// Copyright (c) Roman Atachiants and contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root
+
 #include "lanes.h"
 
 // Convert 16 E4M3FN codes to binary16 at 1/256 of the original value.

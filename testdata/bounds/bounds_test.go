@@ -1,3 +1,6 @@
+// Copyright (c) Roman Atachiants and contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root
+
 //go:build linux || darwin
 
 // Package bounds tests generated assembly with inaccessible guard pages.

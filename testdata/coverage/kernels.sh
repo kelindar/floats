@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (c) Roman Atachiants and contributors. All rights reserved.
+# Licensed under the MIT license. See LICENSE file in the project root
+
 # Run from the module root. Extra arguments go to clang (e.g. a cross sysroot).
 set -euo pipefail
 tmp=$(mktemp -d)
