@@ -20,8 +20,6 @@ import (
 type vector[V any] interface {
 	floats.Vector
 	Equal(V) bool
-	Dot(V) float32
-	Cosine(V) float32
 	DistanceSquared(V) float32
 	Norm() float32
 	Sum() float32
@@ -143,17 +141,17 @@ func measure[V vector[V]](b *bench.B, name string, newVector func(int, ...[]byte
 	name = label(name, size)
 	b.Run("Encode/"+name, func(int) { x.Encode(a) }, enc)
 	b.Run("Decode/"+name, func(int) { x.Decode(out) }, dec)
-	b.Run("Dot/"+name, func(int) { result = x.Dot(y) })
-	b.Run("Dot32/"+name, func(int) { result = x.Dot32(q) })
+	b.Run("Dot/"+name, func(int) { result = floats.Dot(x, y) })
+	b.Run("Dot32/"+name, func(int) { result = floats.Dot(x, q) })
 	// Alternate the fused and separate reductions on the same encoded row.
 	b.RunN("DotNorm32/"+name, func(int) int {
 		for range 128 {
-			result, other = x.DotNorm32(q)
+			result, other = floats.DotNorm(x, q)
 		}
 		return 128
 	}, func(int) int {
 		for range 128 {
-			result, other = x.Dot32(q), x.Dot(x)
+			result, other = floats.Dot(x, q), floats.Dot(x, x)
 		}
 		return 128
 	})
@@ -194,19 +192,19 @@ func measure[V vector[V]](b *bench.B, name string, newVector func(int, ...[]byte
 		}
 		b.Run("DotBatch/"+name, func(int) { floats.DotBatch(scores, rows, q) }, func(int) {
 			for i, row := range rows {
-				scores[i] = row.Dot32(q)
+				scores[i] = floats.Dot(row, q)
 			}
 		})
 		b.Run("CosineBatch/"+name, func(int) { floats.CosineBatch(scores, rows, q) }, func(int) {
 			for i, row := range rows {
-				scores[i] = row.Cosine32(q)
+				scores[i] = floats.Cosine(row, q)
 			}
 		})
 	}
 	b.Run("Sum/"+name, func(int) { result = x.Sum() })
 	b.Run("Norm/"+name, func(int) { result = x.Norm() })
-	b.Run("Cosine32/"+name, func(int) { result = x.Cosine32(q) })
-	b.Run("Cosine/"+name, func(int) { result = x.Cosine(y) })
+	b.Run("Cosine32/"+name, func(int) { result = floats.Cosine(x, q) })
+	b.Run("Cosine/"+name, func(int) { result = floats.Cosine(x, y) })
 	b.Run("DistanceSquared/"+name, func(int) { result = x.DistanceSquared(y) })
 	b.Run("MinMax/"+name, func(int) { result, other = x.MinMax() })
 	b.Run("Normalize/"+name, func(int) { x.Normalize(out) })
@@ -232,14 +230,14 @@ func measure[V vector[V]](b *bench.B, name string, newVector func(int, ...[]byte
 	b.Run(scan, func(int) {
 		var sum float32
 		for _, row := range rows {
-			sum += row.Dot32(q)
+			sum += floats.Dot(row, q)
 		}
 		result = sum
 	})
 	b.Run(scanNorm, func(int) {
 		var dot, norm float32
 		for _, row := range rows {
-			d, n := row.DotNorm32(q)
+			d, n := floats.DotNorm(row, q)
 			dot += d
 			norm += n
 		}
@@ -247,8 +245,8 @@ func measure[V vector[V]](b *bench.B, name string, newVector func(int, ...[]byte
 	}, func(int) {
 		var dot, norm float32
 		for _, row := range rows {
-			dot += row.Dot32(q)
-			norm += row.Dot(row)
+			dot += floats.Dot(row, q)
+			norm += floats.Dot(row, row)
 		}
 		result, other = dot, norm
 	})

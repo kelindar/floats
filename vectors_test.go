@@ -16,14 +16,8 @@ import (
 // Compile every vector against the same caller contract without introducing
 // a runtime interface in the package.
 type vector[V any] interface {
-	Len() int
-	At(int) float32
+	floats.Vector
 	All() iter.Seq2[int, float32]
-	Encode([]float32)
-	Decode([]float32)
-	Dot(V) float32
-	Dot32([]float32) float32
-	Cosine(V) float32
 	DistanceSquared(V) float32
 	Norm() float32
 	Sum() float32
@@ -45,7 +39,7 @@ func checkVector[V vector[V]](t *testing.T, newVector func(int, ...[]byte) V) {
 	x, y := newVector(n), newVector(n)
 	require.Equal(t, n, x.Len())
 	assert.Zero(t, x.Norm())
-	assert.True(t, math.IsNaN(float64(x.Cosine(y))))
+	assert.True(t, math.IsNaN(float64(floats.Cosine(x, y))))
 	a, b := make([]float32, n), make([]float32, n)
 	for i := range a {
 		a[i] = float32(i%7 - 3)
@@ -89,12 +83,12 @@ func checkVector[V vector[V]](t *testing.T, newVector func(int, ...[]byte) V) {
 		s += p
 		d += (p - q) * (p - q)
 	}
-	assert.Equal(t, float32(xy), x.Dot(y))
-	assert.Equal(t, float32(xy), x.Dot32(b))
+	assert.Equal(t, float32(xy), floats.Dot(x, y))
+	assert.Equal(t, float32(xy), floats.Dot(x, b))
 	assert.Equal(t, float32(s), x.Sum())
 	assert.Equal(t, float32(d), x.DistanceSquared(y))
 	assert.InDelta(t, math.Sqrt(xx), x.Norm(), 1e-6)
-	assert.InDelta(t, xy/math.Sqrt(xx*yy), x.Cosine(y), 1e-6)
+	assert.InDelta(t, xy/math.Sqrt(xx*yy), floats.Cosine(x, y), 1e-6)
 	lo, hi := x.MinMax()
 	assert.Equal(t, slices.Min(a), lo)
 	assert.Equal(t, slices.Max(a), hi)
@@ -113,14 +107,14 @@ func checkVector[V vector[V]](t *testing.T, newVector func(int, ...[]byte) V) {
 	empty.Normalize(nil)
 	empty.Scale(1)
 	assert.Zero(t, empty.Sum())
-	assert.Zero(t, empty.Dot(empty))
-	assert.True(t, math.IsNaN(float64(empty.Cosine(empty))))
+	assert.Zero(t, floats.Dot(empty, empty))
+	assert.True(t, math.IsNaN(float64(floats.Cosine(empty, empty))))
 	assert.Panics(t, func() { empty.MinMax() })
 	assert.Panics(t, func() { x.At(-1) })
 	assert.Panics(t, func() { x.At(n) })
-	assert.Panics(t, func() { x.Dot(empty) })
-	assert.Panics(t, func() { x.Dot32(nil) })
-	assert.Panics(t, func() { x.Cosine(empty) })
+	assert.Panics(t, func() { floats.Dot(x, empty) })
+	assert.Panics(t, func() { floats.Dot(x, []float32(nil)) })
+	assert.Panics(t, func() { floats.Cosine(x, empty) })
 	assert.Panics(t, func() { x.DistanceSquared(empty) })
 	assert.Panics(t, func() { x.Encode(a[:n-1]) })
 	assert.Panics(t, func() { x.Decode(out[:n-1]) })
@@ -130,9 +124,9 @@ func checkVector[V vector[V]](t *testing.T, newVector func(int, ...[]byte) V) {
 		x.Encode(a)
 		x.Decode(out)
 		x.At(0)
-		x.Dot(y)
-		x.Dot32(b)
-		x.Cosine(y)
+		floats.Dot(x, y)
+		floats.Dot(x, b)
+		floats.Cosine(x, y)
 		x.DistanceSquared(y)
 		x.MinMax()
 		x.Sum()

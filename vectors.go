@@ -16,8 +16,7 @@ func nibble(data []byte, i int) float32 {
 	return Float4(data[i/2] >> uint(i%2*4)).Float32()
 }
 
-// Dot returns the inner product of two packed vectors. Unequal lengths panic.
-func (x FP4) Dot(y FP4) float32 {
+func (x FP4) dot(y FP4) float32 {
 	if x.n != y.n {
 		panic("floats: unequal lengths")
 	}
@@ -32,8 +31,7 @@ func (x FP4) Dot(y FP4) float32 {
 	return float32(sum)
 }
 
-// Dot32 returns the inner product with a float32 query. Unequal lengths panic.
-func (x FP4) Dot32(y []float32) float32 {
+func (x FP4) dot32(y []float32) float32 {
 	if x.n != len(y) {
 		panic("floats: unequal lengths")
 	}
@@ -179,11 +177,9 @@ func (x FP8) Encode(src []float32) {
 // Decode writes Len values into dst. A short destination panics before writing.
 func (x FP8) Decode(dst []float32) { decode(dst, x) }
 
-// Dot returns the inner product with an equal-length vector.
-func (x FP8) Dot(y FP8) float32 { return dot(x, y) }
+func (x FP8) dot(y FP8) float32 { return dot(x, y) }
 
-// Dot32 returns the inner product with an equal-length float32 query.
-func (x FP8) Dot32(y []float32) float32 { return dot32(x, y) }
+func (x FP8) dot32(y []float32) float32 { return dot32(x, y) }
 
 // Sum returns the sum of the elements.
 func (x FP8) Sum() float32 { return sum(x) }
@@ -191,8 +187,7 @@ func (x FP8) Sum() float32 { return sum(x) }
 // Norm returns the Euclidean length.
 func (x FP8) Norm() float32 { return norm(x) }
 
-// Cosine returns cosine similarity, or NaN for a zero norm.
-func (x FP8) Cosine(y FP8) float32 { return cosine(x, y) }
+func (x FP8) cosine(y FP8) float32 { return cosine(x, y) }
 
 // DistanceSquared returns the squared Euclidean distance.
 func (x FP8) DistanceSquared(y FP8) float32 { return distanceSquared(x, y) }
@@ -248,11 +243,9 @@ func (x FP16) Encode(src []float32) {
 // Decode writes Len values into dst. A short destination panics before writing.
 func (x FP16) Decode(dst []float32) { decode(dst, x) }
 
-// Dot returns the inner product with an equal-length vector.
-func (x FP16) Dot(y FP16) float32 { return dot(x, y) }
+func (x FP16) dot(y FP16) float32 { return dot(x, y) }
 
-// Dot32 returns the inner product with an equal-length float32 query.
-func (x FP16) Dot32(y []float32) float32 { return dot32(x, y) }
+func (x FP16) dot32(y []float32) float32 { return dot32(x, y) }
 
 // Sum returns the sum of the elements.
 func (x FP16) Sum() float32 { return sum(x) }
@@ -260,8 +253,7 @@ func (x FP16) Sum() float32 { return sum(x) }
 // Norm returns the Euclidean length.
 func (x FP16) Norm() float32 { return norm(x) }
 
-// Cosine returns cosine similarity, or NaN for a zero norm.
-func (x FP16) Cosine(y FP16) float32 { return cosine(x, y) }
+func (x FP16) cosine(y FP16) float32 { return cosine(x, y) }
 
 // DistanceSquared returns the squared Euclidean distance.
 func (x FP16) DistanceSquared(y FP16) float32 { return distanceSquared(x, y) }

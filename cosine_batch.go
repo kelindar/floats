@@ -2,7 +2,7 @@ package floats
 
 import "math"
 
-// CosineBatch writes rows[i].Cosine32(query) to dst[i], sharing the query
+// CosineBatch writes rows[i].Cosine(query) to dst[i], sharing the query
 // norm across rows. A zero norm gives NaN. It checks every length before
 // writing. dst must have room for all scores and must not overlap the query
 // or row storage. No buffers are retained.
@@ -12,7 +12,7 @@ func CosineBatch[V Vector](dst []float32, rows []V, query []float32) {
 		return
 	}
 	// Fuse query statistics into the first row, even for a one-row
-	// batch. Keep the wide intermediates used by Cosine32 throughout.
+	// batch. Keep the wide intermediates used by Cosine throughout.
 	var dot, xx, norm float64
 	switch r := any(rows).(type) {
 	case []Q4:

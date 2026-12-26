@@ -64,7 +64,7 @@ func (x FP4) norm() float64 {
 	if x.n == 0 {
 		return 0
 	}
-	return math.Sqrt(float64(x.Dot(x)))
+	return math.Sqrt(float64(x.dot(x)))
 }
 
 // Normalize writes a unit vector into dst, or zeros for a zero vector.
@@ -86,8 +86,7 @@ func (x FP4) Normalize(dst []float32) {
 // Norm returns the Euclidean length.
 func (x FP4) Norm() float32 { return float32(x.norm()) }
 
-// Cosine returns cosine similarity, or NaN for a zero norm.
-func (x FP4) Cosine(y FP4) float32 {
+func (x FP4) cosine(y FP4) float32 {
 	if x.n != y.n {
 		panic("floats: unequal lengths")
 	}

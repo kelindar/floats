@@ -1,5 +1,9 @@
 # Benchmarks
 
+Benchmark labels ending in `32` identify float32 queries. The labels
+stay stable for historical comparisons. For example, `Cosine32` now
+measures `floats.Cosine(row, query)`.
+
 See [accuracy and recall](accuracy/README.md) and [search throughput](search/README.md).
 
 The [benchmark module](go.mod) uses [kelindar/bench](https://github.com/kelindar/bench)

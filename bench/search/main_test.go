@@ -18,9 +18,9 @@ func TestSearchScores(t *testing.T) {
 	x.Set(1, 4)
 	q := make([]float32, x.Len())
 	q[1] = 2
-	dot, norm2 := x.DotNorm32(q)
-	if dot != 8 || norm2 != 25 || x.Cosine32(q) != .8 {
-		t.Fatalf("dot %g, squared norm %g, cosine %g", dot, norm2, x.Cosine32(q))
+	dot, norm2 := x.DotNorm(q)
+	if dot != 8 || norm2 != 25 || x.Cosine(q) != .8 {
+		t.Fatalf("dot %g, squared norm %g, cosine %g", dot, norm2, x.Cosine(q))
 	}
 }
 

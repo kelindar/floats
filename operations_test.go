@@ -28,7 +28,7 @@ func checkRows[V Vector](t *testing.T, newVector func(int, ...[]byte) V, n int) 
 	out[len(rows)] = 123
 	DotBatch(out, rows, q)
 	for i, row := range rows {
-		assert.Equal(t, row.Dot32(q), out[i])
+		assert.Equal(t, Dot(row, q), out[i])
 	}
 	assert.Equal(t, float32(123), out[len(rows)])
 	assert.Zero(t, testing.AllocsPerRun(5, func() { DotBatch(out, rows, q) }))
@@ -104,9 +104,9 @@ func TestBatchSpecial(t *testing.T) {
 	rows[3].data[35] = 0x7e
 	var out [4]float32
 	DotBatch(out[:], rows, q)
-	assert.Equal(t, rows[0].Dot32(q), out[0])
+	assert.Equal(t, Dot(rows[0], q), out[0])
 	assert.True(t, math.IsNaN(float64(out[1])))
-	assert.Equal(t, rows[0].Dot32(q), out[2])
+	assert.Equal(t, Dot(rows[0], q), out[2])
 	assert.True(t, math.IsNaN(float64(out[3])))
 }
 
@@ -176,9 +176,9 @@ func TestPackedCosine(t *testing.T) {
 			yy += b * b
 		}
 		if xx*yy == 0 {
-			assert.True(t, math.IsNaN(float64(x.Cosine(y))))
+			assert.True(t, math.IsNaN(float64(Cosine(x, y))))
 		} else {
-			assert.Equal(t, similarity(xy, xx, yy), x.Cosine(y))
+			assert.Equal(t, similarity(xy, xx, yy), Cosine(x, y))
 		}
 	}
 }
@@ -224,7 +224,7 @@ func fuzzRow[V Vector](t *testing.T, x V, alpha float32) {
 	}
 	var scores [4]float32
 	DotBatch(scores[:], []V{x, x, x, x}, q)
-	want := x.Dot32(q)
+	want := Dot(x, q)
 	for _, v := range scores {
 		require.True(t, same(v, want), "%T batch %v want %v", x, v, want)
 	}

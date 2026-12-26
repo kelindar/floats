@@ -27,13 +27,13 @@ func checkSearch[V Vector](t *testing.T, x V) {
 	n := x.Len()
 	q := make([]float32, n+1)[1:]
 	src := make([]float32, n)
-	assert.Panics(t, func() { x.DotNorm32(make([]float32, n+1)) })
-	assert.Panics(t, func() { x.Cosine32(make([]float32, n+1)) })
-	d, s := x.DotNorm32(q)
+	assert.Panics(t, func() { DotNorm(x, make([]float32, n+1)) })
+	assert.Panics(t, func() { Cosine(x, make([]float32, n+1)) })
+	d, s := DotNorm(x, q)
 	assert.Zero(t, d)
 	assert.Zero(t, s)
-	assert.True(t, math.IsNaN(float64(x.Cosine32(q))))
-	assert.Zero(t, testing.AllocsPerRun(5, func() { x.DotNorm32(q); x.Cosine32(q) }))
+	assert.True(t, math.IsNaN(float64(Cosine(x, q))))
+	assert.Zero(t, testing.AllocsPerRun(5, func() { DotNorm(x, q); Cosine(x, q) }))
 	if n == 0 {
 		return
 	}
@@ -55,8 +55,8 @@ func checkSearch[V Vector](t *testing.T, x V) {
 			xx += a * a
 			yy += b * b
 		}
-		dot, norm := x.DotNorm32(q)
-		cos := x.Cosine32(q)
+		dot, norm := DotNorm(x, q)
+		cos := Cosine(x, q)
 		if xx*yy == 0 {
 			require.True(t, math.IsNaN(float64(cos)))
 			continue
@@ -88,9 +88,9 @@ func TestSearchExtremes(t *testing.T) {
 	checkNaNSearch(t, y, q[:])
 	y[63] = 0x7c00
 	q[63] = 1
-	d, s := y.DotNorm32(q[:])
+	d, s := DotNorm(y, q[:])
 	assert.True(t, math.IsInf(float64(d), 1) && math.IsInf(float64(s), 1))
-	assert.True(t, math.IsNaN(float64(y.Cosine32(q[:]))))
+	assert.True(t, math.IsNaN(float64(Cosine(y, q[:]))))
 }
 
 func checkQueries[V Vector](t *testing.T, x V) {
@@ -100,8 +100,8 @@ func checkQueries[V Vector](t *testing.T, x V) {
 	x.Encode(q)
 	for _, v := range []float32{0, math.SmallestNonzeroFloat32, -math.MaxFloat32, 0x1p-60, 0x1p30, float32(math.Inf(1)), float32(math.NaN())} {
 		q[i] = v
-		d, s := x.DotNorm32(q)
-		c := x.Cosine32(q)
+		d, s := DotNorm(x, q)
+		c := Cosine(x, q)
 		require.Equal(t, x.At(i)*x.At(i), s)
 		if math.IsNaN(float64(v)) {
 			require.True(t, math.IsNaN(float64(d)))
@@ -117,10 +117,10 @@ func checkQueries[V Vector](t *testing.T, x V) {
 }
 
 func checkNaNSearch[V Vector](t *testing.T, x V, q []float32) {
-	d, s := x.DotNorm32(q)
+	d, s := DotNorm(x, q)
 	assert.True(t, math.IsNaN(float64(d)))
 	assert.True(t, math.IsNaN(float64(s)))
-	assert.True(t, math.IsNaN(float64(x.Cosine32(q))))
+	assert.True(t, math.IsNaN(float64(Cosine(x, q))))
 }
 
 func TestSearchUnaligned(t *testing.T) {
@@ -166,11 +166,11 @@ func fuzzSearch[V Vector](t *testing.T, x V, src, q []float32) {
 		xx += a * a
 		yy += b * b
 	}
-	d, s := x.DotNorm32(q)
+	d, s := DotNorm(x, q)
 	length := math.Sqrt(xx * yy)
 	require.InDelta(t, xy, d, length*2e-6)
 	require.InDelta(t, xx, s, xx*2e-6)
-	c := float64(x.Cosine32(q))
+	c := float64(Cosine(x, q))
 	var scores [2]float32
 	CosineBatch(scores[:], []V{x, x}, q)
 	if length == 0 {
@@ -193,12 +193,12 @@ func checkUnits[V Vector](t *testing.T, x V, smallest float32, shift int) {
 	src[0], src[63], src[64] = smallest, smallest, smallest
 	x.Encode(src[:])
 	q[0] = float32(math.Ldexp(math.SmallestNonzeroFloat32, shift))
-	d, s := x.DotNorm32(q[:])
+	d, s := DotNorm(x, q[:])
 	require.Equal(t, float32(math.SmallestNonzeroFloat32), d)
 	require.Equal(t, 3*smallest*smallest, s)
 	for _, v := range []float32{math.Nextafter32(0x1p24, 0), 0x1p24, -0x1p24, math.MaxFloat32} {
 		q[63], q[64] = v, -v/2
-		d, s = x.DotNorm32(q[:])
+		d, s = DotNorm(x, q[:])
 		require.Equal(t, smallest*(v/2), d)
 		require.Equal(t, 3*smallest*smallest, s)
 	}

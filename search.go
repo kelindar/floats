@@ -1,6 +1,6 @@
 package floats
 
-// The SIMD prefix and scalar tail both return wide sums so Cosine32
+// The SIMD prefix and scalar tail both return wide sums so Cosine
 // can use lengths outside the float32 range.
 func searchFlat[T scalar](x []T, y []float32, cosine bool) (float64, float64, float64) {
 	if len(x) != len(y) {
@@ -52,38 +52,29 @@ func searchPacked(data []byte, size int, y []float32, cosine bool) (float64, flo
 	return dot, norm, query
 }
 
-// DotNorm32 returns x·y and x·x in one pass. Unequal lengths panic.
-func (x FP4) DotNorm32(y []float32) (dot, norm2 float32) {
+func (x FP4) dotNorm32(y []float32) (dot, norm2 float32) {
 	xy, xx, _ := searchPacked(x.data, x.n, y, false)
 	return float32(xy), float32(xx)
 }
 
-// Cosine32 returns cosine similarity with y, or NaN for a zero norm.
-// Unequal lengths panic.
-func (x FP4) Cosine32(y []float32) float32 {
+func (x FP4) cosine32(y []float32) float32 {
 	return similarity(searchPacked(x.data, x.n, y, true))
 }
 
-// DotNorm32 returns x·y and x·x in one pass. Unequal lengths panic.
-func (x FP8) DotNorm32(y []float32) (dot, norm2 float32) {
+func (x FP8) dotNorm32(y []float32) (dot, norm2 float32) {
 	xy, xx, _ := searchFlat(x, y, false)
 	return float32(xy), float32(xx)
 }
 
-// Cosine32 returns cosine similarity with y, or NaN for a zero norm.
-// Unequal lengths panic.
-func (x FP8) Cosine32(y []float32) float32 {
+func (x FP8) cosine32(y []float32) float32 {
 	return similarity(searchFlat(x, y, true))
 }
 
-// DotNorm32 returns x·y and x·x in one pass. Unequal lengths panic.
-func (x FP16) DotNorm32(y []float32) (dot, norm2 float32) {
+func (x FP16) dotNorm32(y []float32) (dot, norm2 float32) {
 	xy, xx, _ := searchFlat(x, y, false)
 	return float32(xy), float32(xx)
 }
 
-// Cosine32 returns cosine similarity with y, or NaN for a zero norm.
-// Unequal lengths panic.
-func (x FP16) Cosine32(y []float32) float32 {
+func (x FP16) cosine32(y []float32) float32 {
 	return similarity(searchFlat(x, y, true))
 }

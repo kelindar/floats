@@ -198,7 +198,7 @@ func FuzzVectors(f *testing.F) {
 			sum += p
 		}
 		assert.Equal(t, want, x.Dot(y))
-		assert.Equal(t, mixed, x.Dot32(b))
+		assert.Equal(t, mixed, x.Dot(b))
 		assert.Equal(t, distance, x.DistanceSquared(y))
 		assert.Equal(t, sum, x.Sum())
 		x.Decode(b)

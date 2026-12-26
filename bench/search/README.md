@@ -1,5 +1,9 @@
 # Vector search benchmarks
 
+Benchmark labels ending in `32` identify float32 queries. The labels
+stay stable for historical comparisons. For example, `Cosine32` now
+measures `floats.Cosine(row, query)`.
+
 Run from `bench` on an idle CPU. Use `-mib` above its last-level cache
 size. Each command replaces the output CSV and leaves `bench.gob` alone.
 
@@ -234,3 +238,33 @@ GOMAXPROCS=1 go run ./accuracy -scan -input "$work/fashion.f32" -dims 784 -queri
 | Food | Q8 | 141 µs | 188 µs | 261 µs |
 | Fashion | Q4 | 6.5 ms | 11.1 ms | 12.5 ms |
 | Fashion | Q8 | 6.6 ms | 8.6 ms | 12.2 ms |
+
+## Q4 follow-up and generic scoring
+
+A paired check against `56a92be` rotated the old and new functions over
+identical, unaligned 64 MiB buffers at 1,536 dimensions. Each entry is
+median thread CPU ns per row. The SIMD run used 99 samples and the
+portable run used 15. Both included all score writes and excluded
+top-ten selection. The cached comparison includes the normalization
+loop. All calls allocated zero bytes.
+
+| Path | Previous CosineBatch | New CosineBatch | Cached DotBatch |
+| --- | ---: | ---: | ---: |
+| Q4 AVX-512 | 297 | 293 | 221 |
+| Q4 portable | 3,516 | 2,544 | 2,901 |
+| Q8 portable | 3,045 | 2,015 | 2,771 |
+
+The wide Q4 kernel now uses two byte shuffles to look up exact squared
+codes and sums unsigned bytes in groups of eight. It preserves the
+float64 dot accumulation. One 25-sample run improved from 302 to 277 ns,
+but the longer run above showed only a small gain. Some runs were flat.
+The new kernel still spends about a third more time than cached scoring
+on this CPU. The wide Q8 norm still uses FMA. Portable Go computes
+integer squares in a dedicated fused loop and retains the IEEE path
+for infinite scales.
+
+Generic methods add a small dispatch cost. In a separate 73-sample
+hot comparison, Q4 dot with a 32-element float32 query took 17 ns
+versus 13 ns with the previous method. At 1,536 elements it took 282
+versus 280 ns. Cross-format dot and cosine use portable accumulation.
+The batch APIs dispatch independently of the public single-row methods.

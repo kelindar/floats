@@ -236,7 +236,7 @@ func checkQBatch[V Vector](t *testing.T, x, y V, q []float32) {
 	var dst, want [33]float32
 	for i := range rows {
 		rows[i] = [2]V{x, y}[i%2]
-		want[i] = rows[i].Dot32(q)
+		want[i] = Dot(rows[i], q)
 	}
 	for _, n := range []int{3, len(rows)} {
 		DotBatch(dst[:n], rows[:n], q)

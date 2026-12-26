@@ -272,7 +272,7 @@ func library[V floats.Vector](x, decoded []float32, n int, name string, size int
 			}
 		}
 	}
-	report(name, size, sat, func(i int, q []float32) float32 { return rows[i/n].Cosine32(q) })
+	report(name, size, sat, func(i int, q []float32) float32 { return floats.Cosine(rows[i/n], q) })
 }
 
 // Reference-only peak scaling with one float32 scale per nonzero row.
@@ -355,7 +355,7 @@ func topRows[V interface {
 	})
 	b.Run("CosineTop10/"+name, func(int) {
 		for i, row := range rows {
-			scores[i] = row.Cosine32(q)
+			scores[i] = floats.Cosine(row, q)
 		}
 		winners = topTen(scores)
 	})
@@ -406,7 +406,7 @@ func compareRows[V floats.Vector](name string, x, q []float32, n int, top []int,
 		query := q[j*n:][:n]
 		floats.CosineBatch(b, rows, query)
 		for i, row := range rows {
-			a[i] = row.Cosine32(query)
+			a[i] = floats.Cosine(row, query)
 			if math.IsNaN(float64(a[i])) && math.IsNaN(float64(b[i])) {
 				continue
 			}

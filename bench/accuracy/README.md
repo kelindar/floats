@@ -1,7 +1,7 @@
 # Reconstruction and retrieval
 
 Run these commands from `bench`. The accuracy tool uses all five public
-encoders and scores each stored row with `Cosine32`. The benchmark-only
+encoders and scores each stored row with `Cosine(query)`. The benchmark-only
 references divide each row's absolute maximum by 127 (symmetric INT8,
 nearest even), 448 (FP8) or 6 (FP4). They store one float32 multiplier
 per row and score the reconstructed values. The library's FP formats
@@ -102,7 +102,7 @@ dimensions on the Gaussian sweep, Q4 and Q8 had relative L2 errors of
 ## Batch ranking parity
 
 Run from `bench` with the same files as above. The comparison borrows
-rows from unaligned storage, scores every query with both `Cosine32`
+rows from unaligned storage, scores every query with both `Cosine(query)`
 and `CosineBatch`, then compares the ordered top ten and Recall@10
 against the original float32 data.
 

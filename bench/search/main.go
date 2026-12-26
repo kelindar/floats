@@ -21,8 +21,6 @@ type vector[V any] interface {
 	floats.Vector
 	Slice(int, int) V
 	Norm() float32
-	Dot(V) float32
-	Cosine(V) float32
 	DistanceSquared(V) float32
 }
 
@@ -124,11 +122,11 @@ func run[V vector[V]](b *bench.B, scan bool, n int, name string, newVector func(
 		hot("ToFP16", size+2*n, func() { floats.Convert(half, x) })
 		hot("FromFP16", size+2*n, func() { floats.Convert(y, half) })
 		y.Encode(q)
-		hot("Dot", 2*size, func() { sink = x.Dot(y) })
-		hot("Dot32", mixed, func() { sink = x.Dot32(q) })
-		hot("DotNorm32", mixed, func() { sink, second = x.DotNorm32(q) })
-		hot("Cosine32", mixed, func() { sink = x.Cosine32(q) })
-		hot("Cosine", 2*size, func() { sink = x.Cosine(y) })
+		hot("Dot", 2*size, func() { sink = floats.Dot(x, y) })
+		hot("Dot32", mixed, func() { sink = floats.Dot(x, q) })
+		hot("DotNorm32", mixed, func() { sink, second = floats.DotNorm(x, q) })
+		hot("Cosine32", mixed, func() { sink = floats.Cosine(x, q) })
+		hot("Cosine", 2*size, func() { sink = floats.Cosine(x, y) })
 		hot("DistanceSquared", 2*size, func() { sink = x.DistanceSquared(y) })
 		return cases
 	}
@@ -149,14 +147,14 @@ func run[V vector[V]](b *bench.B, scan bool, n int, name string, newVector func(
 	b.Run(record("ScanDot32", count, size), func(int) {
 		var sum float32
 		for _, x := range rows {
-			sum += x.Dot32(q)
+			sum += floats.Dot(x, q)
 		}
 		sink = sum
 	})
 	b.Run(record("ScanDotNorm32", count, size), func(int) {
 		var sum, norm float32
 		for _, x := range rows {
-			d, s := x.DotNorm32(q)
+			d, s := floats.DotNorm(x, q)
 			sum += d
 			norm += s
 		}
@@ -165,7 +163,7 @@ func run[V vector[V]](b *bench.B, scan bool, n int, name string, newVector func(
 	b.Run(record("ScanCosine32", count, size), func(int) {
 		var sum float32
 		for _, x := range rows {
-			sum += x.Cosine32(q)
+			sum += floats.Cosine(x, q)
 		}
 		sink = sum
 	})
@@ -249,12 +247,12 @@ func cosineCases[V vector[V]](b *bench.B, rows []V, q []float32, key string, siz
 	}
 	run("RowCosine", size, func(query []float32) {
 		for i, x := range rows {
-			scores[i] = x.Cosine32(query)
+			scores[i] = floats.Cosine(x, query)
 		}
 	})
 	run("FusedCosine", size, func(query []float32) {
 		for i, x := range rows {
-			dot, xx := x.DotNorm32(query)
+			dot, xx := floats.DotNorm(x, query)
 			scores[i] = dot * iq / float32(math.Sqrt(float64(xx)))
 		}
 	})

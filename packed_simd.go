@@ -110,7 +110,7 @@ func axpyVector(dst []float32, data []byte, w int, alpha float32) int {
 	return n
 }
 
-// Score four rows per call, sharing query loads. Dot32 handles leftovers.
+// Score four rows per call, sharing query loads. The single-row kernel handles leftovers.
 func batchVector[V Vector](dst []float32, rows []V, query []float32) int {
 	n := len(query)
 	if !vector || n == 0 || n%32 != 0 {

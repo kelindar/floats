@@ -31,7 +31,7 @@ func main() {
     v.Encode(input[:])
     v.Decode(decoded[:])
     fmt.Println(decoded[0], decoded[16]) // -8 3
-    fmt.Println(v.Dot32(query[:]))       // -2
+    fmt.Println(v.Dot(query[:]))         // -2
     fmt.Println(len(v.Bytes()))          // 18
 }
 ```
@@ -61,7 +61,7 @@ the tensor bytes. This package does not parse GGUF files.
 ```go
 const n = 1536
 row := floats.NewQ4(n, raw)
-score := row.Dot32(query)
+score := row.Dot(query)
 
 stride := floats.SizeQ8(n)
 buf := make([]byte, 2*stride)
@@ -131,9 +131,9 @@ memory when you supply the buffers. Pairwise operations require equal lengths.
 | Iterate | `v.All()` | Index and decoded value as `iter.Seq2[int, float32]` |
 | Encode | `v.Encode(src)` | Overwrites the vector from exactly `v.Len()` float32 values |
 | Decode | `v.Decode(dst)` | Writes the first `v.Len()` slots of a `[]float32` |
-| Dot product | `v.Dot(other)`, `v.Dot32(query)` | Inner product with the same vector type or a `[]float32` |
-| Dot and squared norm | `v.DotNorm32(query)` | Returns `v·query` and `v·v` in one pass |
-| Similarity | `v.Cosine(other)`, `v.Cosine32(query)` | Cosine similarity, or NaN if either norm is zero |
+| Dot product | `v.Dot(y)` | Inner product with any vector or a `[]float32` |
+| Dot and squared norm | `v.DotNorm(y)` | Returns `v·y` and `v·v` in one pass |
+| Similarity | `v.Cosine(y)` | Cosine similarity, or NaN if either norm is zero |
 | Distance | `v.DistanceSquared(other)` | Sum of squared differences |
 | Magnitude | `v.Norm()` | Euclidean length |
 | Summation | `v.Sum()` | Sum of all values |
@@ -143,9 +143,33 @@ memory when you supply the buffers. Pairwise operations require equal lengths.
 | Compare | `v.Equal(other)`, `v.EqualBits(other)` | Compare decoded values or exact storage of the same type |
 | Rescale | `v.Scale(factor)` | Multiplies in place and rounds to the storage format |
 
-### Search with a float32 query
+### Choosing a scoring operation
 
-Use `row.Cosine32(query)` for a single row and `CosineBatch` for an
+`Dot`, `DotNorm` and `Cosine` accept any of the five vector types or a
+`[]float32` as the right operand. The argument type selects the implementation.
+
+```go
+// row is Q4, other is Q8 and query is []float32 of the same length.
+score := row.Cosine(query)
+cross := row.Cosine(other)
+dot, norm2 := row.DotNorm(query)
+```
+
+Same-format dot products and cosine similarity use the existing specialized
+kernels. Float32 queries retain their full precision. Cross-format pairs
+and compressed `DotNorm` use a portable loop with float64 sums. They read
+both inputs directly, without allocating a decoded vector.
+
+When writing generic Go code, use the package functions. Go interfaces
+cannot declare methods with their own type parameters.
+
+```go
+func score[X, Y floats.Vector](x X, y Y) float32 {
+    return floats.Cosine(x, y)
+}
+```
+
+Use `row.Cosine(query)` for a single row and `CosineBatch` for an
 exhaustive cosine scan. Both keep a float32 query at full precision,
 clamp finite scores to [−1, 1] and return NaN for zero norms, including
 empty vectors. Filter NaNs before ranking. Reduction order can change
@@ -177,13 +201,13 @@ are written. Keep scores separate from query and row storage.
 - `DotBatch` computes plain dot products. Use it for inner product
   search or when the stored vectors and query already have unit norm.
   Quantization can change vector lengths.
-- `row.DotNorm32(query)` returns the dot product and squared row norm
+- `row.DotNorm(query)` returns the dot product and squared row norm
   together for custom scoring. Both outputs round to float32. The cosine
   APIs keep wider intermediates for extreme inputs.
 
-At 1,536 dimensions on an AMD EPYC 9V74, 64 MiB scans with
-`CosineBatch` took 327 ns per Q4 row and 267 ns per Q8 row, with zero
-allocations. See the [benchmark comparisons](bench/search/README.md)
+On an AMD EPYC 9V74, a 64 MiB scan of 1,536-dimensional Q4 rows
+took 293 ns per row with `CosineBatch` and 221 ns with cached inverse
+norms and `DotBatch`. Both used zero allocations. See the [benchmark comparisons](bench/search/README.md)
 and [retrieval checks](bench/accuracy/README.md).
 
 ### Conversion and mutation
@@ -267,7 +291,7 @@ CPU with AVX-512 and Go 1.27.5. The first five measurements use hot
 buffers. DotBatch scans 64 MiB. All measured operations used zero
 allocations with preallocated buffers.
 
-| Format | Encode | Decode | Dot | Dot32 | Cosine32 | DotBatch |
+| Format | Encode | Decode | Dot (same type) | Dot (float32) | Cosine (float32) | DotBatch |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | FP16 | 133 | 78 | 94 | 80 | 180 | 351 |
 | FP8 | 347 | 153 | 255 | 158 | 245 | 343 |
@@ -304,6 +328,15 @@ assembly using gocc v0.4.0. See [coverage and fuzzing](testdata/coverage/README.
 for architecture-specific checks.
 
 ## Migration
+
+Replace `x.Dot32(q)`, `x.DotNorm32(q)` and `x.Cosine32(q)` with
+`x.Dot(q)`, `x.DotNorm(q)` and `x.Cosine(q)`. Calls with two vectors of
+the same type keep their spelling. Use typed empty slices such as
+`[]float32(nil)` for type inference. Method values need an explicit
+operand type, for example `x.Cosine[[]float32]`. Replace interfaces
+requiring a fixed scoring method with `floats.Vector` constraints and
+`floats.Dot(x, y)`, `floats.DotNorm(x, y)` or `floats.Cosine(x, y)`.
+Batch signatures and stored bytes are unchanged.
 
 This release removes MXFP4, MXFP8, LMFP4 and LMFP8. Decode existing
 data with the previous version (`b0ad39a`), pad if necessary, and

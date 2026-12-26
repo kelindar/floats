@@ -3,26 +3,26 @@ package floats
 // Vector constrains generic algorithms to the supported storage formats.
 // The methods read or update caller-owned buffers without retaining them.
 type Vector interface {
-	FP4 | FP8 | FP16 | Q4 | Q8
+	formats
 	Len() int
 	Bytes() []byte
 	At(int) float32
 	Encode([]float32)
 	Decode([]float32)
-	Dot32([]float32) float32
-	DotNorm32([]float32) (dot, norm2 float32)
-	Cosine32([]float32) float32
+	dot32([]float32) float32
+	dotNorm32([]float32) (dot, norm2 float32)
+	cosine32([]float32) float32
 	Axpy([]float32, float32)
 }
 
-// DotBatch writes rows[i].Dot32(query) to dst[i]. It checks every row
+// DotBatch writes rows[i].Dot(query) to dst[i]. It checks every row
 // before writing. dst must have room for all rows and must not overlap
 // query or row storage. No buffers are retained.
 func DotBatch[V Vector](dst []float32, rows []V, query []float32) {
 	checkBatch(dst, rows, query)
 	start := batchVector(dst, rows, query)
 	for i := start; i < len(rows); i++ {
-		dst[i] = rows[i].Dot32(query)
+		dst[i] = rows[i].dot32(query)
 	}
 }
 

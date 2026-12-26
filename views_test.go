@@ -169,7 +169,7 @@ func TestBorrowFP16Bytes(t *testing.T) {
 		x.Decode(dst)
 		assert.Equal(t, src, dst)
 		assert.Equal(t, float32(89440), x.Dot(x))
-		assert.Equal(t, x.Dot(x), x.Dot32(src))
+		assert.Equal(t, x.Dot(x), x.Dot(src))
 	}
 	assert.Zero(t, testing.AllocsPerRun(100, func() {
 		floats.NewFP16(n, buf)[0] = 1

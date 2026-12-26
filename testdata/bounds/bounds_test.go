@@ -58,7 +58,7 @@ func TestGuardedDots(t *testing.T) {
 			a, b := take(left, (n+1)/2), take(right, (n+1)/2)
 			x, y := floats.NewFP4(n, a), floats.NewFP4(n, b)
 			q := unsafe.Slice((*float32)(unsafe.Pointer(&take(query, 4*n)[0])), n)
-			if x.Dot(y) != -float32(n) || x.Dot(x) != float32(n) || x.Dot32(q) != 0 {
+			if floats.Dot(x, y) != -float32(n) || floats.Dot(x, x) != float32(n) || floats.Dot(x, q) != 0 {
 				t.Fatalf("FP4 length %d end=%t", n, end)
 			}
 			nonzero := unsafe.Slice((*float32)(unsafe.Pointer(&take(left, 4*n)[0])), n)
@@ -66,7 +66,7 @@ func TestGuardedDots(t *testing.T) {
 				checkKernels(t, x, q, nonzero, dst[:n], half[:n])
 				checkKernels(t, floats.NewFP8(n, take(left, n)), q, nonzero, dst[:n], half[:n])
 				checkKernels(t, floats.NewFP16(n, take(left, 2*n)), q, nonzero, dst[:n], half[:n])
-				if x.Cosine(y) != -1 {
+				if floats.Cosine(x, y) != -1 {
 					t.Fatalf("cosine at length %d", n)
 				}
 			}
@@ -81,22 +81,19 @@ func TestGuardedDots(t *testing.T) {
 
 func checkKernels[V interface {
 	floats.Vector
-	DotNorm32([]float32) (float32, float32)
-	Cosine32([]float32) float32
 	Equal(V) bool
 	Normalize([]float32)
-	Dot(V) float32
 }](t *testing.T, x V, q, nonzero, dst []float32, half floats.FP16) {
 	var scores [4]float32
 	floats.DotBatch(scores[:], []V{x, x, x, x}, q)
 	x.Axpy(dst, 1)
 	x.Normalize(dst)
-	dot, norm := x.DotNorm32(q)
-	if dot != 0 || norm <= 0 || !math.IsNaN(float64(x.Cosine32(q))) {
+	dot, norm := floats.DotNorm(x, q)
+	if dot != 0 || norm <= 0 || !math.IsNaN(float64(floats.Cosine(x, q))) {
 		t.Fatalf("%T search length %d", x, len(q))
 	}
 	floats.Convert(half, x)
-	if scores != [4]float32{} || !x.Equal(x) || x.Dot(x) < 0 {
+	if scores != [4]float32{} || !x.Equal(x) || floats.Dot(x, x) < 0 {
 		t.Fatalf("%T length %d", x, len(q))
 	}
 	// Force both direct and prepared query loads up to the guard page.
@@ -108,7 +105,7 @@ func checkKernels[V interface {
 	}
 	for _, n := range []int{3, len(rows)} {
 		floats.CosineBatch(out[:n], rows[:n], q)
-		if math.Abs(float64(out[n-1]-x.Cosine32(q))) > 2e-6 || math.IsNaN(float64(out[n-1])) {
+		if math.Abs(float64(out[n-1]-floats.Cosine(x, q))) > 2e-6 || math.IsNaN(float64(out[n-1])) {
 			t.Fatalf("%T batch length %d", x, len(q))
 		}
 	}

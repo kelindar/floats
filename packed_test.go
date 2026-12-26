@@ -28,7 +28,7 @@ func TestPackedDots(t *testing.T) {
 			mixed += p * z[i]
 		}
 		require.Equal(t, want, x.Dot(y))
-		require.Equal(t, mixed, x.Dot32(z))
+		require.Equal(t, mixed, x.Dot(z))
 	}
 	var a, b [112]byte
 	for i := range 16 {
@@ -127,7 +127,7 @@ func FuzzPackedDot(f *testing.F) {
 			q[i] = float32(k)
 			mixed += a * k
 		}
-		if got, want := x.Dot32(q), float32(mixed)*.5; got != want {
+		if got, want := x.Dot(q), float32(mixed)*.5; got != want {
 			t.Fatalf("n=%d mixed=%g want %g", n, got, want)
 		}
 		if got, want := x.Dot(y), float32(xy)*.25; got != want {
@@ -149,16 +149,16 @@ func TestPackedDot32Overflow(t *testing.T) {
 			x.Set(b, -6)
 			x.Set(c, .5)
 			q[a], q[b], q[c] = math.MaxFloat32, math.MaxFloat32, 3
-			require.Equal(t, float32(1.5), x.Dot32(q))
+			require.Equal(t, float32(1.5), x.Dot(q))
 		}
 		q[1] = 0
-		require.True(t, math.IsInf(float64(x.Dot32(q)), 1))
+		require.True(t, math.IsInf(float64(x.Dot(q)), 1))
 		q[0] = float32(math.Inf(-1))
-		require.True(t, math.IsInf(float64(x.Dot32(q)), -1))
+		require.True(t, math.IsInf(float64(x.Dot(q)), -1))
 		q[1] = q[0]
-		require.True(t, math.IsNaN(float64(x.Dot32(q))))
+		require.True(t, math.IsNaN(float64(x.Dot(q))))
 		q[0] = float32(math.NaN())
-		require.True(t, math.IsNaN(float64(x.Dot32(q))))
+		require.True(t, math.IsNaN(float64(x.Dot(q))))
 	}
 	x, q := NewFP4(64), make([]float32, 64)
 	for i := range 4 {
@@ -166,5 +166,5 @@ func TestPackedDot32Overflow(t *testing.T) {
 		q[16*i] = math.MaxFloat32
 	}
 	q[32], q[48] = -math.MaxFloat32, -math.MaxFloat32
-	require.Zero(t, x.Dot32(q))
+	require.Zero(t, x.Dot(q))
 }

@@ -72,7 +72,7 @@ func checkCosineBatch[V Vector](t *testing.T, newV func(int, ...[]byte) V, size 
 			CosineBatch(dst, rows[:count], q)
 			require.Equal(t, float32(123), dst[count])
 			for i, x := range rows[:count] {
-				check(dst[i], x.Cosine32(q))
+				check(dst[i], Cosine(x, q))
 			}
 		}
 		for i, x := range rows {
@@ -84,7 +84,7 @@ func checkCosineBatch[V Vector](t *testing.T, newV func(int, ...[]byte) V, size 
 				yy += b * b
 			}
 			check(dst[i], float32(xy/math.Sqrt(xx*yy)))
-			d, s := x.DotNorm32(q)
+			d, s := DotNorm(x, q)
 			check(dst[i], float32(float64(d)/math.Sqrt(float64(s)*yy)))
 			require.Equal(t, saved[i], x.Bytes())
 		}
@@ -109,7 +109,7 @@ func checkCosineBatch[V Vector](t *testing.T, newV func(int, ...[]byte) V, size 
 		q[0] = v
 		CosineBatch(dst, rows, q)
 		for i, x := range rows {
-			check(dst[i], x.Cosine32(q))
+			check(dst[i], Cosine(x, q))
 		}
 	}
 	q[0] = float32(math.NaN())
@@ -122,7 +122,7 @@ func checkCosineBatch[V Vector](t *testing.T, newV func(int, ...[]byte) V, size 
 	q[0] = 1
 	CosineBatch(dst, rows, q)
 	for i, x := range rows {
-		check(dst[i], x.Cosine32(q))
+		check(dst[i], Cosine(x, q))
 	}
 }
 
@@ -145,7 +145,7 @@ func TestQ4Pairs(t *testing.T) {
 	CosineBatch(scores[:], rows[:], query[:])
 	for i, x := range rows {
 		a, b := float64(8-i%16), float64(8-i/16)
-		dot, norm := x.DotNorm32(query[:])
+		dot, norm := DotNorm(x, query[:])
 		wantDot, wantNorm := 3*a-4*b, 16*(a*a+b*b)
 		require.Equal(t, float32(wantDot), dot)
 		require.Equal(t, float32(wantNorm), norm)

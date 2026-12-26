@@ -33,7 +33,7 @@ func TestPortableDispatch(t *testing.T) {
 	assert.Equal(t, src, dst)
 	assert.Equal(t, float32(5), x.Dot(x))
 	assert.Equal(t, float32(1), x.Cosine(x))
-	assert.Equal(t, float32(5), x.Dot32(src[:]))
+	assert.Equal(t, float32(5), x.Dot(src[:]))
 	x.Normalize(dst[:])
 	x.Decode(dst[:])
 	x.Scale(2)
@@ -47,7 +47,7 @@ func TestPortableDispatch(t *testing.T) {
 	p.Decode(src[:])
 	assert.Equal(t, dst, src)
 	assert.Equal(t, float32(5), p.Dot(p))
-	assert.Equal(t, float32(5), p.Dot32(src[:]))
+	assert.Equal(t, float32(5), p.Dot(src[:]))
 }
 
 // Exercise the AVX2 fallback even on machines with AVX-512 VNNI.
@@ -90,8 +90,8 @@ func TestFlatDots(t *testing.T) {
 		}
 		assert.Equal(t, want, a.Dot(b))
 		assert.Equal(t, want, x.Dot(y))
-		assert.Equal(t, want, a.Dot32(q))
-		assert.Equal(t, want, x.Dot32(q))
+		assert.Equal(t, want, a.Dot(q))
+		assert.Equal(t, want, x.Dot(q))
 	}
 }
 
@@ -107,19 +107,19 @@ func TestFlatSpecial(t *testing.T) {
 		x[i] = Float16(0x7c01)
 		assert.True(t, math.IsNaN(float64(a.Dot(b))))
 		assert.True(t, math.IsNaN(float64(b.Dot(a))))
-		assert.True(t, math.IsNaN(float64(a.Dot32(q))))
+		assert.True(t, math.IsNaN(float64(a.Dot(q))))
 		assert.True(t, math.IsNaN(float64(x.Dot(y))))
-		assert.True(t, math.IsNaN(float64(x.Dot32(q))))
+		assert.True(t, math.IsNaN(float64(x.Dot(q))))
 		x[i] = Float16(0xfc00)
 		assert.True(t, math.IsInf(float64(x.Dot(y)), -1))
-		assert.True(t, math.IsNaN(float64(x.Dot32(q))))
+		assert.True(t, math.IsNaN(float64(x.Dot(q))))
 		a[i], x[i] = 0, 0
 	}
 	q[n-1] = math.SmallestNonzeroFloat32
-	assert.Equal(t, q[n-1], b.Dot32(q))
-	assert.Equal(t, q[n-1], y.Dot32(q))
+	assert.Equal(t, q[n-1], b.Dot(q))
+	assert.Equal(t, q[n-1], y.Dot(q))
 	q[0] = math.MaxFloat32
 	q[16] = -math.MaxFloat32
-	assert.Equal(t, q[n-1], b.Dot32(q))
-	assert.Equal(t, q[n-1], y.Dot32(q))
+	assert.Equal(t, q[n-1], b.Dot(q))
+	assert.Equal(t, q[n-1], y.Dot(q))
 }
