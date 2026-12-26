@@ -66,6 +66,12 @@ func main() {
 		f4.Encode(x)
 		f8.Encode(q)
 		f16.Encode(q)
+		// Leave 31 elements after the last full SIMD block.
+		n := len(x) - 1
+		t4, t8, t16 := floats.NewFP4(x[:n]), floats.NewFP8(x[:n]), floats.NewFP16(x[:n])
+		b.Run(label("QuadranceTail/FP4", n), func(int) { result = t4.Quadrance(q[:n]) })
+		b.Run(label("QuadranceTail/FP8", n), func(int) { result = t8.Quadrance(q[:n]) })
+		b.Run(label("QuadranceTail/FP16", n), func(int) { result = t16.Quadrance(q[:n]) })
 		b.Run(label("Pair/Dot/FP4-FP8", len(x)), func(int) { result = f4.Dot(f8) })
 		b.Run(label("Pair/Cosine/FP4-FP8", len(x)), func(int) { result = f4.Cosine(f8) })
 		b.Run(label("Pair/Cosine/FP16-Q4", len(x)), func(int) { result = f16.Cosine(q4) })

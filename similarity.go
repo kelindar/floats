@@ -47,14 +47,63 @@ func Quadrance[X Vector, Y operand](x X, y Y) float32 {
 			panic("floats: unequal lengths")
 		}
 		i, sum := distanceQueryVector(x, q)
-		for ; i < len(q); i++ {
-			d := float64(x.At(i)) - float64(q[i])
-			sum += d * d
+		if i < len(q) {
+			sum = quadranceTail(x, q[i:], i, sum)
 		}
 		return float32(sum)
 	}
 	d, _ := compressed(x, y, ggml.Distance)
 	return d
+}
+
+// Dispatch once for the portable loop and any partial SIMD block.
+// Q vectors always end on a block boundary, so read each scale once.
+func quadranceTail[X Vector](x X, q []float32, start int, sum float64) float64 {
+	add := func(a, b float32) {
+		d := float64(a) - float64(b)
+		sum += d * d
+	}
+	switch v := any(x).(type) {
+	case FP4:
+		data := v.data[start/2:]
+		for i, c := range data[:len(q)/2] {
+			add(Float4(c).Float32(), q[2*i])
+			add(Float4(c>>4).Float32(), q[2*i+1])
+		}
+		if len(q)%2 != 0 {
+			add(Float4(data[len(q)/2]).Float32(), q[len(q)-1])
+		}
+	case FP8:
+		for i, c := range v[start:] {
+			add(c.Float32(), q[i])
+		}
+	case FP16:
+		for i, c := range v[start:] {
+			add(c.Float32(), q[i])
+		}
+	case Q4:
+		for b := v.data; len(b) > 0; b = b[18:] {
+			scale := ggml.ReadScale(b)
+			block := q[:QBlockSize]
+			for j, c := range b[2:18] {
+				add(scale*float32(int(c&15)-8), block[j])
+			}
+			for j, c := range b[2:18] {
+				add(scale*float32(int(c>>4)-8), block[j+16])
+			}
+			q = q[QBlockSize:]
+		}
+	case Q8:
+		for b := v.data; len(b) > 0; b = b[34:] {
+			scale := ggml.ReadScale(b)
+			block := q[:QBlockSize]
+			for j, c := range b[2:34] {
+				add(scale*float32(int8(c)), block[j])
+			}
+			q = q[QBlockSize:]
+		}
+	}
+	return sum
 }
 
 func compressed[X Vector, Y operand](x X, y Y, op int) (float32, float32) {

@@ -222,20 +222,12 @@ go run . -size 768 -bench CosineBatch -n
 See [search benchmarks](bench/search/README.md) for 64 MiB scans and
 [the benchmark guide](bench/README.md) for other operations.
 
-## Upgrading from v0.2.2
-
-Scalar `Add`, `Sub`, `Mul`, `Div` and `Sqrt` methods have been removed.
-Compute with `float32` and round when storing the result, for example
-`floats.New16(x.Float32() + y.Float32())`. Replace `v.DistanceSquared(y)`
-with `v.Quadrance(y)`. See the [migration guide](REFERENCE.md#migration)
-for method values and interfaces.
-
 ## Reference
 
 - [Go API](https://pkg.go.dev/github.com/kelindar/floats) and [vector operations](REFERENCE.md#vector-operations)
 - [GGML block layout](REFERENCE.md#ggml-block-layout) and [saving and loading vectors](REFERENCE.md#save-and-load-vectors)
 - [Scalar conversions for Float4, Float8 and Float16](REFERENCE.md#scalars)
-- [Building and testing](REFERENCE.md#implementation-and-validation) and [migration](REFERENCE.md#migration)
+- [Building and testing](REFERENCE.md#implementation-and-validation)
 
 ## License
 

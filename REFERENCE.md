@@ -299,39 +299,3 @@ Clang and LLVM 19 and gocc v0.4.0. Changes to the shared vector headers in
 [internal/csrc](internal/csrc) require regenerating both with
 `go generate ./...`. See [coverage and fuzzing](testdata/coverage/README.md)
 for architecture-specific checks.
-
-## Migration
-
-Replace `v.DistanceSquared(y)` with `v.Quadrance(y)`. Use `v.Quadrance[Q8]`
-for a method value taking a Q8 operand or `v.Quadrance[[]float32]`
-for a query. Replace interfaces requiring `DistanceSquared(V) float32`
-with a `floats.Vector` constraint and call `floats.Quadrance(x, y)`.
-Use a typed nil slice for empty inputs.
-
-For scalar arithmetic, convert with `Float32()` and use Go operators in
-place of `Add`, `Sub`, `Mul` and `Div`. To replace `x.Sqrt()` on a Float16,
-use `floats.New16(float32(math.Sqrt(float64(x.Float32()))))`.
-
-For exact storage equality between vectors of the same type, replace
-`x.EqualBits(y)` with `x.Len() == y.Len() && bytes.Equal(x.Bytes(), y.Bytes())`.
-Check the length because odd and even FP4 vectors can share identical bytes.
-
-For the former scalar `IsNormal` check, use `x.IsFinite()` and compare
-`x.Abs().Bits()` against the minimum normal encoding (at least 2 for
-Float4, 8 for Float8, or 1024 for Float16). The former Float16
-`IsQuietNaN` check is `x.Bits() & 0x7e00 == 0x7e00`.
-
-Replace `x.Dot32(q)`, `x.DotNorm32(q)` and `x.Cosine32(q)` with
-`x.Dot(q)`, `x.DotNorm(q)` and `x.Cosine(q)`. Calls with two vectors of
-the same type keep their spelling. Use typed empty slices such as
-`[]float32(nil)` for type inference. Method values need an explicit
-operand type, for example `x.Cosine[[]float32]`. Replace interfaces
-requiring a fixed scoring method with `floats.Vector` constraints and
-`floats.Dot(x, y)`, `floats.DotNorm(x, y)` or `floats.Cosine(x, y)`.
-Batch signatures and stored bytes are unchanged.
-
-This release removes MXFP4, MXFP8, LMFP4 and LMFP8. Decode existing
-data with the previous version (`b0ad39a`), pad if necessary, and
-re-encode with `NewQ4` or `NewQ8`. Prefer original float32 data when
-available to avoid compounding quantization error. Rebuild cached norms
-and update row strides. Existing FP4, FP8 and FP16 data needs no migration.
