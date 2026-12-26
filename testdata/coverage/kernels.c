@@ -1,4 +1,4 @@
-// Compile twice, once for each gocc translation unit. Exercise the same
+// Compile once for each gocc translation unit. Exercise the same
 // block sizes as the Go dispatchers, with ordinary assertions enabled.
 #include <assert.h>
 #include <math.h>
@@ -25,6 +25,13 @@ int main(void) {
     assert(packedDotSIMD(q,q,64)==64);
     assert(packedDotSIMD(q,q+16,32)==32);
     assert(packedDot32SIMD(q,x,64)==64);
+    assert(packedDot32SIMD(q,x,56)==56);
+    // Cross a signed 16-bit accumulator flush with a full-magnitude tail.
+    uint8_t pos[1040], neg6[1040];
+    __builtin_memset(pos,0x77,sizeof(pos));
+    __builtin_memset(neg6,0xff,sizeof(neg6));
+    assert(packedDotSIMD(pos,pos,2080)==2080*36);
+    assert(packedDotSIMD(pos,neg6,2080)==-2080*36);
     assert(compactSumSIMD(q,NULL,5,4)==40);
     compactMinMaxSIMD(dst,q,NULL,1,4);
     assert(dst[0]==1 && dst[1]==1);
@@ -42,6 +49,8 @@ int main(void) {
     s[0]=127;
     for (int i=0;i<8;i++) {
         mxDequantizeSIMD(dst,raw,s,1,8);
+        assert(isnan(mxDotSIMD(raw,s,raw,s,1,8)));
+        assert(isnan(mxDot32SIMD(raw,s,x,1,8)));
         assert(isnan(dst[i]) && isnan(dst[(i+1)%8]));
         assert(dst[(i+2)%8]==1 && dst[(i+3)%8]==-1);
         assert(dst[(i+4)%8]==0x1p-9f && signbit(dst[(i+5)%8]));
@@ -59,6 +68,13 @@ int main(void) {
         uint8_t other[64];
         __builtin_memcpy(other,q,w*8);
         assert(mxDotSIMD(q,s,other,t,2,w)==64);
+        assert(mxDotSIMD(q,s,other,t,1,w)==32);
+        // Independently invalidate each of the first pair's four scales.
+        t[0]=255;
+        assert(isnan(mxDotSIMD(q,s,other,t,2,w)));
+        t[0]=s[0]; s[0]=255;
+        assert(isnan(mxDotSIMD(q,s,other,t,2,w)));
+        s[0]=t[0];
         assert(mxDotSIMD(q,s,q,t,2,w)==64);
         assert(mxDot32SIMD(q,s,x,2,w)==64);
         double sums[3];

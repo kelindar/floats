@@ -33,9 +33,9 @@ func (x FP4) Dot(y FP4) float32 {
 	}
 	n, sum := packedDotVector(x.data, y.data, x.n)
 	for i := n; i < x.n; i++ {
-		sum += nibble(x.data, i) * nibble(y.data, i)
+		sum += float64(nibble(x.data, i) * nibble(y.data, i))
 	}
-	return sum
+	return float32(sum)
 }
 
 // Dot32 returns the inner product with a float32 query. Unequal lengths panic.
@@ -47,7 +47,34 @@ func (x FP4) Dot32(y []float32) float32 {
 	for i := n; i < x.n; i++ {
 		sum += nibble(x.data, i) * y[i]
 	}
+	// A product or lane sum may overflow before an opposite term cancels
+	// it. Retry only nonfinite reductions, widening both operands first.
+	if math.Float32bits(sum)&0x7fffffff >= 0x7f800000 {
+		return x.dot32Retry(y)
+	}
 	return sum
+}
+
+// Neumaier summation retains small residuals even if they precede two
+// canceling products larger than MaxFloat32. Every product fits exactly
+// in float64 when the query is finite.
+func (x FP4) dot32Retry(y []float32) float32 {
+	var sum, correction float64
+	for i, v := range y {
+		p := float64(nibble(x.data, i)) * float64(v)
+		next := sum + p
+		if math.Abs(sum) >= math.Abs(p) {
+			correction += (sum - next) + p
+		} else {
+			correction += (p - next) + sum
+		}
+		sum = next
+	}
+	// An infinite query can make the correction NaN through Inf - Inf.
+	if math.IsInf(sum, 0) {
+		return float32(sum)
+	}
+	return float32(sum + correction)
 }
 
 // NewFP4 allocates n zero elements in ceil(n/2) bytes.

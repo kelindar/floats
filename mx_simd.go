@@ -6,12 +6,17 @@ import "unsafe"
 
 //go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/mx.c -s _amd64 -a amd64 -p floats -O3 -m avx2,f16c --compiler-option=-fno-fast-math
 //go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/mx.c -s _arm64 -a arm64 -p floats -O3 --compiler-option=-fno-fast-math
-//go:generate gofmt -w mx_amd64.go mx_arm64.go
+//go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/dot_amd64.c -p floats -a amd64 -O3 -m avx2,f16c,fma,avx512f,avx512bw,avx512vnni --compiler-option=-fno-fast-math,-mprefer-vector-width=512
+//go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/dot_arm64.c -p floats -a arm64 -O3 --compiler-option=-fno-fast-math,-march=armv8-a+dotprod
+//go:generate gofmt -w mx_amd64.go mx_arm64.go dot_amd64.go dot_arm64.go
 
-func packedDotVector(x, y []byte, n int) (int, float32) {
+func packedDotVector(x, y []byte, n int) (int, float64) {
 	n &^= 31
 	if !vector || n == 0 {
 		return 0, 0
+	}
+	if dotProd {
+		return n, packedDotProd(unsafe.Pointer(&x[0]), unsafe.Pointer(&y[0]), n)
 	}
 	return n, packedDotSIMD(unsafe.Pointer(&x[0]), unsafe.Pointer(&y[0]), n)
 }
@@ -21,7 +26,7 @@ func packedDot32Vector(x []byte, y []float32) (int, float32) {
 	if !vector || n == 0 {
 		return 0, 0
 	}
-	return n, packedDot32SIMD(unsafe.Pointer(&x[0]), unsafe.Pointer(&y[0]), n)
+	return n, packedDot32Native(unsafe.Pointer(&x[0]), unsafe.Pointer(&y[0]), n)
 }
 
 // MX callers validate all lengths and handle empty vectors before dispatch.
@@ -45,6 +50,9 @@ func mxDotDispatch(x mxBlocks, y mxBlocks, w int) float64 {
 	if !vector {
 		return x.dotPortable(y, w)
 	}
+	if dotProd && w == 4 {
+		return mxDotProd(unsafe.Pointer(&x.Data[0]), unsafe.Pointer(&x.Scales[0]), unsafe.Pointer(&y.Data[0]), unsafe.Pointer(&y.Scales[0]), len(x.Scales))
+	}
 	return mxDotSIMD(unsafe.Pointer(&x.Data[0]), unsafe.Pointer(&x.Scales[0]), unsafe.Pointer(&y.Data[0]), unsafe.Pointer(&y.Scales[0]), len(x.Scales), w)
 }
 
@@ -52,7 +60,7 @@ func mxDot32Dispatch(x mxBlocks, y []float32, w int) float32 {
 	if !vector {
 		return x.dot32Portable(y, w)
 	}
-	return mxDot32SIMD(unsafe.Pointer(&x.Data[0]), unsafe.Pointer(&x.Scales[0]), unsafe.Pointer(&y[0]), len(x.Scales), w)
+	return mxDot32Native(unsafe.Pointer(&x.Data[0]), unsafe.Pointer(&x.Scales[0]), unsafe.Pointer(&y[0]), len(x.Scales), w)
 }
 
 func packedEncodeVector(dst []byte, src []float32) int {

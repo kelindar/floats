@@ -1,5 +1,5 @@
 // Command check_go measures short-circuit MC/DC in the floats package.
-// Run from the module root on an AVX2/F16C amd64 machine.
+// Run from the module root on amd64 with AVX2, F16C, FMA and AVX-512F/BW/VNNI.
 package main
 
 import (
@@ -201,7 +201,7 @@ func main() {
 	build.Stdout, build.Stderr = os.Stdout, os.Stderr
 	must(build.Run())
 	report := filepath.Join(dir, "hits")
-	for _, mode := range []string{"", "cpu.avx2=off", "cpu.f16c=off"} {
+	for _, mode := range []string{"", "cpu.avx2=off", "cpu.f16c=off", "cpu.avx512f=off", "cpu.avx512bw=off", "cpu.avx512vnni=off", "cpu.fma=off"} {
 		cmd := exec.Command(bin, "-test.parallel=1")
 		cmd.Env = append(os.Environ(), "GODEBUG="+mode, "MC_REPORT="+report)
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr

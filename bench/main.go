@@ -3,8 +3,11 @@ package main
 
 import (
 	"flag"
+	"fmt"
 	"math"
 	"math/rand/v2"
+	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -28,6 +31,7 @@ type vector[V any] interface {
 }
 
 var (
+	length        = flag.Int("size", defaultSize, "vector length (positive multiple of 32)")
 	prefix        = flag.String("bench", "", "benchmark name prefix")
 	samples       = flag.Int("samples", 20, "samples per case")
 	duration      = flag.Duration("duration", 10*time.Millisecond, "sample duration")
@@ -38,6 +42,10 @@ var (
 
 func main() {
 	flag.Parse()
+	if *length <= 0 || *length%floats.MXBlockSize != 0 {
+		fmt.Fprintln(os.Stderr, "-size must be a positive multiple of", floats.MXBlockSize)
+		os.Exit(2)
+	}
 	opts := []bench.Option{
 		bench.WithFile(*file), bench.WithFilter(*prefix),
 		bench.WithSamples(*samples), bench.WithDuration(*duration),
@@ -48,7 +56,7 @@ func main() {
 	}
 	bench.Run(func(b *bench.B) {
 		scalar(b)
-		x, q := inputs()
+		x, q := inputs(*length)
 		measure(b, "FP4", floats.NewFP4, x, q)
 		measure(b, "FP8", floats.NewFP8, x, q)
 		measure(b, "FP16", floats.NewFP16, x, q)
@@ -58,9 +66,17 @@ func main() {
 	}, opts...)
 }
 
-const size = 4096
+const defaultSize = 4096
 
-func inputs() ([]float32, []float32) {
+// Keep saved comparisons separate when a non-default length is selected.
+func label(name string, n int) string {
+	if n == defaultSize {
+		return name
+	}
+	return name + "/" + strconv.Itoa(n)
+}
+
+func inputs(size int) ([]float32, []float32) {
 	r := rand.New(rand.NewPCG(11, 12))
 	x, q := make([]float32, size), make([]float32, size)
 	for i := range x {
@@ -71,6 +87,7 @@ func inputs() ([]float32, []float32) {
 }
 
 func measure[V vector[V]](b *bench.B, name string, newVector func(int) V, a, q []float32) {
+	size := len(a)
 	x, y := newVector(size), newVector(size)
 	x.Encode(a)
 	y.Encode(q)
@@ -90,6 +107,7 @@ func measure[V vector[V]](b *bench.B, name string, newVector func(int) V, a, q [
 		}
 		enc(0)
 	}
+	name = label(name, size)
 	b.Run("Encode/"+name, func(int) { x.Encode(a) }, enc)
 	b.Run("Decode/"+name, func(int) { x.Decode(out) }, dec)
 	b.Run("Dot/"+name, func(int) { result = x.Dot(y) })
@@ -105,10 +123,10 @@ func measure[V vector[V]](b *bench.B, name string, newVector func(int) V, a, q [
 	if !strings.HasPrefix(scan, *prefix) {
 		return
 	}
-	// Stream 128 Mi elements with one hot query. Keep all row storage
+	// Stream up to 128 Mi elements with one hot query. Keep all row storage
 	// distinct, even though the 16 input patterns repeat.
-	rows := make([]V, 1<<15)
-	weights := make([]float32, 16*size)
+	rows := make([]V, max(1, min(1<<15, (1<<27)/size)))
+	weights := make([]float32, min(16, len(rows))*size)
 	r := rand.New(rand.NewPCG(21, 17))
 	for i := range weights {
 		weights[i] = float32(r.NormFloat64())
@@ -199,10 +217,11 @@ func scalar(b *bench.B) {
 
 // Keep concrete receivers so the compiler can inline iterator closures.
 func iterate(b *bench.B, a []float32) {
+	size := len(a)
 	{
 		x := floats.NewFP4(size)
 		x.Encode(a)
-		b.Run("All/FP4", func(int) {
+		b.Run(label("All/FP4", size), func(int) {
 			var s float32
 			for _, v := range x.All() {
 				s += v
@@ -220,7 +239,7 @@ func iterate(b *bench.B, a []float32) {
 	{
 		x := floats.NewFP8(size)
 		x.Encode(a)
-		b.Run("All/FP8", func(int) {
+		b.Run(label("All/FP8", size), func(int) {
 			var s float32
 			for _, v := range x.All() {
 				s += v
@@ -238,7 +257,7 @@ func iterate(b *bench.B, a []float32) {
 	{
 		x := floats.NewFP16(size)
 		x.Encode(a)
-		b.Run("All/FP16", func(int) {
+		b.Run(label("All/FP16", size), func(int) {
 			var s float32
 			for _, v := range x.All() {
 				s += v
@@ -256,7 +275,7 @@ func iterate(b *bench.B, a []float32) {
 	{
 		x := floats.NewMXFP4(size)
 		x.Encode(a)
-		b.Run("All/MXFP4", func(int) {
+		b.Run(label("All/MXFP4", size), func(int) {
 			var s float32
 			for _, v := range x.All() {
 				s += v
@@ -274,7 +293,7 @@ func iterate(b *bench.B, a []float32) {
 	{
 		x := floats.NewMXFP8(size)
 		x.Encode(a)
-		b.Run("All/MXFP8", func(int) {
+		b.Run(label("All/MXFP8", size), func(int) {
 			var s float32
 			for _, v := range x.All() {
 				s += v

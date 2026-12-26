@@ -1,6 +1,4 @@
-typedef float floats8 __attribute__((ext_vector_type(8)));
-typedef int lanes __attribute__((ext_vector_type(8)));
-typedef uint8_t bytes8 __attribute__((ext_vector_type(8), aligned(1)));
+#include "lanes.h"
 
 // Mirror New4 and New8 using lane-wise integer comparisons, including NaN.
 static inline void narrow(uint8_t *dst, const float *src, long n, int width,

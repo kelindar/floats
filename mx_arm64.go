@@ -7,7 +7,7 @@ package floats
 import "unsafe"
 
 //go:noescape
-func packedDotSIMD(x unsafe.Pointer, y unsafe.Pointer, n int) float32
+func packedDotSIMD(x unsafe.Pointer, y unsafe.Pointer, n int) float64
 
 //go:noescape
 func packedDot32SIMD(x unsafe.Pointer, y unsafe.Pointer, n int) float32

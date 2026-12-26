@@ -2,7 +2,7 @@
 
 package floats
 
-func packedDotVector([]byte, []byte, int) (int, float32) { return 0, 0 }
+func packedDotVector([]byte, []byte, int) (int, float64) { return 0, 0 }
 
 func packedDot32Vector([]byte, []float32) (int, float32) { return 0, 0 }
 

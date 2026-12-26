@@ -43,3 +43,17 @@ func TestPortableDispatch(t *testing.T) {
 	assert.Equal(t, float32(5), p.Dot(p))
 	assert.Equal(t, float32(5), p.Dot32(src[:]))
 }
+
+// Exercise the AVX2 fallback even on machines with AVX-512 VNNI.
+func TestBaselineDots(t *testing.T) {
+	previous := dotProd
+	dotProd = false
+	t.Cleanup(func() { dotProd = previous })
+	t.Run("packed", TestPackedDots)
+	t.Run("chunks", TestPackedDotChunks)
+	t.Run("scaled", TestMXDots)
+	t.Run("lanes", TestMXDotLanes)
+	t.Run("order", TestMXDotOrder)
+	t.Run("overflow", TestPackedDot32Overflow)
+	t.Run("special", TestMXSpecial)
+}

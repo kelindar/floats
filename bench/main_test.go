@@ -10,8 +10,9 @@ import (
 
 // A change in the input stream would invalidate comparisons across formats.
 func TestInputs(t *testing.T) {
-	x, q := inputs()
-	a, b := inputs()
+	const size = defaultSize
+	x, q := inputs(size)
+	a, b := inputs(size)
 	if len(x) != size || len(q) != size || size%floats.MXBlockSize != 0 {
 		t.Fatal("incomplete benchmark vectors")
 	}
@@ -26,5 +27,17 @@ func TestInputs(t *testing.T) {
 		if norm == 0 || math.IsNaN(float64(norm)) || math.IsInf(float64(norm), 0) {
 			t.Fatalf("invalid FP4 norm %g", norm)
 		}
+	}
+}
+
+func TestVectorLengths(t *testing.T) {
+	for _, n := range []int{32, 96, 768, 4096, 65536} {
+		x, q := inputs(n)
+		if len(x) != n || len(q) != n {
+			t.Fatal(n)
+		}
+	}
+	if label("FP4", 4096) != "FP4" || label("FP4", 96) != "FP4/96" {
+		t.Fatal("different lengths must not overwrite the default baseline")
 	}
 }

@@ -29,14 +29,16 @@ func TestPackedDots(t *testing.T) {
 		require.Equal(t, dot(p, q), x.Dot(y))
 		require.Equal(t, dot32(p, z), x.Dot32(z))
 	}
-	var a, b [16]byte
+	var a, b [112]byte
 	for i := range 16 {
 		for j := range 16 {
 			for k := range a {
 				a[k] = byte(i * 17)
 				b[k] = byte(j * 17)
 			}
-			assert.Equal(t, 32*Float4(i).Float32()*Float4(j).Float32(), WrapFP4(a[:], 32).Dot(WrapFP4(b[:], 32)))
+			for _, n := range []int{32, 64, 96, 128, 224} {
+				assert.Equal(t, float32(n)*Float4(i).Float32()*Float4(j).Float32(), WrapFP4(a[:], n).Dot(WrapFP4(b[:], n)))
+			}
 		}
 	}
 }
@@ -375,13 +377,13 @@ func TestMXDecodeCodes(t *testing.T) {
 }
 
 // Move one nonzero query value through every SIMD lane, including the
-// low/high nibble and 16-value boundaries. Use both halves of a scale pair.
+// low/high nibble, all four scales in a group and an odd trailing block.
 func TestMXDotLanes(t *testing.T) {
 	for _, w := range []int{4, 8} {
-		x, y := newMX(64, w), newMX(64, w)
-		x.Scales[0], x.Scales[1] = 125, 130
-		y.Scales[0], y.Scales[1] = 128, 125
-		var q [64]float32
+		x, y := newMX(160, w), newMX(160, w)
+		copy(x.Scales, []E8M0{125, 130, 122, 132, 127})
+		copy(y.Scales, []E8M0{128, 125, 130, 129, 124})
+		var q [160]float32
 		for code := 0; code < 1<<w; code++ {
 			for i := range q {
 				clear(x.Data)
@@ -496,4 +498,193 @@ func TestSharedPayload(t *testing.T) {
 		require.True(t, math.IsNaN(x.dot(shared, w)))
 		require.True(t, math.IsNaN(shared.dot(x, w)))
 	}
+}
+
+// A long prefix can have a float32 spacing larger than a tail product.
+// Rounding at the SIMD boundary would drop all of the last 31 contributions.
+func TestPackedDotChunks(t *testing.T) {
+	for _, n := range []int{32, 64, 95, 2016, 2047, 2048, 2049, 2080, 4096, 4097, 1<<20 + 31} {
+		x, y := NewFP4(n), NewFP4(n)
+		for i := range x.Bytes() {
+			x.Bytes()[i] = 0x77
+			y.Bytes()[i] = 0xff
+		}
+		require.Equal(t, float32(n*36), x.Dot(x))
+		require.Equal(t, float32(-n*36), x.Dot(y))
+		for i := n &^ 31; i < n; i++ {
+			x.Set(i, .5)
+			y.Set(i, -.5)
+		}
+		want := float32(float64(n&^31)*36 + float64(n&31)*.25)
+		require.Equal(t, want, x.Dot(x))
+		require.Equal(t, -want, x.Dot(y))
+	}
+}
+
+// Compare raw storage against exact half-unit arithmetic, including padding
+// bytes, overlapping read-only slices and the last non-vectorized elements.
+func FuzzPackedDot(f *testing.F) {
+	for _, n := range []int{0, 1, 15, 16, 17, 31, 32, 33, 63, 64, 65, 1023, 1024, 1025, 2049} {
+		raw := make([]byte, n+1)
+		for i := range raw {
+			raw[i] = byte(i*173 + 19)
+		}
+		f.Add(raw, false)
+		f.Add(raw, true)
+	}
+	f.Fuzz(func(t *testing.T, raw []byte, odd bool) {
+		if len(raw) < 1 || len(raw) > 8193 {
+			return
+		}
+		n := 2 * (len(raw) - 1)
+		if odd && n > 0 {
+			n--
+		}
+		x, y := WrapFP4(raw, n), WrapFP4(raw[1:], n)
+		// Bounded integer queries make every partial sum exact in float32,
+		// regardless of the number of SIMD lanes or the reduction order.
+		q := make([]float32, n)
+		var xy, xx, mixed int64
+		for i := range n {
+			a, b := int64(x.At(i)*2), int64(y.At(i)*2)
+			xy += a * b
+			xx += a * a
+			k := int64(raw[(i+7)%len(raw)]&15) - 8
+			q[i] = float32(k)
+			mixed += a * k
+		}
+		if got, want := x.Dot32(q), float32(mixed)*.5; got != want {
+			t.Fatalf("n=%d mixed=%g want %g", n, got, want)
+		}
+		if got, want := x.Dot(y), float32(xy)*.25; got != want {
+			t.Fatalf("n=%d dot=%g want %g", n, got, want)
+		}
+		if got, want := x.Dot(x), float32(xx)*.25; got != want {
+			t.Fatalf("n=%d squares=%g want %g", n, got, want)
+		}
+	})
+}
+
+// A multiplier in {-1,0,+1} makes every unscaled 32-term dot exact even
+// in float32. Its E8M0 scale is also representable as a float32 query.
+// Keep the reference in float64 so extreme operand scales can cancel.
+func FuzzMXDot(f *testing.F) {
+	for _, n := range []int{1, 2, 3, 5, 8, 17} {
+		raw := make([]byte, n*34)
+		for i := range raw {
+			raw[i] = byte(i*59 + 1)
+		}
+		f.Add(raw)
+		raw[0], raw[1] = 254, 0
+		f.Add(raw)
+		raw[len(raw)-1] = 0xff
+		f.Add(raw)
+	}
+	f.Fuzz(func(t *testing.T, raw []byte) {
+		blocks := len(raw) / 34
+		if blocks == 0 || blocks > 128 {
+			return
+		}
+		n := blocks * 32
+		for _, w := range []int{4, 8} {
+			x, y := newMX(n, w), newMX(n, w)
+			q := make([]float32, n)
+			var want float64
+			for b := range blocks {
+				data := raw[b*34:][:34]
+				x.Scales[b], y.Scales[b] = E8M0(data[0]), E8M0(data[1])
+				copy(x.Data[b*4*w:], data[2:2+4*w])
+				var sum float64
+				for j := range 32 {
+					i := 32*b + j
+					k := int(data[2+(j+11)%32]%3) - 1
+					if w == 4 {
+						y.Data[i/2] |= New4(float32(k)).Bits() << uint(4*(i%2))
+					} else {
+						y.Data[i] = New8(float32(k)).Bits()
+					}
+					q[i] = float32(k) * y.Scales[b].Float32()
+					sum += float64(x.element(i, w)) * float64(k)
+				}
+				if data[0] == 255 || data[1] == 255 {
+					want = math.NaN()
+				} else {
+					want += math.Ldexp(sum, int(data[0])+int(data[1])-254)
+				}
+			}
+			for _, got := range []float32{float32(x.dot(y, w)), float32(y.dot(x, w)), x.dot32(q, w)} {
+				if got != float32(want) && !(math.IsNaN(want) && math.IsNaN(float64(got))) {
+					t.Fatalf("MXFP%d got %g want %g", w, got, float32(want))
+				}
+			}
+		}
+	})
+}
+
+// A cancellation between the wide group and its tail must happen before
+// adding the small residual. Combining the tail separately loses that term.
+func TestMXDotOrder(t *testing.T) {
+	for _, w := range []int{4, 8} {
+		x, y := newMX(7*32, w), newMX(7*32, w)
+		q := make([]float32, 7*32)
+		x.Scales[3], x.Scales[4], x.Scales[5] = 254, 254, 127
+		for i := range x.Scales {
+			y.Scales[i] = 127
+			sign := byte(0)
+			q[i*32] = 1
+			if i == 4 {
+				sign = 1
+				q[i*32] = -1
+			}
+			if w == 4 {
+				x.Data[16*i] = 2
+				y.Data[16*i] = 2 | sign<<3
+			} else {
+				x.Data[32*i] = 0x38
+				y.Data[32*i] = 0x38 | sign<<7
+			}
+		}
+		require.Equal(t, float64(1), x.dot(y, w))
+		require.Equal(t, float32(1), x.dot32(q, w))
+		for i := range x.Scales {
+			prev := x.Scales[i]
+			x.Scales[i] = 255
+			require.True(t, math.IsNaN(x.dot(y, w)))
+			require.True(t, math.IsNaN(y.dot(x, w)))
+			require.True(t, math.IsNaN(float64(x.dot32(q, w))))
+			x.Scales[i] = prev
+		}
+	}
+}
+
+// Both a product and an intermediate sum can overflow even when the
+// exact result fits in float32. Exercise vector lanes and scalar tails.
+func TestPackedDot32Overflow(t *testing.T) {
+	for _, n := range []int{3, 8, 16, 24, 32, 33, 63, 64, 96, 769, 4096} {
+		x, q := NewFP4(n), make([]float32, n)
+		// The residual can precede, separate or follow the canceling pair.
+		for _, order := range [][3]int{{1, n - 1, 0}, {0, n - 1, 1}, {0, 1, n - 1}} {
+			a, b, c := order[0], order[1], order[2]
+			x.Set(a, 6)
+			x.Set(b, -6)
+			x.Set(c, .5)
+			q[a], q[b], q[c] = math.MaxFloat32, math.MaxFloat32, 3
+			require.Equal(t, float32(1.5), x.Dot32(q))
+		}
+		q[1] = 0
+		require.True(t, math.IsInf(float64(x.Dot32(q)), 1))
+		q[0] = float32(math.Inf(-1))
+		require.True(t, math.IsInf(float64(x.Dot32(q)), -1))
+		q[1] = q[0]
+		require.True(t, math.IsNaN(float64(x.Dot32(q))))
+		q[0] = float32(math.NaN())
+		require.True(t, math.IsNaN(float64(x.Dot32(q))))
+	}
+	x, q := NewFP4(64), make([]float32, 64)
+	for i := range 4 {
+		x.Set(16*i, 1)
+		q[16*i] = math.MaxFloat32
+	}
+	q[32], q[48] = -math.MaxFloat32, -math.MaxFloat32
+	require.Zero(t, x.Dot32(q))
 }

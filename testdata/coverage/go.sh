@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run from the module root on amd64 with AVX2 and F16C.
+# Run from the module root on amd64 with AVX2, F16C, FMA and AVX-512F/BW/VNNI.
 set -euo pipefail
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

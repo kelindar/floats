@@ -1,37 +1,6 @@
-#include <stdint.h>
-#ifdef __aarch64__
-#include <arm_neon.h>
-#else
-#include <immintrin.h>
-#endif
+#include "mixed.h"
 #include "narrow.h"
 #include "expand.h"
-
-#define INLINE static inline __attribute__((always_inline))
-typedef uint8_t bytes16 __attribute__((ext_vector_type(16)));
-typedef int8_t signed16 __attribute__((ext_vector_type(16)));
-typedef int16_t shorts __attribute__((ext_vector_type(16)));
-typedef uint16_t words __attribute__((ext_vector_type(8)));
-typedef _Float16 half8 __attribute__((ext_vector_type(8)));
-
-INLINE bytes16 lookup(bytes16 table, bytes16 ix) {
-#ifdef __aarch64__
-    return vqtbl1q_u8(table, ix);
-#else
-    return (bytes16)_mm_shuffle_epi8((__m128i)table, (__m128i)ix);
-#endif
-}
-
-// E2M1 values multiplied by two are small signed integers. Products of
-// corresponding high and low nibbles fit in a signed 16-bit lane.
-INLINE signed16 units(bytes16 ix) {
-    const bytes16 table = {0,1,2,3,4,6,8,12,0,-1,-2,-3,-4,-6,-8,-12};
-    return (signed16)lookup(table, ix);
-}
-
-INLINE shorts wideUnits(bytes16 ix) {
-    return __builtin_convertvector(units(ix), shorts);
-}
 
 INLINE shorts pairs(const uint8_t *x, const uint8_t *y) {
     bytes16 a,b;
@@ -39,6 +8,12 @@ INLINE shorts pairs(const uint8_t *x, const uint8_t *y) {
     __builtin_memcpy(&b,y,16);
     return wideUnits(a&15)*wideUnits(b&15) + wideUnits(a>>4)*wideUnits(b>>4);
 }
+
+#ifdef __aarch64__
+INLINE int block4(const uint8_t *x, const uint8_t *y) {
+    return __builtin_reduce_add(pairs(x,y));
+}
+#endif
 
 // Squares of doubled E2M1 values fit in unsigned bytes, including
 // 12*12. Both signs share the same square. Widen before adding.
@@ -50,57 +25,73 @@ INLINE shorts squares4(const uint8_t *x) {
          + __builtin_convertvector(lookup(table,a>>4),shorts);
 }
 
-INLINE float block4(const uint8_t *x, const uint8_t *y) {
-#ifdef __aarch64__
-    return __builtin_reduce_add(pairs(x,y)) * 0.25f;
-#else
-    // VPMADDWD sums adjacent products directly into 32-bit lanes.
-    bytes16 a,b;
-    __builtin_memcpy(&a,x,16);
-    __builtin_memcpy(&b,y,16);
-    lanes lo = (lanes)_mm256_madd_epi16((__m256i)wideUnits(a&15),(__m256i)wideUnits(b&15));
-    lanes hi = (lanes)_mm256_madd_epi16((__m256i)wideUnits(a>>4),(__m256i)wideUnits(b>>4));
-    return __builtin_reduce_add(lo+hi) * 0.25f;
-#endif
-}
-
 INLINE float total8(floats8 v) {
     __auto_type a = v.lo+v.hi;
     __auto_type b = a.lo+a.hi;
     return b[0]+b[1];
 }
 
-INLINE float packedDot(const uint8_t *x,const uint8_t *y,long n,int self) {
-    floats8 sum = 0;
-    for (long i=0; i<n; i+=32) {
-        shorts p = self ? squares4(x+i/2) : pairs(x+i/2,y+i/2);
-        sum += __builtin_convertvector(p.lo+p.hi, floats8);
-    }
-    return total8(sum)*0.25f;
+#ifndef __aarch64__
+// VPMADDUBSW takes an unsigned left operand. Transfer its signs to
+// the right operand while both nibbles are still packed.
+INLINE __m256i byteProducts(__m256i a, __m256i b) {
+    __m256i u=_mm256_shuffle_epi8(_mm256_broadcastsi128_si256((__m128i)magnitudes),a);
+    __m256i v=_mm256_shuffle_epi8(_mm256_broadcastsi128_si256((__m128i)signedUnits),b);
+    return _mm256_maddubs_epi16(u,v);
 }
 
-// gocc: packedDotSIMD(x unsafe.Pointer, y unsafe.Pointer, n int) float32
-float packedDotSIMD(const uint8_t *x, const uint8_t *y, long n) {
+INLINE __m256i packed64(const uint8_t *x,const uint8_t *y) {
+    __m256i a=_mm256_loadu_si256((const __m256i*)x);
+    __m256i b=_mm256_loadu_si256((const __m256i*)y);
+    b ^= a & _mm256_set1_epi8((char)0x88);
+    __m256i mask=_mm256_set1_epi8(15);
+    __m256i lo=byteProducts(a&mask,b&mask);
+    __m256i hi=byteProducts(_mm256_srli_epi16(a,4)&mask,_mm256_srli_epi16(b,4)&mask);
+    return _mm256_add_epi16(lo,hi);
+}
+#endif
+
+// Accumulate in half-units squared. In a chunk of 2048 elements
+// each signed 16-bit lane sums at most 128 * 12 * 12 = 18432.
+// Widen before reducing and round only once for the entire vector.
+INLINE double packedDot(const uint8_t *x,const uint8_t *y,long n,int self) {
+    int64_t sum=0;
+    for (long start=0;start<n;start+=2048) {
+        long end=start+2048<n ? start+2048 : n;
+        shorts partial=0;
+        if (self) {
+            for (long i=start;i<end;i+=32) partial+=squares4(x+i/2);
+        } else {
+            long i=start;
+#ifndef __aarch64__
+            for (;i+64<=end;i+=64) partial+=(shorts)packed64(x+i/2,y+i/2);
+#endif
+            for (;i<end;i+=32) partial+=pairs(x+i/2,y+i/2);
+        }
+        sum += __builtin_reduce_add(__builtin_convertvector(partial.lo,lanes)
+                                  + __builtin_convertvector(partial.hi,lanes));
+    }
+    return (double)sum*0.25;
+}
+
+// gocc: packedDotSIMD(x unsafe.Pointer, y unsafe.Pointer, n int) float64
+double packedDotSIMD(const uint8_t *x, const uint8_t *y, long n) {
     if (x==y) return packedDot(x,x,n,1);
     return packedDot(x,y,n,0);
 }
 
-INLINE floats8 read8(const float *src) {
-    floats8 v;
-    __builtin_memcpy(&v,src,sizeof(v));
-    return v;
-}
+// Every E2M1 value has a zero low byte in binary16.
+static const bytes16 high4 = {0,0x38,0x3c,0x3e,0x40,0x42,0x44,0x46,
+                              0x80,0xb8,0xbc,0xbe,0xc0,0xc2,0xc4,0xc6};
 
 // Expand eight packed values to binary16 high bytes, preserving signed zero.
 INLINE floats8 elements(const uint8_t *src, int w) {
     words h;
     if (w==4) {
-        const bytes16 table = {0,0x38,0x3c,0x3e,0x40,0x42,0x44,0x46,
-                               0x80,0xb8,0xbc,0xbe,0xc0,0xc2,0xc4,0xc6};
         bytes16 x = 0;
         __builtin_memcpy(&x,src,4);
         bytes16 ix = __builtin_shufflevector(x&15,x>>4,0,16,1,17,2,18,3,19,0,0,0,0,0,0,0,0);
-        h = __builtin_convertvector(lookup(table,ix).lo,words)<<8;
+        h = __builtin_convertvector(lookup(high4,ix).lo,words)<<8;
     } else {
         // Same signed expansion as expand8x16 for a single 8-lane group.
         typedef int8_t codes8 __attribute__((ext_vector_type(8)));
@@ -113,18 +104,36 @@ INLINE floats8 elements(const uint8_t *src, int w) {
     return w==4 ? v : v*256;
 }
 
-// gocc: packedDot32SIMD(x unsafe.Pointer, y unsafe.Pointer, n int) float32
-float packedDot32SIMD(const uint8_t *x, const float *y, long n) {
-    floats8 sum = 0;
-    for (long i=0; i<n; i+=8)
-        sum += elements(x+i/2,4)*read8(y+i);
-    return total8(sum);
+// Expand one block with two byte lookups. Interleave before widening
+// so the query can be read in its original order.
+INLINE void expandBlock4(const uint8_t *x, floats8 *a, floats8 *b, floats8 *c, floats8 *d) {
+    bytes16 packed;
+    __builtin_memcpy(&packed,x,16);
+    bytes16 lo=lookup(high4,packed&15), hi=lookup(high4,packed>>4);
+    bytes16 first=__builtin_shufflevector(lo,hi,0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23);
+    bytes16 last=__builtin_shufflevector(lo,hi,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31);
+    *a=__builtin_convertvector((half8)(__builtin_convertvector(first.lo,words)<<8),floats8);
+    *b=__builtin_convertvector((half8)(__builtin_convertvector(first.hi,words)<<8),floats8);
+    *c=__builtin_convertvector((half8)(__builtin_convertvector(last.lo,words)<<8),floats8);
+    *d=__builtin_convertvector((half8)(__builtin_convertvector(last.hi,words)<<8),floats8);
 }
 
-INLINE float asFloat(uint32_t bits) {
-    float f;
-    __builtin_memcpy(&f,&bits,4);
-    return f;
+// gocc: packedDot32SIMD(x unsafe.Pointer, y unsafe.Pointer, n int) float32
+float packedDot32SIMD(const uint8_t *x, const float *y, long n) {
+    // Keep two independent eight-lane sums, matching the 16-lane kernel.
+    floats8 lo=0, hi=0;
+    long i=0;
+    for (; i+32<=n;i+=32) {
+        floats8 a,b,c,d;
+        expandBlock4(x+i/2,&a,&b,&c,&d);
+        lo += a*read8(y+i);
+        hi += b*read8(y+i+8);
+        lo += c*read8(y+i+16);
+        hi += d*read8(y+i+24);
+    }
+    floats8 sum=lo+hi;
+    for (; i<n; i+=8) sum += elements(x+i/2,4)*read8(y+i);
+    return total8(sum);
 }
 
 INLINE float scale(uint8_t e) {
@@ -195,6 +204,17 @@ void mxDequantizeSIMD(float *dst,const uint8_t *x,const uint8_t *scales,long blo
     else dequantize(dst,x,scales,blocks,8);
 }
 
+INLINE float dotBlock8(const uint8_t *x,const uint8_t *y,bytes32 *peak) {
+    halves16 a,b,c,d;
+    dotInput8(x,peak,&a,&b);
+    dotInput8(y,peak,&c,&d);
+    floats8 sum=__builtin_convertvector(a.lo,floats8)*__builtin_convertvector(c.lo,floats8);
+    sum+=__builtin_convertvector(a.hi,floats8)*__builtin_convertvector(c.hi,floats8);
+    sum+=__builtin_convertvector(b.lo,floats8)*__builtin_convertvector(d.lo,floats8);
+    sum+=__builtin_convertvector(b.hi,floats8)*__builtin_convertvector(d.hi,floats8);
+    return total8(sum);
+}
+
 INLINE float block8(const uint8_t *x,const uint8_t *y) {
     floats8 sum = 0;
     for (int i=0;i<32;i+=16) {
@@ -205,82 +225,51 @@ INLINE float block8(const uint8_t *x,const uint8_t *y) {
     return total8(sum);
 }
 
-// All E8M0 powers and their products fit in a normal double, including
-// code zero. Convert the biased exponent directly to avoid float overflow.
-INLINE double power(int exponent) {
-    uint64_t bits = (uint64_t)(exponent+1023)<<52;
-    double v;
-    __builtin_memcpy(&v,&bits,8);
-    return v;
-}
-
-INLINE float squareBlock4(const uint8_t *x) {
-    return __builtin_reduce_add(squares4(x))*0.25f;
-}
-
 INLINE double dotBlocks(const uint8_t *x,const uint8_t *sx,const uint8_t *y,
                         const uint8_t *sy,long blocks,int w,int self) {
+    bytes32 peak=0;
     double sum=0;
     for (long b=0;b<blocks;b++) {
         if (sx[b]==255 || sy[b]==255) return asFloat(0x7fc00000);
-        float partial;
-        if (w==4) partial=self ? squareBlock4(x) : block4(x,y);
-        else partial=block8(x,y);
-        // Each expanded FP8 operand carries a factor of 2^-8.
-        sum += (double)partial*power(sx[b]+sy[b]-254+(w==8 ? 16 : 0));
+        double partial;
+        if (w==4) partial=self ? __builtin_reduce_add(squares4(x)) : block4(x,y);
+        else partial=dotBlock8(x,y,&peak);
+        // FP4 half-units are doubled, FP8 halves are divided by 256.
+        sum += partial*power(sx[b]+sy[b]-(w==4 ? 256 : 238));
         x+=w*4;
         y+=w*4;
     }
+    if (__builtin_reduce_max(peak)==127) return asFloat(0x7fc00000);
     return sum;
 }
+
+#ifndef __aarch64__
+// Each 128-bit half of a packed64 result belongs to one MX block.
+INLINE double pairedDot4(const uint8_t *x,const uint8_t *sx,const uint8_t *y,
+                         const uint8_t *sy,long blocks) {
+    double sum=0;
+    long b=0;
+    for (;b+2<=blocks;b+=2) {
+        if (sx[b]==255 || sy[b]==255 || sx[b+1]==255 || sy[b+1]==255)
+            return asFloat(0x7fc00000);
+        lanes v=(lanes)_mm256_madd_epi16(packed64(x+16*b,y+16*b),_mm256_set1_epi16(1));
+        sum+=__builtin_reduce_add(v.lo)*power(sx[b]+sy[b]-256);
+        sum+=__builtin_reduce_add(v.hi)*power(sx[b+1]+sy[b+1]-256);
+    }
+    if (b<blocks) sum+=dotBlocks(x+16*b,sx+b,y+16*b,sy+b,1,4,0);
+    return sum;
+}
+#endif
 
 // gocc: mxDotSIMD(x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, sy unsafe.Pointer, blocks int, w int) float64
 double mxDotSIMD(const uint8_t *x,const uint8_t *sx,const uint8_t *y,const uint8_t *sy,long blocks,long w) {
     // Norm and Normalize reuse the payload. Two views can share that
     // payload but have distinct scales, so always apply both scales.
     if (x==y) return dotBlocks(x,sx,x,sy,blocks,w,1);
+#ifndef __aarch64__
+    if (w==4) return pairedDot4(x,sx,y,sy,blocks);
+#endif
     return dotBlocks(x,sx,y,sy,blocks,w,0);
-}
-
-typedef double wide8 __attribute__((ext_vector_type(8)));
-INLINE double totalWide(const wide8 *v) {
-    __auto_type four = v->lo+v->hi;
-    __auto_type two = four.lo+four.hi;
-    return two[0]+two[1];
-}
-
-INLINE float mixedDot(const uint8_t *x,const uint8_t *sx,const float *y,long blocks,int w) {
-    double sum=0;
-    for (long b=0;b<blocks;b++) {
-        if (sx[b]==255) return asFloat(0x7fc00000);
-        // Queries span the full float32 range. Widen before multiplying
-        // so a small block scale can bring large products back into range.
-        wide8 partial=0;
-        if (w==4) {
-            // One lookup per nibble position for the entire block. Interleave
-            // while still in bytes, then widen the exact half-units directly.
-            bytes16 packed;
-            __builtin_memcpy(&packed,x,16);
-            signed16 lo=units(packed&15), hi=units(packed>>4);
-            signed16 a=__builtin_shufflevector(lo,hi,0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23);
-            signed16 b=__builtin_shufflevector(lo,hi,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31);
-            partial = __builtin_convertvector(a.lo,wide8) * __builtin_convertvector(read8(y),wide8);
-            partial += __builtin_convertvector(a.hi,wide8) * __builtin_convertvector(read8(y+8),wide8);
-            partial += __builtin_convertvector(b.lo,wide8) * __builtin_convertvector(read8(y+16),wide8);
-            partial += __builtin_convertvector(b.hi,wide8) * __builtin_convertvector(read8(y+24),wide8);
-        } else {
-            for (int i=0;i<32;i+=16) {
-                halves16 h=expand8x16(x+i);
-                partial += __builtin_convertvector(h.lo,wide8) * __builtin_convertvector(read8(y+i),wide8);
-                partial += __builtin_convertvector(h.hi,wide8) * __builtin_convertvector(read8(y+i+8),wide8);
-            }
-        }
-        // FP4 units are doubled, FP8 halves are divided by 256.
-        sum += totalWide(&partial)*power(sx[b]-127+(w==4 ? -1 : 8));
-        x+=w*4;
-        y+=32;
-    }
-    return sum;
 }
 
 // gocc: mxDot32SIMD(x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, blocks int, w int) float32
@@ -475,7 +464,7 @@ INLINE void cosineBlocks(double *out,const uint8_t *x,const uint8_t *sx,
             xy=asFloat(0x7fc00000);
             break;
         }
-        int bias=w==4 ? 127 : 119;
+        int bias=w==4 ? 128 : 119;
         ex-=bias;
         ey-=bias;
         xy += (w==4 ? block4(x,y) : block8(x,y))*power(ex+ey);

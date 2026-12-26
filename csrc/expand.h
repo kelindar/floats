@@ -1,7 +1,8 @@
+#include "lanes.h"
+
 // Convert 16 E4M3FN codes to binary16 at 1/256 of the original value.
 // Sign extension followed by a shift puts the sign in bit 15. Clear its
 // duplicate at bit 14, then map magnitude 127 from 0x3f80 to NaN 0x7e00.
-typedef _Float16 halves16 __attribute__((ext_vector_type(16)));
 static inline __attribute__((always_inline)) halves16 expand8x16(const uint8_t *src) {
     typedef int8_t codes16 __attribute__((ext_vector_type(16)));
     typedef uint16_t bits16 __attribute__((ext_vector_type(16)));
