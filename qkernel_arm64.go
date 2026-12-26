@@ -20,3 +20,6 @@ func qBatchSIMD(dst unsafe.Pointer, rows unsafe.Pointer, q unsafe.Pointer, count
 
 //go:noescape
 func qConvertSIMD(dst unsafe.Pointer, x unsafe.Pointer, n int, dw int, sw int)
+
+//go:noescape
+func pairSIMD(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, n int, sx int, sy int)

@@ -7,6 +7,16 @@
 #endif
 
 int main(void) {
+    uint8_t values[64]={0};
+    double sums[3];
+    int strides[]={16,32,64,18,34};
+    for (int i=0;i<5;i++) {
+        pairSIMD(sums,values,values,1,strides[i],strides[i]);
+        assert(sums[0]==0);
+    }
+    values[31]=127;
+    pairSIMD(sums,values,values,1,32,32);
+    assert(isnan(sums[0]) && isnan(sums[1]) && isnan(sums[2]));
     for (int w=4;w<=8;w+=4) {
         int stride=2+4*w;
         uint8_t data[103],*x=data+1;

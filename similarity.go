@@ -102,8 +102,8 @@ func scoreValues[X, Y Vector](x X, y Y, op int) (float32, float32) {
 	if n != y.Len() {
 		panic("floats: unequal lengths")
 	}
-	var xy, xx, yy float64
-	for i := range n {
+	i, xy, xx, yy := pairVector(x, y, n)
+	for ; i < n; i++ {
 		a, b := float64(x.At(i)), float64(y.At(i))
 		xy += a * b
 		if op != qDot {

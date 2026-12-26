@@ -20,3 +20,6 @@ func qBatchSIMDWide(dst unsafe.Pointer, rows unsafe.Pointer, q unsafe.Pointer, c
 
 //go:noescape
 func qConvertSIMDWide(dst unsafe.Pointer, x unsafe.Pointer, n int, dw int, sw int)
+
+//go:noescape
+func pairSIMDWide(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, n int, sx int, sy int)

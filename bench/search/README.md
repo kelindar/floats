@@ -266,7 +266,7 @@ for infinite scales.
 Generic methods add a small dispatch cost. In a separate 73-sample
 hot comparison, Q4 dot with a 32-element float32 query took 17 ns
 versus 13 ns with the previous method. At 1,536 elements it took 282
-versus 280 ns. Cross-format dot and cosine use portable accumulation.
+versus 280 ns.
 The batch APIs dispatch independently of the public single-row methods.
 
 ## Compressed Q4 and Q8 pairs
@@ -301,3 +301,28 @@ Run the current pair cases from `bench` with the standard input generator.
 GOMAXPROCS=1 go run . -bench Pair/ -size 1536 -n
 GOMAXPROCS=1 go run -tags noasm . -bench Pair/ -size 1536 -n
 ```
+
+## Compressed pairs with floating-point operands
+
+For mixed pairs involving FP4, FP8 or FP16, one SIMD loop reads 32
+elements from each input and accumulates the dot and both squared norms
+in float64. Same-format FP DotNorm uses this loop too. Go handles the
+tail. The reduction order can change the last bits. This path leaves
+the float32 query, batch and Q-only kernels unchanged.
+
+Hot times in ns per 1,536 elements on one AMD EPYC 9V74 logical CPU
+with AVX-512, Go 1.27.5. Median of three runs per build, each with 15
+samples of 5 ms. Both builds used the same benchmark source with
+pre-encoded inputs and zero allocations per operation.
+
+| Operation | 474eb1e | SIMD | Speedup |
+| --- | ---: | ---: | ---: |
+| FP4 × FP8 Dot | 11,600 | 624 | 18.6× |
+| FP4 × FP8 Cosine | 12,100 | 635 | 19.1× |
+| FP16 × Q4 Cosine | 15,700 | 584 | 26.9× |
+| FP4 × FP4 DotNorm | 14,700 | 508 | 28.9× |
+| FP8 × FP8 DotNorm | 9,800 | 727 | 13.5× |
+
+From the bench module, run
+`GOMAXPROCS=1 go run . -n -size 1536 -bench Pair/ -samples 15 -duration 5ms`.
+Use `go run -tags noasm .` with the same flags for portable Go.

@@ -465,3 +465,37 @@ func TestQCross(t *testing.T) {
 	require.Zero(t, n)
 	require.True(t, math.IsNaN(float64(y.Dot(x))))
 }
+
+func TestMixedPairs(t *testing.T) {
+	for n := 1; n <= 97; n++ {
+		a := NewFP4(n, make([]byte, SizeFP4(n)+1)[1:])
+		b := NewFP8(n, make([]byte, n+1)[1:])
+		for i := range a.Bytes() {
+			a.Bytes()[i] = byte(13*i + 3)
+		}
+		for i := range b.Bytes() {
+			b.Bytes()[i] = byte(17 * i % 127)
+		}
+		var dot, norm, other float64
+		for i := range n {
+			v := float64(a.At(i))
+			u := float64(b.At(i))
+			dot += v * u
+			other += u * u
+			norm += v * v
+		}
+		d, xx := a.DotNorm(b)
+		require.Equal(t, float32(dot), d)
+		require.Equal(t, float32(norm), xx)
+		require.Equal(t, d, a.Dot(b))
+		if norm*other > 0 {
+			require.InDelta(t, dot/math.Sqrt(norm*other), a.Cosine(b), 1e-6)
+		}
+		b.Bytes()[0] = 255
+		d, xx = a.DotNorm(b)
+		require.True(t, math.IsNaN(float64(d)))
+		require.Equal(t, float32(norm), xx)
+		_, yy := b.DotNorm(a)
+		require.True(t, math.IsNaN(float64(yy)))
+	}
+}

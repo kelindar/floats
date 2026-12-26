@@ -36,3 +36,57 @@ void qConvertSIMD(void *dst,const void *x,long n,long dw,long sw) {
     else if (sw==4) decode(dst,x,n,4,1);
     else decode(dst,x,n,8,1);
 }
+
+#include "mixed.h"
+
+// Each format has a distinct byte stride for 32 values. Reuse the
+// FP dot loaders, undoing their fixed unit scaling before accumulation.
+INLINE void pairInput(const uint8_t *p,long stride,bytes32 *peak,wide8 v[4]) {
+    double unit;
+    if (stride==64) {
+        halves16 a,b;
+        __builtin_memcpy(&a,p,32);
+        __builtin_memcpy(&b,p+32,32);
+        v[0]=__builtin_convertvector(a.lo,wide8);
+        v[1]=__builtin_convertvector(a.hi,wide8);
+        v[2]=__builtin_convertvector(b.lo,wide8);
+        v[3]=__builtin_convertvector(b.hi,wide8);
+        return;
+    }
+    if (stride==16 || stride==32) {
+        mixedInput(p,peak,stride/4,v,v+1,v+2,v+3);
+        unit=stride==16?0.5:256;
+    } else {
+        codes k=unpack(p,stride==18?4:8);
+        v[0]=__builtin_convertvector(k.lo.lo,wide8);
+        v[1]=__builtin_convertvector(k.lo.hi,wide8);
+        v[2]=__builtin_convertvector(k.hi.lo,wide8);
+        v[3]=__builtin_convertvector(k.hi.hi,wide8);
+        unit=scale(p);
+    }
+    #pragma clang loop unroll(full)
+    for (int i=0;i<4;i++) v[i]*=unit;
+}
+
+// gocc: pairSIMD(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, n int, sx int, sy int)
+void pairSIMD(double *out,const uint8_t *x,const uint8_t *y,long n,long sx,long sy) {
+    wide8 xy=0,xx=0,yy=0;
+    bytes32 px=0,py=0;
+    for (;n>0;n--,x+=sx,y+=sy) {
+        wide8 a[4],b[4];
+        pairInput(x,sx,&px,a);
+        pairInput(y,sy,&py,b);
+        #pragma clang loop unroll(full)
+        for (int j=0;j<4;j++) {
+            xy+=a[j]*b[j];
+            xx+=a[j]*a[j];
+            yy+=b[j]*b[j];
+        }
+    }
+    // An FP8 NaN on the right must leave the left norm intact.
+    double ax=__builtin_reduce_max(px)==127?__builtin_nan(""):1;
+    double ay=__builtin_reduce_max(py)==127?__builtin_nan(""):1;
+    out[0]=totalWide(&xy)*ax*ay;
+    out[1]=totalWide(&xx)*ax;
+    out[2]=totalWide(&yy)*ay;
+}

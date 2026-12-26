@@ -4126,3 +4126,844 @@ LBB4_25:
 	NOP // (skipped)                            // ldp	d13, d12, [sp, #16]
 	NOP // (skipped)                            // ldp	d15, d14, [sp], #80
 	RET // <--                                  // ret
+
+DATA LCPI5_0<>+0x00(SB)/8, $0x282018100800f000
+DATA LCPI5_0<>+0x08(SB)/8, $0x282018100800f000
+GLOBL LCPI5_0<>(SB), (RODATA|NOPTR), $16
+
+DATA LCPI5_1<>+0x00(SB)/8, $0x4040404040403f00
+DATA LCPI5_1<>+0x08(SB)/8, $0xc0c0c0c0c0c0bf80
+GLOBL LCPI5_1<>(SB), (RODATA|NOPTR), $16
+
+TEXT ·pairSIMD(SB), 0, $528-48
+	NO_LOCAL_POINTERS
+	MOVD   out+0(FP), R0
+	MOVD   x+8(FP), R1
+	MOVD   y+16(FP), R2
+	MOVD   n+24(FP), R3
+	MOVD   sx+32(FP), R4
+	MOVD   sy+40(FP), R5
+	NOP                             // (skipped)                            // stp	d15, d14, [sp, #-80]!
+	NOP                             // (skipped)                            // stp	d13, d12, [sp, #16]
+	NOP                             // (skipped)                            // stp	d11, d10, [sp, #32]
+	NOP                             // (skipped)                            // stp	d9, d8, [sp, #48]
+	NOP                             // (skipped)                            // stp	x29, x30, [sp, #64]
+	NOP                             // (skipped)                            // add	x29, sp, #64
+	NOP                             // (skipped)                            // sub	sp, sp, #432
+	CMP    $1, R3                   // <--                                  // cmp	x3, #1
+	BLT    LBB5_27                  // <--                                  // b.lt	.LBB5_27
+	WORD   $0x6f00e401              // VMOVI $0, V1.D2                      // movi	v1.2d, #0000000000000000
+	MOVD   $4643211215818981376, R8 // <--                                  // mov	x8, #4643211215818981376
+	FMOVD  $0.5, F0                 // <--                                  // fmov	d0, #0.50000000
+	CMP    $16, R4                  // <--                                  // cmp	x4, #16
+	WORD   $0x6f00e403              // VMOVI $0, V3.D2                      // movi	v3.2d, #0000000000000000
+	WORD   $0x6f00e402              // VMOVI $0, V2.D2                      // movi	v2.2d, #0000000000000000
+	WORD   $0x6f00e409              // VMOVI $0, V9.D2                      // movi	v9.2d, #0000000000000000
+	WORD   $0x6f00e40b              // VMOVI $0, V11.D2                     // movi	v11.2d, #0000000000000000
+	MOVD   $LCPI5_0<>(SB), R9       // <--                                  // adrp	x9, .LCPI5_0
+	WORD   $0x6f00e406              // VMOVI $0, V6.D2                      // movi	v6.2d, #0000000000000000
+	WORD   $0x6f00e407              // VMOVI $0, V7.D2                      // movi	v7.2d, #0000000000000000
+	MOVD   $LCPI5_1<>(SB), R10      // <--                                  // adrp	x10, .LCPI5_1
+	FSTPQ  (F1, F1), 64(RSP)        // <--                                  // stp	q1, q1, [sp, #48]
+	FMOVD  R8, F1                   // <--                                  // fmov	d1, x8
+	WORD   $0x6f00e40a              // VMOVI $0, V10.D2                     // movi	v10.2d, #0000000000000000
+	WORD   $0x6f00e40c              // VMOVI $0, V12.D2                     // movi	v12.2d, #0000000000000000
+	WORD   $0x6f00e413              // VMOVI $0, V19.D2                     // movi	v19.2d, #0000000000000000
+	ADD    $1, R3, R8               // <--                                  // add	x8, x3, #1
+	WORD   $0x6f00e41d              // VMOVI $0, V29.D2                     // movi	v29.2d, #0000000000000000
+	WORD   $0x6f00e40d              // VMOVI $0, V13.D2                     // movi	v13.2d, #0000000000000000
+	FSTPQ  (F2, F3), 32(RSP)        // <--                                  // stp	q2, q3, [sp, #16]
+	FCSELD EQ, F0, F1, F4           // <--                                  // fcsel	d4, d0, d1, eq
+	CMP    $16, R5                  // <--                                  // cmp	x5, #16
+	WORD   $0x6f00e408              // VMOVI $0, V8.D2                      // movi	v8.2d, #0000000000000000
+	WORD   $0x6f00e40f              // VMOVI $0, V15.D2                     // movi	v15.2d, #0000000000000000
+	WORD   $0x6f00e415              // VMOVI $0, V21.D2                     // movi	v21.2d, #0000000000000000
+	FCSELD EQ, F0, F1, F0           // <--                                  // fcsel	d0, d0, d1, eq
+	FSTPD  (F0, F4), 16(RSP)        // <--                                  // stp	d0, d4, [sp]
+	JMP    LBB5_6                   // <--                                  // b	.LBB5_6
+
+LBB5_2:
+	FMOVQ 18(R2), F0           // <--                                  // ldur	q0, [x2, #18]
+	FMOVQ 2(R2), F1            // <--                                  // ldur	q1, [x2, #2]
+	FSTPQ (F13, F12), 96(RSP)  // <--                                  // stp	q13, q12, [sp, #80]
+	FSTPQ (F11, F10), 128(RSP) // <--                                  // stp	q11, q10, [sp, #112]
+	FMOVQ F9, 160(RSP)         // <--                                  // str	q9, [sp, #144]
+
+LBB5_3:
+	VMOV   V1.B[6], R11                // <--                                  // umov	w11, v1.b[6]
+	VMOV   V1.B[4], R12                // <--                                  // umov	w12, v1.b[4]
+	VEXT   $8, V1.B16, V1.B16, V20.B16 // <--                                  // ext	v20.16b, v1.16b, v1.16b, #8
+	VMOV   V1.B[2], R13                // <--                                  // umov	w13, v1.b[2]
+	VMOV   V1.B[7], R14                // <--                                  // umov	w14, v1.b[7]
+	VMOV   V1.B[0], R15                // <--                                  // umov	w15, v1.b[0]
+	VMOV   V1.B[5], R16                // <--                                  // umov	w16, v1.b[5]
+	VMOV   V1.B[3], R17                // <--                                  // umov	w17, v1.b[3]
+	VMOV   V1.B[1], R3                 // <--                                  // umov	w3, v1.b[1]
+	VEXT   $8, V0.B16, V0.B16, V25.B16 // <--                                  // ext	v25.16b, v0.16b, v0.16b, #8
+	FMOVS  R11, F3                     // <--                                  // fmov	s3, w11
+	FMOVS  R12, F17                    // <--                                  // fmov	s17, w12
+	VMOV   V20.B[6], R12               // <--                                  // umov	w12, v20.b[6]
+	VMOV   V20.B[4], R6                // <--                                  // umov	w6, v20.b[4]
+	FMOVS  R13, F1                     // <--                                  // fmov	s1, w13
+	VMOV   V20.B[7], R13               // <--                                  // umov	w13, v20.b[7]
+	FMOVS  R15, F2                     // <--                                  // fmov	s2, w15
+	VMOV   V20.B[5], R15               // <--                                  // umov	w15, v20.b[5]
+	VMOV   V20.B[3], R11               // <--                                  // umov	w11, v20.b[3]
+	VMOV   R14, V3.S[1]                // <--                                  // mov	v3.s[1], w14
+	VMOV   V20.B[2], R14               // <--                                  // umov	w14, v20.b[2]
+	VMOV   R16, V17.S[1]               // <--                                  // mov	v17.s[1], w16
+	FMOVS  R12, F18                    // <--                                  // fmov	s18, w12
+	VMOV   V20.B[0], R12               // <--                                  // umov	w12, v20.b[0]
+	VMOV   R17, V1.S[1]                // <--                                  // mov	v1.s[1], w17
+	FMOVS  R6, F19                     // <--                                  // fmov	s19, w6
+	VMOV   R3, V2.S[1]                 // <--                                  // mov	v2.s[1], w3
+	VMOV   V25.B[4], R3                // <--                                  // umov	w3, v25.b[4]
+	VMOV   V0.B[5], R16                // <--                                  // umov	w16, v0.b[5]
+	VMOV   V0.B[3], R17                // <--                                  // umov	w17, v0.b[3]
+	VMOV   R13, V18.S[1]               // <--                                  // mov	v18.s[1], w13
+	VMOV   V20.B[1], R13               // <--                                  // umov	w13, v20.b[1]
+	FMOVS  R14, F20                    // <--                                  // fmov	s20, w14
+	VMOV   R15, V19.S[1]               // <--                                  // mov	v19.s[1], w15
+	VMOV   V0.B[6], R15                // <--                                  // umov	w15, v0.b[6]
+	FMOVS  R12, F23                    // <--                                  // fmov	s23, w12
+	VMOV   V0.B[7], R12                // <--                                  // umov	w12, v0.b[7]
+	VMOV   V0.B[4], R14                // <--                                  // umov	w14, v0.b[4]
+	FMOVS  R3, F28                     // <--                                  // fmov	s28, w3
+	VMOV   R11, V20.S[1]               // <--                                  // mov	v20.s[1], w11
+	VMOV   V0.B[2], R11                // <--                                  // umov	w11, v0.b[2]
+	VSHL   $24, V1.S2, V1.S2           // <--                                  // shl	v1.2s, v1.2s, #24
+	VMOV   R13, V23.S[1]               // <--                                  // mov	v23.s[1], w13
+	VMOV   V0.B[0], R13                // <--                                  // umov	w13, v0.b[0]
+	VSHL   $24, V2.S2, V2.S2           // <--                                  // shl	v2.2s, v2.2s, #24
+	FMOVS  R15, F21                    // <--                                  // fmov	s21, w15
+	VMOV   V25.B[6], R15               // <--                                  // umov	w15, v25.b[6]
+	FMOVS  R14, F22                    // <--                                  // fmov	s22, w14
+	VMOV   V0.B[1], R14                // <--                                  // umov	w14, v0.b[1]
+	VSHL   $24, V3.S2, V0.S2           // <--                                  // shl	v0.2s, v3.2s, #24
+	FMOVS  R11, F24                    // <--                                  // fmov	s24, w11
+	VMOV   V25.B[7], R11               // <--                                  // umov	w11, v25.b[7]
+	VSHL   $24, V17.S2, V3.S2          // <--                                  // shl	v3.2s, v17.2s, #24
+	VMOV   R12, V21.S[1]               // <--                                  // mov	v21.s[1], w12
+	VMOV   V25.B[5], R12               // <--                                  // umov	w12, v25.b[5]
+	VSHL   $24, V18.S2, V17.S2         // <--                                  // shl	v17.2s, v18.2s, #24
+	FMOVS  R15, F27                    // <--                                  // fmov	s27, w15
+	VSHL   $24, V19.S2, V18.S2         // <--                                  // shl	v18.2s, v19.2s, #24
+	VSHL   $24, V20.S2, V19.S2         // <--                                  // shl	v19.2s, v20.2s, #24
+	FMOVS  R13, F26                    // <--                                  // fmov	s26, w13
+	VMOV   R16, V22.S[1]               // <--                                  // mov	v22.s[1], w16
+	VMOV   R17, V24.S[1]               // <--                                  // mov	v24.s[1], w17
+	VSSHR  $24, V3.S2, V3.S2           // <--                                  // sshr	v3.2s, v3.2s, #24
+	VSSHR  $24, V1.S2, V1.S2           // <--                                  // sshr	v1.2s, v1.2s, #24
+	VSSHR  $24, V2.S2, V2.S2           // <--                                  // sshr	v2.2s, v2.2s, #24
+	VMOV   R11, V27.S[1]               // <--                                  // mov	v27.s[1], w11
+	VMOV   V25.B[2], R11               // <--                                  // umov	w11, v25.b[2]
+	VMOV   R12, V28.S[1]               // <--                                  // mov	v28.s[1], w12
+	VMOV   V25.B[3], R12               // <--                                  // umov	w12, v25.b[3]
+	VMOV   R14, V26.S[1]               // <--                                  // mov	v26.s[1], w14
+	VSHL   $24, V23.S2, V23.S2         // <--                                  // shl	v23.2s, v23.2s, #24
+	VSHL   $24, V21.S2, V21.S2         // <--                                  // shl	v21.2s, v21.2s, #24
+	VSHL   $24, V22.S2, V22.S2         // <--                                  // shl	v22.2s, v22.2s, #24
+	VSXTL  V3.S2, V3.D2                // <--                                  // sshll	v3.2d, v3.2s, #0
+	VSXTL  V1.S2, V29.D2               // <--                                  // sshll	v29.2d, v1.2s, #0
+	VSXTL  V2.S2, V30.D2               // <--                                  // sshll	v30.2d, v2.2s, #0
+	VSHL   $24, V24.S2, V24.S2         // <--                                  // shl	v24.2s, v24.2s, #24
+	FMOVS  R11, F20                    // <--                                  // fmov	s20, w11
+	VMOV   V25.B[0], R11               // <--                                  // umov	w11, v25.b[0]
+	VSSHR  $24, V23.S2, V23.S2         // <--                                  // sshr	v23.2s, v23.2s, #24
+	VSHL   $24, V26.S2, V26.S2         // <--                                  // shl	v26.2s, v26.2s, #24
+	VSHL   $24, V27.S2, V27.S2         // <--                                  // shl	v27.2s, v27.2s, #24
+	VSHL   $24, V28.S2, V28.S2         // <--                                  // shl	v28.2s, v28.2s, #24
+	VSSHR  $24, V21.S2, V21.S2         // <--                                  // sshr	v21.2s, v21.2s, #24
+	VSSHR  $24, V22.S2, V22.S2         // <--                                  // sshr	v22.2s, v22.2s, #24
+	VSSHR  $24, V0.S2, V0.S2           // <--                                  // sshr	v0.2s, v0.2s, #24
+	VMOV   R12, V20.S[1]               // <--                                  // mov	v20.s[1], w12
+	VMOV   V25.B[1], R12               // <--                                  // umov	w12, v25.b[1]
+	VSSHR  $24, V17.S2, V17.S2         // <--                                  // sshr	v17.2s, v17.2s, #24
+	FMOVS  R11, F25                    // <--                                  // fmov	s25, w11
+	VSSHR  $24, V18.S2, V18.S2         // <--                                  // sshr	v18.2s, v18.2s, #24
+	VSSHR  $24, V19.S2, V19.S2         // <--                                  // sshr	v19.2s, v19.2s, #24
+	WORD   $0x4e61d861                 // SCVTF V3.D2, V1.D2                   // scvtf	v1.2d, v3.2d
+	WORD   $0x4e61dba2                 // SCVTF V29.D2, V2.D2                  // scvtf	v2.2d, v29.2d
+	WORD   $0x4e61dbc3                 // SCVTF V30.D2, V3.D2                  // scvtf	v3.2d, v30.2d
+	VSXTL  V23.S2, V23.D2              // <--                                  // sshll	v23.2d, v23.2s, #0
+	VSSHR  $24, V24.S2, V24.S2         // <--                                  // sshr	v24.2s, v24.2s, #24
+	VSSHR  $24, V26.S2, V26.S2         // <--                                  // sshr	v26.2s, v26.2s, #24
+	VMOV   R12, V25.S[1]               // <--                                  // mov	v25.s[1], w12
+	VSHL   $24, V20.S2, V20.S2         // <--                                  // shl	v20.2s, v20.2s, #24
+	VSSHR  $24, V27.S2, V27.S2         // <--                                  // sshr	v27.2s, v27.2s, #24
+	VSSHR  $24, V28.S2, V28.S2         // <--                                  // sshr	v28.2s, v28.2s, #24
+	VSXTL  V21.S2, V21.D2              // <--                                  // sshll	v21.2d, v21.2s, #0
+	VSXTL  V22.S2, V22.D2              // <--                                  // sshll	v22.2d, v22.2s, #0
+	VSXTL  V0.S2, V0.D2                // <--                                  // sshll	v0.2d, v0.2s, #0
+	VSXTL  V17.S2, V17.D2              // <--                                  // sshll	v17.2d, v17.2s, #0
+	VSXTL  V18.S2, V18.D2              // <--                                  // sshll	v18.2d, v18.2s, #0
+	VSSHR  $24, V20.S2, V29.S2         // <--                                  // sshr	v29.2s, v20.2s, #24
+	VSXTL  V19.S2, V19.D2              // <--                                  // sshll	v19.2d, v19.2s, #0
+	WORD   $0x4e61daf4                 // SCVTF V23.D2, V20.D2                 // scvtf	v20.2d, v23.2d
+	VSHL   $24, V25.S2, V25.S2         // <--                                  // shl	v25.2s, v25.2s, #24
+	VSXTL  V24.S2, V23.D2              // <--                                  // sshll	v23.2d, v24.2s, #0
+	VSXTL  V26.S2, V24.D2              // <--                                  // sshll	v24.2d, v26.2s, #0
+	VSXTL  V27.S2, V31.D2              // <--                                  // sshll	v31.2d, v27.2s, #0
+	VSXTL  V28.S2, V8.D2               // <--                                  // sshll	v8.2d, v28.2s, #0
+	WORD   $0x4e61dada                 // SCVTF V22.D2, V26.D2                 // scvtf	v26.2d, v22.2d
+	WORD   $0x7d400056                 // FMOVH (R2), F22                      // ldr	h22, [x2]
+	WORD   $0x4e61d800                 // SCVTF V0.D2, V0.D2                   // scvtf	v0.2d, v0.2d
+	WORD   $0x4e61da31                 // SCVTF V17.D2, V17.D2                 // scvtf	v17.2d, v17.2d
+	VSSHR  $24, V25.S2, V30.S2         // <--                                  // sshr	v30.2s, v25.2s, #24
+	WORD   $0x4e61dab9                 // SCVTF V21.D2, V25.D2                 // scvtf	v25.2d, v21.2d
+	VSXTL  V29.S2, V21.D2              // <--                                  // sshll	v21.2d, v29.2s, #0
+	WORD   $0x4e61da52                 // SCVTF V18.D2, V18.D2                 // scvtf	v18.2d, v18.2d
+	WORD   $0x4e61da73                 // SCVTF V19.D2, V19.D2                 // scvtf	v19.2d, v19.2d
+	WORD   $0x4e61dafb                 // SCVTF V23.D2, V27.D2                 // scvtf	v27.2d, v23.2d
+	WORD   $0x4e61db1c                 // SCVTF V24.D2, V28.D2                 // scvtf	v28.2d, v24.2d
+	WORD   $0x4e61dbe9                 // SCVTF V31.D2, V9.D2                  // scvtf	v9.2d, v31.2d
+	WORD   $0x4e61d90a                 // SCVTF V8.D2, V10.D2                  // scvtf	v10.2d, v8.2d
+	VSXTL  V30.S2, V29.D2              // <--                                  // sshll	v29.2d, v30.2s, #0
+	WORD   $0x4e61daab                 // SCVTF V21.D2, V11.D2                 // scvtf	v11.2d, v21.2d
+	FCVTHD F22, F13                    // <--                                  // fcvt	d13, h22
+	WORD   $0x4e61dbac                 // SCVTF V29.D2, V12.D2                 // scvtf	v12.2d, v29.2d
+
+LBB5_4:
+	WORD  $0x4fcd905d          // FMUL V13.D[0], V2.D2, V29.D2         // fmul	v29.2d, v2.2d, v13.d[0]
+	WORD  $0x4fcd907f          // FMUL V13.D[0], V3.D2, V31.D2         // fmul	v31.2d, v3.2d, v13.d[0]
+	WORD  $0x4fcd903e          // FMUL V13.D[0], V1.D2, V30.D2         // fmul	v30.2d, v1.2d, v13.d[0]
+	WORD  $0x4fcd9008          // FMUL V13.D[0], V0.D2, V8.D2          // fmul	v8.2d, v0.2d, v13.d[0]
+	WORD  $0x4fcd9275          // FMUL V13.D[0], V19.D2, V21.D2        // fmul	v21.2d, v19.2d, v13.d[0]
+	WORD  $0x4fcd9298          // FMUL V13.D[0], V20.D2, V24.D2        // fmul	v24.2d, v20.2d, v13.d[0]
+	WORD  $0x4fcd9256          // FMUL V13.D[0], V18.D2, V22.D2        // fmul	v22.2d, v18.2d, v13.d[0]
+	WORD  $0x4fcd9237          // FMUL V13.D[0], V17.D2, V23.D2        // fmul	v23.2d, v17.2d, v13.d[0]
+	WORD  $0x4fcd9371          // FMUL V13.D[0], V27.D2, V17.D2        // fmul	v17.2d, v27.2d, v13.d[0]
+	WORD  $0x4fcd9393          // FMUL V13.D[0], V28.D2, V19.D2        // fmul	v19.2d, v28.2d, v13.d[0]
+	WORD  $0x4fcd9352          // FMUL V13.D[0], V26.D2, V18.D2        // fmul	v18.2d, v26.2d, v13.d[0]
+	WORD  $0x4fcd9334          // FMUL V13.D[0], V25.D2, V20.D2        // fmul	v20.2d, v25.2d, v13.d[0]
+	WORD  $0x4fcd9160          // FMUL V13.D[0], V11.D2, V0.D2         // fmul	v0.2d, v11.2d, v13.d[0]
+	WORD  $0x4fcd9183          // FMUL V13.D[0], V12.D2, V3.D2         // fmul	v3.2d, v12.2d, v13.d[0]
+	WORD  $0x4fcd9141          // FMUL V13.D[0], V10.D2, V1.D2         // fmul	v1.2d, v10.2d, v13.d[0]
+	FLDPQ 112(RSP), (F12, F11) // <--                                  // ldp	q12, q11, [sp, #96]
+	WORD  $0x4fcd9122          // FMUL V13.D[0], V9.D2, V2.D2          // fmul	v2.2d, v9.2d, v13.d[0]
+	FLDPQ 144(RSP), (F10, F9)  // <--                                  // ldp	q10, q9, [sp, #128]
+	FMOVQ 96(RSP), F13         // <--                                  // ldr	q13, [sp, #80]
+
+LBB5_5:
+	WORD  $0x6e68dcfb          // FMUL V8.D2, V7.D2, V27.D2            // fmul	v27.2d, v7.2d, v8.2d
+	WORD  $0x6e7fdcdc          // FMUL V31.D2, V6.D2, V28.D2           // fmul	v28.2d, v6.2d, v31.2d
+	FMOVQ 352(RSP), F14        // <--                                  // ldr	q14, [sp, #336]
+	WORD  $0x6e66dcc6          // FMUL V6.D2, V6.D2, V6.D2             // fmul	v6.2d, v6.2d, v6.2d
+	WORD  $0x6e7ddc99          // FMUL V29.D2, V4.D2, V25.D2           // fmul	v25.2d, v4.2d, v29.2d
+	SUB   $1, R8, R8           // <--                                  // sub	x8, x8, #1
+	WORD  $0x6e7ede1a          // FMUL V30.D2, V16.D2, V26.D2          // fmul	v26.2d, v16.2d, v30.2d
+	WORD  $0x6e67dce7          // FMUL V7.D2, V7.D2, V7.D2             // fmul	v7.2d, v7.2d, v7.2d
+	CMP   $1, R8               // <--                                  // cmp	x8, #1
+	WORD  $0x6e64dc84          // FMUL V4.D2, V4.D2, V4.D2             // fmul	v4.2d, v4.2d, v4.2d
+	WORD  $0x6e68dd08          // FMUL V8.D2, V8.D2, V8.D2             // fmul	v8.2d, v8.2d, v8.2d
+	ADD   R4, R1, R1           // <--                                  // add	x1, x1, x4
+	WORD  $0x4e7bd5db          // FADD V27.D2, V14.D2, V27.D2          // fadd	v27.2d, v14.2d, v27.2d
+	WORD  $0x6e70de10          // FMUL V16.D2, V16.D2, V16.D2          // fmul	v16.2d, v16.2d, v16.2d
+	WORD  $0x6e7fdfff          // FMUL V31.D2, V31.D2, V31.D2          // fmul	v31.2d, v31.2d, v31.2d
+	WORD  $0x6e7ddfbd          // FMUL V29.D2, V29.D2, V29.D2          // fmul	v29.2d, v29.2d, v29.2d
+	ADD   R5, R2, R2           // <--                                  // add	x2, x2, x5
+	WORD  $0x6e7edfde          // FMUL V30.D2, V30.D2, V30.D2          // fmul	v30.2d, v30.2d, v30.2d
+	WORD  $0x4e7cd5bc          // FADD V28.D2, V13.D2, V28.D2          // fadd	v28.2d, v13.2d, v28.2d
+	FLDPQ 368(RSP), (F13, F14) // <--                                  // ldp	q13, q14, [sp, #352]
+	WORD  $0x4e66d546          // FADD V6.D2, V10.D2, V6.D2            // fadd	v6.2d, v10.2d, v6.2d
+	WORD  $0x4e7ad5fa          // FADD V26.D2, V15.D2, V26.D2          // fadd	v26.2d, v15.2d, v26.2d
+	WORD  $0x4e79d5d9          // FADD V25.D2, V14.D2, V25.D2          // fadd	v25.2d, v14.2d, v25.2d
+	FLDPQ 192(RSP), (F14, F15) // <--                                  // ldp	q14, q15, [sp, #176]
+	WORD  $0x4e67d5a7          // FADD V7.D2, V13.D2, V7.D2            // fadd	v7.2d, v13.2d, v7.2d
+	FLDPQ 400(RSP), (F10, F13) // <--                                  // ldp	q10, q13, [sp, #384]
+	WORD  $0x4e64d584          // FADD V4.D2, V12.D2, V4.D2            // fadd	v4.2d, v12.2d, v4.2d
+	WORD  $0x4e68d548          // FADD V8.D2, V10.D2, V8.D2            // fadd	v8.2d, v10.2d, v8.2d
+	FMOVQ 432(RSP), F10        // <--                                  // ldr	q10, [sp, #416]
+	FMOVQ 176(RSP), F12        // <--                                  // ldr	q12, [sp, #160]
+	WORD  $0x4e70d5b0          // FADD V16.D2, V13.D2, V16.D2          // fadd	v16.2d, v13.2d, v16.2d
+	WORD  $0x4e7dd57d          // FADD V29.D2, V11.D2, V29.D2          // fadd	v29.2d, v11.2d, v29.2d
+	WORD  $0x4e7fd53f          // FADD V31.D2, V9.D2, V31.D2           // fadd	v31.2d, v9.2d, v31.2d
+	WORD  $0x4e7ed55e          // FADD V30.D2, V10.D2, V30.D2          // fadd	v30.2d, v10.2d, v30.2d
+	WORD  $0x6e76dde9          // FMUL V22.D2, V15.D2, V9.D2           // fmul	v9.2d, v15.2d, v22.2d
+	WORD  $0x6e75dd8a          // FMUL V21.D2, V12.D2, V10.D2          // fmul	v10.2d, v12.2d, v21.2d
+	WORD  $0x6e78dcab          // FMUL V24.D2, V5.D2, V11.D2           // fmul	v11.2d, v5.2d, v24.2d
+	WORD  $0x6e77ddcd          // FMUL V23.D2, V14.D2, V13.D2          // fmul	v13.2d, v14.2d, v23.2d
+	WORD  $0x6e77def7          // FMUL V23.D2, V23.D2, V23.D2          // fmul	v23.2d, v23.2d, v23.2d
+	WORD  $0x6e65dca5          // FMUL V5.D2, V5.D2, V5.D2             // fmul	v5.2d, v5.2d, v5.2d
+	WORD  $0x6e6fddef          // FMUL V15.D2, V15.D2, V15.D2          // fmul	v15.2d, v15.2d, v15.2d
+	WORD  $0x6e78df18          // FMUL V24.D2, V24.D2, V24.D2          // fmul	v24.2d, v24.2d, v24.2d
+	WORD  $0x6e76ded6          // FMUL V22.D2, V22.D2, V22.D2          // fmul	v22.2d, v22.2d, v22.2d
+	WORD  $0x6e75deb5          // FMUL V21.D2, V21.D2, V21.D2          // fmul	v21.2d, v21.2d, v21.2d
+	WORD  $0x6e6cdd8c          // FMUL V12.D2, V12.D2, V12.D2          // fmul	v12.2d, v12.2d, v12.2d
+	WORD  $0x4e6ad739          // FADD V10.D2, V25.D2, V25.D2          // fadd	v25.2d, v25.2d, v10.2d
+	WORD  $0x4e69d75a          // FADD V9.D2, V26.D2, V26.D2           // fadd	v26.2d, v26.2d, v9.2d
+	WORD  $0x6e6eddce          // FMUL V14.D2, V14.D2, V14.D2          // fmul	v14.2d, v14.2d, v14.2d
+	WORD  $0x4e6bd79c          // FADD V11.D2, V28.D2, V28.D2          // fadd	v28.2d, v28.2d, v11.2d
+	FLDPQ 256(RSP), (F10, F11) // <--                                  // ldp	q10, q11, [sp, #240]
+	WORD  $0x4e77d517          // FADD V23.D2, V8.D2, V23.D2           // fadd	v23.2d, v8.2d, v23.2d
+	FLDPQ 224(RSP), (F8, F9)   // <--                                  // ldp	q8, q9, [sp, #208]
+	WORD  $0x4e6dd77b          // FADD V13.D2, V27.D2, V27.D2          // fadd	v27.2d, v27.2d, v13.2d
+	WORD  $0x4e65d4c5          // FADD V5.D2, V6.D2, V5.D2             // fadd	v5.2d, v6.2d, v5.2d
+	WORD  $0x4e6fd606          // FADD V15.D2, V16.D2, V6.D2           // fadd	v6.2d, v16.2d, v15.2d
+	WORD  $0x4e78d7f0          // FADD V24.D2, V31.D2, V16.D2          // fadd	v16.2d, v31.2d, v24.2d
+	WORD  $0x4e75d7b5          // FADD V21.D2, V29.D2, V21.D2          // fadd	v21.2d, v29.2d, v21.2d
+	WORD  $0x4e76d7d6          // FADD V22.D2, V30.D2, V22.D2          // fadd	v22.2d, v30.2d, v22.2d
+	WORD  $0x6e71dd78          // FMUL V17.D2, V11.D2, V24.D2          // fmul	v24.2d, v11.2d, v17.2d
+	WORD  $0x6e72dd1d          // FMUL V18.D2, V8.D2, V29.D2           // fmul	v29.2d, v8.2d, v18.2d
+	WORD  $0x6e74dd3e          // FMUL V20.D2, V9.D2, V30.D2           // fmul	v30.2d, v9.2d, v20.2d
+	WORD  $0x6e73dd5f          // FMUL V19.D2, V10.D2, V31.D2          // fmul	v31.2d, v10.2d, v19.2d
+	WORD  $0x4e6cd484          // FADD V12.D2, V4.D2, V4.D2            // fadd	v4.2d, v4.2d, v12.2d
+	WORD  $0x4e6ed4e7          // FADD V14.D2, V7.D2, V7.D2            // fadd	v7.2d, v7.2d, v14.2d
+	WORD  $0x6e68dd08          // FMUL V8.D2, V8.D2, V8.D2             // fmul	v8.2d, v8.2d, v8.2d
+	WORD  $0x6e69dd29          // FMUL V9.D2, V9.D2, V9.D2             // fmul	v9.2d, v9.2d, v9.2d
+	WORD  $0x6e6add4a          // FMUL V10.D2, V10.D2, V10.D2          // fmul	v10.2d, v10.2d, v10.2d
+	WORD  $0x6e6bdd6b          // FMUL V11.D2, V11.D2, V11.D2          // fmul	v11.2d, v11.2d, v11.2d
+	WORD  $0x6e74de94          // FMUL V20.D2, V20.D2, V20.D2          // fmul	v20.2d, v20.2d, v20.2d
+	WORD  $0x6e73de73          // FMUL V19.D2, V19.D2, V19.D2          // fmul	v19.2d, v19.2d, v19.2d
+	WORD  $0x6e71de31          // FMUL V17.D2, V17.D2, V17.D2          // fmul	v17.2d, v17.2d, v17.2d
+	WORD  $0x6e72de52          // FMUL V18.D2, V18.D2, V18.D2          // fmul	v18.2d, v18.2d, v18.2d
+	WORD  $0x4e7ed77b          // FADD V30.D2, V27.D2, V27.D2          // fadd	v27.2d, v27.2d, v30.2d
+	WORD  $0x4e7dd75a          // FADD V29.D2, V26.D2, V26.D2          // fadd	v26.2d, v26.2d, v29.2d
+	WORD  $0x4e78d738          // FADD V24.D2, V25.D2, V24.D2          // fadd	v24.2d, v25.2d, v24.2d
+	WORD  $0x4e7fd799          // FADD V31.D2, V28.D2, V25.D2          // fadd	v25.2d, v28.2d, v31.2d
+	FLDPQ 320(RSP), (F30, F31) // <--                                  // ldp	q30, q31, [sp, #304]
+	WORD  $0x4e69d4e7          // FADD V9.D2, V7.D2, V7.D2             // fadd	v7.2d, v7.2d, v9.2d
+	FLDPQ 288(RSP), (F29, F28) // <--                                  // ldp	q29, q28, [sp, #272]
+	WORD  $0x4e68d4c6          // FADD V8.D2, V6.D2, V6.D2             // fadd	v6.2d, v6.2d, v8.2d
+	WORD  $0x4e6bd484          // FADD V11.D2, V4.D2, V4.D2            // fadd	v4.2d, v4.2d, v11.2d
+	WORD  $0x4e6ad4a5          // FADD V10.D2, V5.D2, V5.D2            // fadd	v5.2d, v5.2d, v10.2d
+	WORD  $0x4e74d6f4          // FADD V20.D2, V23.D2, V20.D2          // fadd	v20.2d, v23.2d, v20.2d
+	WORD  $0x4e72d6d2          // FADD V18.D2, V22.D2, V18.D2          // fadd	v18.2d, v22.2d, v18.2d
+	WORD  $0x4e71d6b1          // FADD V17.D2, V21.D2, V17.D2          // fadd	v17.2d, v21.2d, v17.2d
+	WORD  $0x4e73d610          // FADD V19.D2, V16.D2, V16.D2          // fadd	v16.2d, v16.2d, v19.2d
+	WORD  $0x6e61dff3          // FMUL V1.D2, V31.D2, V19.D2           // fmul	v19.2d, v31.2d, v1.2d
+	WORD  $0x6e60df95          // FMUL V0.D2, V28.D2, V21.D2           // fmul	v21.2d, v28.2d, v0.2d
+	WORD  $0x6e63dfb6          // FMUL V3.D2, V29.D2, V22.D2           // fmul	v22.2d, v29.2d, v3.2d
+	WORD  $0x6e62dfd7          // FMUL V2.D2, V30.D2, V23.D2           // fmul	v23.2d, v30.2d, v2.2d
+	WORD  $0x6e7cdf9c          // FMUL V28.D2, V28.D2, V28.D2          // fmul	v28.2d, v28.2d, v28.2d
+	WORD  $0x6e7ddfbd          // FMUL V29.D2, V29.D2, V29.D2          // fmul	v29.2d, v29.2d, v29.2d
+	WORD  $0x6e7edfde          // FMUL V30.D2, V30.D2, V30.D2          // fmul	v30.2d, v30.2d, v30.2d
+	WORD  $0x6e7fdfff          // FMUL V31.D2, V31.D2, V31.D2          // fmul	v31.2d, v31.2d, v31.2d
+	WORD  $0x6e63dc63          // FMUL V3.D2, V3.D2, V3.D2             // fmul	v3.2d, v3.2d, v3.2d
+	WORD  $0x6e62dc42          // FMUL V2.D2, V2.D2, V2.D2             // fmul	v2.2d, v2.2d, v2.2d
+	WORD  $0x6e61dc21          // FMUL V1.D2, V1.D2, V1.D2             // fmul	v1.2d, v1.2d, v1.2d
+	WORD  $0x6e60dc00          // FMUL V0.D2, V0.D2, V0.D2             // fmul	v0.2d, v0.2d, v0.2d
+	WORD  $0x4e76d72d          // FADD V22.D2, V25.D2, V13.D2          // fadd	v13.2d, v25.2d, v22.2d
+	WORD  $0x4e75d708          // FADD V21.D2, V24.D2, V8.D2           // fadd	v8.2d, v24.2d, v21.2d
+	WORD  $0x4e73d74f          // FADD V19.D2, V26.D2, V15.D2          // fadd	v15.2d, v26.2d, v19.2d
+	WORD  $0x4e77d775          // FADD V23.D2, V27.D2, V21.D2          // fadd	v21.2d, v27.2d, v23.2d
+	WORD  $0x4e7dd4aa          // FADD V29.D2, V5.D2, V10.D2           // fadd	v10.2d, v5.2d, v29.2d
+	WORD  $0x4e7cd48c          // FADD V28.D2, V4.D2, V12.D2           // fadd	v12.2d, v4.2d, v28.2d
+	WORD  $0x4e7fd4d3          // FADD V31.D2, V6.D2, V19.D2           // fadd	v19.2d, v6.2d, v31.2d
+	WORD  $0x4e7ed4fd          // FADD V30.D2, V7.D2, V29.D2           // fadd	v29.2d, v7.2d, v30.2d
+	WORD  $0x4e63d609          // FADD V3.D2, V16.D2, V9.D2            // fadd	v9.2d, v16.2d, v3.2d
+	WORD  $0x4e60d62b          // FADD V0.D2, V17.D2, V11.D2           // fadd	v11.2d, v17.2d, v0.2d
+	WORD  $0x4e61d646          // FADD V1.D2, V18.D2, V6.D2            // fadd	v6.2d, v18.2d, v1.2d
+	WORD  $0x4e62d687          // FADD V2.D2, V20.D2, V7.D2            // fadd	v7.2d, v20.2d, v2.2d
+	BLE   LBB5_28              // <--                                  // b.le	.LBB5_28
+
+LBB5_6:
+	CMP   $31, R4                // <--                                  // cmp	x4, #31
+	FSTPQ (F19, F6), 416(RSP)    // <--                                  // stp	q19, q6, [sp, #400]
+	FMOVQ F7, 400(RSP)           // <--                                  // str	q7, [sp, #384]
+	FMOVQ F21, 352(RSP)          // <--                                  // str	q21, [sp, #336]
+	BGT   LBB5_10                // <--                                  // b.gt	.LBB5_10
+	CMP   $16, R4                // <--                                  // cmp	x4, #16
+	BEQ   LBB5_15                // <--                                  // b.eq	.LBB5_15
+	CMP   $18, R4                // <--                                  // cmp	x4, #18
+	BNE   LBB5_13                // <--                                  // b.ne	.LBB5_13
+	VMOVI $248, V0.B16           // <--                                  // movi	v0.16b, #248
+	VMOVI $15, V2.B16            // <--                                  // movi	v2.16b, #15
+	FMOVQ 2(R1), F1              // <--                                  // ldur	q1, [x1, #2]
+	VAND  V2.B16, V1.B16, V2.B16 // <--                                  // and	v2.16b, v1.16b, v2.16b
+	VUSRA $4, V1.B16, V0.B16     // <--                                  // usra	v0.16b, v1.16b, #4
+	VMOVI $248, V1.B16           // <--                                  // movi	v1.16b, #248
+	VADD  V1.B16, V2.B16, V1.B16 // <--                                  // add	v1.16b, v2.16b, v1.16b
+	JMP   LBB5_14                // <--                                  // b	.LBB5_14
+
+LBB5_10:
+	CMP     $32, R4          // <--                                  // cmp	x4, #32
+	BEQ     LBB5_16          // <--                                  // b.eq	.LBB5_16
+	CMP     $64, R4          // <--                                  // cmp	x4, #64
+	BNE     LBB5_13          // <--                                  // b.ne	.LBB5_13
+	FLDPQ   (R1), (F0, F1)   // <--                                  // ldp	q0, q1, [x1]
+	FLDPQ   32(R1), (F3, F4) // <--                                  // ldp	q3, q4, [x1, #32]
+	WORD    $0x4e217802      // VFCVTL2 V0.H8, V2.S4                 // fcvtl2	v2.4s, v0.8h
+	WORD    $0x0e217800      // VFCVTL V0.H4, V0.S4                  // fcvtl	v0.4s, v0.4h
+	WORD    $0x4e217825      // VFCVTL2 V1.H8, V5.S4                 // fcvtl2	v5.4s, v1.8h
+	WORD    $0x0e217821      // VFCVTL V1.H4, V1.S4                  // fcvtl	v1.4s, v1.4h
+	WORD    $0x4e217871      // VFCVTL2 V3.H8, V17.S4                // fcvtl2	v17.4s, v3.8h
+	WORD    $0x0e217863      // VFCVTL V3.H4, V3.S4                  // fcvtl	v3.4s, v3.4h
+	WORD    $0x4e217892      // VFCVTL2 V4.H8, V18.S4                // fcvtl2	v18.4s, v4.8h
+	WORD    $0x0e217893      // VFCVTL V4.H4, V19.S4                 // fcvtl	v19.4s, v4.4h
+	VFCVTL2 V0.S4, V4.D2     // <--                                  // fcvtl2	v4.2d, v0.4s
+	VFCVTL  V0.S2, V6.D2     // <--                                  // fcvtl	v6.2d, v0.2s
+	VFCVTL2 V2.S4, V7.D2     // <--                                  // fcvtl2	v7.2d, v2.4s
+	VFCVTL2 V1.S4, V0.D2     // <--                                  // fcvtl2	v0.2d, v1.4s
+	VFCVTL  V2.S2, V16.D2    // <--                                  // fcvtl	v16.2d, v2.2s
+	VFCVTL2 V5.S4, V31.D2    // <--                                  // fcvtl2	v31.2d, v5.4s
+	VFCVTL  V5.S2, V30.D2    // <--                                  // fcvtl	v30.2d, v5.2s
+	VFCVTL  V1.S2, V5.D2     // <--                                  // fcvtl	v5.2d, v1.2s
+	VFCVTL2 V17.S4, V20.D2   // <--                                  // fcvtl2	v20.2d, v17.4s
+	VFCVTL  V17.S2, V21.D2   // <--                                  // fcvtl	v21.2d, v17.2s
+	VFCVTL2 V3.S4, V17.D2    // <--                                  // fcvtl2	v17.2d, v3.4s
+	VFCVTL  V3.S2, V22.D2    // <--                                  // fcvtl	v22.2d, v3.2s
+	VFCVTL2 V18.S4, V1.D2    // <--                                  // fcvtl2	v1.2d, v18.4s
+	VFCVTL2 V19.S4, V2.D2    // <--                                  // fcvtl2	v2.2d, v19.4s
+	VFCVTL  V19.S2, V3.D2    // <--                                  // fcvtl	v3.2d, v19.2s
+	FMOVQ   F0, 176(RSP)     // <--                                  // str	q0, [sp, #160]
+	VFCVTL  V18.S2, V0.D2    // <--                                  // fcvtl	v0.2d, v18.2s
+	JMP     LBB5_18          // <--                                  // b	.LBB5_18
+
+LBB5_13:
+	FMOVQ 18(R1), F0 // <--                                  // ldur	q0, [x1, #18]
+	FMOVQ 2(R1), F1  // <--                                  // ldur	q1, [x1, #2]
+
+LBB5_14:
+	VMOV   V1.B[6], R11                // <--                                  // umov	w11, v1.b[6]
+	VMOV   V1.B[4], R12                // <--                                  // umov	w12, v1.b[4]
+	VEXT   $8, V1.B16, V1.B16, V7.B16  // <--                                  // ext	v7.16b, v1.16b, v1.16b, #8
+	VMOV   V1.B[2], R13                // <--                                  // umov	w13, v1.b[2]
+	VMOV   V1.B[7], R14                // <--                                  // umov	w14, v1.b[7]
+	VMOV   V1.B[0], R15                // <--                                  // umov	w15, v1.b[0]
+	VMOV   V1.B[5], R16                // <--                                  // umov	w16, v1.b[5]
+	VMOV   V1.B[3], R17                // <--                                  // umov	w17, v1.b[3]
+	VMOV   V1.B[1], R3                 // <--                                  // umov	w3, v1.b[1]
+	VEXT   $8, V0.B16, V0.B16, V18.B16 // <--                                  // ext	v18.16b, v0.16b, v0.16b, #8
+	FMOVS  R11, F3                     // <--                                  // fmov	s3, w11
+	FMOVS  R12, F4                     // <--                                  // fmov	s4, w12
+	VMOV   V7.B[6], R12                // <--                                  // umov	w12, v7.b[6]
+	VMOV   V7.B[4], R6                 // <--                                  // umov	w6, v7.b[4]
+	FMOVS  R13, F1                     // <--                                  // fmov	s1, w13
+	VMOV   V7.B[7], R13                // <--                                  // umov	w13, v7.b[7]
+	FMOVS  R15, F2                     // <--                                  // fmov	s2, w15
+	VMOV   V7.B[5], R15                // <--                                  // umov	w15, v7.b[5]
+	VMOV   V7.B[3], R11                // <--                                  // umov	w11, v7.b[3]
+	VMOV   R14, V3.S[1]                // <--                                  // mov	v3.s[1], w14
+	VMOV   V7.B[2], R14                // <--                                  // umov	w14, v7.b[2]
+	VMOV   R16, V4.S[1]                // <--                                  // mov	v4.s[1], w16
+	FMOVS  R12, F5                     // <--                                  // fmov	s5, w12
+	VMOV   V7.B[0], R12                // <--                                  // umov	w12, v7.b[0]
+	VMOV   R17, V1.S[1]                // <--                                  // mov	v1.s[1], w17
+	FMOVS  R6, F6                      // <--                                  // fmov	s6, w6
+	VMOV   R3, V2.S[1]                 // <--                                  // mov	v2.s[1], w3
+	VMOV   V18.B[4], R3                // <--                                  // umov	w3, v18.b[4]
+	VMOV   V0.B[5], R16                // <--                                  // umov	w16, v0.b[5]
+	VMOV   V0.B[3], R17                // <--                                  // umov	w17, v0.b[3]
+	VMOV   R13, V5.S[1]                // <--                                  // mov	v5.s[1], w13
+	VMOV   V7.B[1], R13                // <--                                  // umov	w13, v7.b[1]
+	FMOVS  R14, F7                     // <--                                  // fmov	s7, w14
+	VMOV   R15, V6.S[1]                // <--                                  // mov	v6.s[1], w15
+	VMOV   V0.B[6], R15                // <--                                  // umov	w15, v0.b[6]
+	VMOV   V0.B[4], R14                // <--                                  // umov	w14, v0.b[4]
+	FMOVS  R12, F17                    // <--                                  // fmov	s17, w12
+	VMOV   V0.B[7], R12                // <--                                  // umov	w12, v0.b[7]
+	FMOVS  R3, F22                     // <--                                  // fmov	s22, w3
+	VMOV   R11, V7.S[1]                // <--                                  // mov	v7.s[1], w11
+	VMOV   V0.B[2], R11                // <--                                  // umov	w11, v0.b[2]
+	VSHL   $24, V1.S2, V1.S2           // <--                                  // shl	v1.2s, v1.2s, #24
+	VSHL   $24, V2.S2, V2.S2           // <--                                  // shl	v2.2s, v2.2s, #24
+	VSHL   $24, V5.S2, V5.S2           // <--                                  // shl	v5.2s, v5.2s, #24
+	FMOVS  R15, F16                    // <--                                  // fmov	s16, w15
+	VMOV   V18.B[6], R15               // <--                                  // umov	w15, v18.b[6]
+	VMOV   R13, V17.S[1]               // <--                                  // mov	v17.s[1], w13
+	VMOV   V0.B[0], R13                // <--                                  // umov	w13, v0.b[0]
+	FMOVS  R14, F19                    // <--                                  // fmov	s19, w14
+	VMOV   V0.B[1], R14                // <--                                  // umov	w14, v0.b[1]
+	FMOVS  R11, F20                    // <--                                  // fmov	s20, w11
+	VMOV   V18.B[7], R11               // <--                                  // umov	w11, v18.b[7]
+	VSHL   $24, V3.S2, V0.S2           // <--                                  // shl	v0.2s, v3.2s, #24
+	VSHL   $24, V4.S2, V3.S2           // <--                                  // shl	v3.2s, v4.2s, #24
+	VMOV   R12, V16.S[1]               // <--                                  // mov	v16.s[1], w12
+	VMOV   V18.B[5], R12               // <--                                  // umov	w12, v18.b[5]
+	FMOVS  R15, F4                     // <--                                  // fmov	s4, w15
+	VSHL   $24, V6.S2, V6.S2           // <--                                  // shl	v6.2s, v6.2s, #24
+	VSHL   $24, V7.S2, V7.S2           // <--                                  // shl	v7.2s, v7.2s, #24
+	VSSHR  $24, V1.S2, V1.S2           // <--                                  // sshr	v1.2s, v1.2s, #24
+	VSSHR  $24, V2.S2, V2.S2           // <--                                  // sshr	v2.2s, v2.2s, #24
+	VSSHR  $24, V5.S2, V5.S2           // <--                                  // sshr	v5.2s, v5.2s, #24
+	VSSHR  $24, V3.S2, V3.S2           // <--                                  // sshr	v3.2s, v3.2s, #24
+	FMOVS  R13, F21                    // <--                                  // fmov	s21, w13
+	VMOV   R16, V19.S[1]               // <--                                  // mov	v19.s[1], w16
+	VMOV   R11, V4.S[1]                // <--                                  // mov	v4.s[1], w11
+	VMOV   V18.B[2], R11               // <--                                  // umov	w11, v18.b[2]
+	VMOV   R12, V22.S[1]               // <--                                  // mov	v22.s[1], w12
+	VMOV   V18.B[3], R12               // <--                                  // umov	w12, v18.b[3]
+	VSSHR  $24, V6.S2, V6.S2           // <--                                  // sshr	v6.2s, v6.2s, #24
+	VSSHR  $24, V7.S2, V7.S2           // <--                                  // sshr	v7.2s, v7.2s, #24
+	VSXTL  V1.S2, V24.D2               // <--                                  // sshll	v24.2d, v1.2s, #0
+	VSXTL  V3.S2, V3.D2                // <--                                  // sshll	v3.2d, v3.2s, #0
+	VSXTL  V5.S2, V5.D2                // <--                                  // sshll	v5.2d, v5.2s, #0
+	VMOV   R17, V20.S[1]               // <--                                  // mov	v20.s[1], w17
+	VMOV   R14, V21.S[1]               // <--                                  // mov	v21.s[1], w14
+	VSSHR  $24, V0.S2, V0.S2           // <--                                  // sshr	v0.2s, v0.2s, #24
+	FMOVS  R11, F23                    // <--                                  // fmov	s23, w11
+	VMOV   V18.B[0], R11               // <--                                  // umov	w11, v18.b[0]
+	VSXTL  V6.S2, V6.D2                // <--                                  // sshll	v6.2d, v6.2s, #0
+	VSXTL  V7.S2, V7.D2                // <--                                  // sshll	v7.2d, v7.2s, #0
+	WORD   $0x4e61d861                 // SCVTF V3.D2, V1.D2                   // scvtf	v1.2d, v3.2d
+	VSHL   $24, V4.S2, V4.S2           // <--                                  // shl	v4.2s, v4.2s, #24
+	VSXTL  V0.S2, V0.D2                // <--                                  // sshll	v0.2d, v0.2s, #0
+	VMOV   R12, V23.S[1]               // <--                                  // mov	v23.s[1], w12
+	VMOV   V18.B[1], R12               // <--                                  // umov	w12, v18.b[1]
+	VSXTL  V2.S2, V18.D2               // <--                                  // sshll	v18.2d, v2.2s, #0
+	FMOVS  R11, F25                    // <--                                  // fmov	s25, w11
+	WORD   $0x4e61db02                 // SCVTF V24.D2, V2.D2                  // scvtf	v2.2d, v24.2d
+	VSHL   $24, V17.S2, V24.S2         // <--                                  // shl	v24.2s, v17.2s, #24
+	WORD   $0x4e61d8b1                 // SCVTF V5.D2, V17.D2                  // scvtf	v17.2d, v5.2d
+	WORD   $0x4e61d8e5                 // SCVTF V7.D2, V5.D2                   // scvtf	v5.2d, v7.2d
+	VSSHR  $24, V4.S2, V4.S2           // <--                                  // sshr	v4.2s, v4.2s, #24
+	WORD   $0x4e61da43                 // SCVTF V18.D2, V3.D2                  // scvtf	v3.2d, v18.2d
+	WORD   $0x4e61d8d2                 // SCVTF V6.D2, V18.D2                  // scvtf	v18.2d, v6.2d
+	VSHL   $24, V16.S2, V6.S2          // <--                                  // shl	v6.2s, v16.2s, #24
+	VMOV   R12, V25.S[1]               // <--                                  // mov	v25.s[1], w12
+	VSSHR  $24, V24.S2, V7.S2          // <--                                  // sshr	v7.2s, v24.2s, #24
+	VSHL   $24, V19.S2, V16.S2         // <--                                  // shl	v16.2s, v19.2s, #24
+	VSHL   $24, V20.S2, V19.S2         // <--                                  // shl	v19.2s, v20.2s, #24
+	VSHL   $24, V21.S2, V20.S2         // <--                                  // shl	v20.2s, v21.2s, #24
+	VSHL   $24, V22.S2, V21.S2         // <--                                  // shl	v21.2s, v22.2s, #24
+	VSSHR  $24, V6.S2, V6.S2           // <--                                  // sshr	v6.2s, v6.2s, #24
+	VSHL   $24, V23.S2, V22.S2         // <--                                  // shl	v22.2s, v23.2s, #24
+	VSXTL  V4.S2, V4.D2                // <--                                  // sshll	v4.2d, v4.2s, #0
+	VSXTL  V7.S2, V7.D2                // <--                                  // sshll	v7.2d, v7.2s, #0
+	VSSHR  $24, V16.S2, V16.S2         // <--                                  // sshr	v16.2s, v16.2s, #24
+	WORD   $0x4e61d800                 // SCVTF V0.D2, V0.D2                   // scvtf	v0.2d, v0.2d
+	VSHL   $24, V25.S2, V23.S2         // <--                                  // shl	v23.2s, v25.2s, #24
+	VSSHR  $24, V19.S2, V24.S2         // <--                                  // sshr	v24.2s, v19.2s, #24
+	VSSHR  $24, V20.S2, V20.S2         // <--                                  // sshr	v20.2s, v20.2s, #24
+	VSSHR  $24, V21.S2, V21.S2         // <--                                  // sshr	v21.2s, v21.2s, #24
+	VSXTL  V6.S2, V6.D2                // <--                                  // sshll	v6.2d, v6.2s, #0
+	VSSHR  $24, V22.S2, V22.S2         // <--                                  // sshr	v22.2s, v22.2s, #24
+	WORD   $0x4e61d8f3                 // SCVTF V7.D2, V19.D2                  // scvtf	v19.2d, v7.2d
+	VSXTL  V16.S2, V7.D2               // <--                                  // sshll	v7.2d, v16.2s, #0
+	VSSHR  $24, V23.S2, V23.S2         // <--                                  // sshr	v23.2s, v23.2s, #24
+	VSXTL  V24.S2, V16.D2              // <--                                  // sshll	v16.2d, v24.2s, #0
+	VSXTL  V20.S2, V24.D2              // <--                                  // sshll	v24.2d, v20.2s, #0
+	VSXTL  V21.S2, V25.D2              // <--                                  // sshll	v25.2d, v21.2s, #0
+	WORD   $0x4e61d8d4                 // SCVTF V6.D2, V20.D2                  // scvtf	v20.2d, v6.2d
+	VSXTL  V22.S2, V6.D2               // <--                                  // sshll	v6.2d, v22.2s, #0
+	WORD   $0x4e61d8f5                 // SCVTF V7.D2, V21.D2                  // scvtf	v21.2d, v7.2d
+	WORD   $0x7d400027                 // FMOVH (R1), F7                       // ldr	h7, [x1]
+	VSXTL  V23.S2, V27.D2              // <--                                  // sshll	v27.2d, v23.2s, #0
+	WORD   $0x4e61da16                 // SCVTF V16.D2, V22.D2                 // scvtf	v22.2d, v16.2d
+	WORD   $0x4e61db17                 // SCVTF V24.D2, V23.D2                 // scvtf	v23.2d, v24.2d
+	WORD   $0x4e61d898                 // SCVTF V4.D2, V24.D2                  // scvtf	v24.2d, v4.2d
+	WORD   $0x4e61db39                 // SCVTF V25.D2, V25.D2                 // scvtf	v25.2d, v25.2d
+	WORD   $0x4e61d8da                 // SCVTF V6.D2, V26.D2                  // scvtf	v26.2d, v6.2d
+	FCVTHD F7, F28                     // <--                                  // fcvt	d28, h7
+	WORD   $0x4e61db7b                 // SCVTF V27.D2, V27.D2                 // scvtf	v27.2d, v27.2d
+	JMP    LBB5_17                     // <--                                  // b	.LBB5_17
+
+LBB5_15:
+	VMOVI $15, V1.B16              // <--                                  // movi	v1.16b, #15
+	FMOVQ (R1), F0                 // <--                                  // ldr	q0, [x1]
+	FMOVQ (R9), F3                 // <--                                  // ldr	q3, [x9, :lo12:.LCPI5_0]
+	FMOVQ (R10), F4                // <--                                  // ldr	q4, [x10, :lo12:.LCPI5_1]
+	VAND  V1.B16, V0.B16, V1.B16   // <--                                  // and	v1.16b, v0.16b, v1.16b
+	VUSHR $4, V0.B16, V0.B16       // <--                                  // ushr	v0.16b, v0.16b, #4
+	VZIP1 V0.B16, V1.B16, V2.B16   // <--                                  // zip1	v2.16b, v1.16b, v0.16b
+	VZIP2 V0.B16, V1.B16, V0.B16   // <--                                  // zip2	v0.16b, v1.16b, v0.16b
+	VTBL  V2.B16, [V3.B16], V1.B16 // <--                                  // tbl	v1.16b, { v3.16b }, v2.16b
+	VTBL  V2.B16, [V4.B16], V2.B16 // <--                                  // tbl	v2.16b, { v4.16b }, v2.16b
+	VTBL  V0.B16, [V3.B16], V3.B16 // <--                                  // tbl	v3.16b, { v3.16b }, v0.16b
+	VTBL  V0.B16, [V4.B16], V0.B16 // <--                                  // tbl	v0.16b, { v4.16b }, v0.16b
+	VZIP1 V2.B16, V1.B16, V4.B16   // <--                                  // zip1	v4.16b, v1.16b, v2.16b
+	VZIP2 V2.B16, V1.B16, V1.B16   // <--                                  // zip2	v1.16b, v1.16b, v2.16b
+	VZIP1 V0.B16, V3.B16, V2.B16   // <--                                  // zip1	v2.16b, v3.16b, v0.16b
+	VZIP2 V0.B16, V3.B16, V0.B16   // <--                                  // zip2	v0.16b, v3.16b, v0.16b
+	WORD  $0x2e613885              // VSHLL $16, V4.H4, V5.S4              // shll	v5.4s, v4.4h, #16
+	WORD  $0x6e613884              // VSHLL2 $16, V4.H8, V4.S4             // shll2	v4.4s, v4.8h, #16
+	WORD  $0x2e613826              // VSHLL $16, V1.H4, V6.S4              // shll	v6.4s, v1.4h, #16
+	WORD  $0x2e613818              // VSHLL $16, V0.H4, V24.S4             // shll	v24.4s, v0.4h, #16
+	WORD  $0x6e61381c              // VSHLL2 $16, V0.H8, V28.S4            // shll2	v28.4s, v0.8h, #16
+	WORD  $0x6e613827              // VSHLL2 $16, V1.H8, V7.S4             // shll2	v7.4s, v1.8h, #16
+	WORD  $0x2e613850              // VSHLL $16, V2.H4, V16.S4             // shll	v16.4s, v2.4h, #16
+	WORD  $0x6e613854              // VSHLL2 $16, V2.H8, V20.S4            // shll2	v20.4s, v2.8h, #16
+	WORD  $0x2ea138a3              // VSHLL $32, V5.S2, V3.D2              // shll	v3.2d, v5.2s, #32
+	WORD  $0x6ea138a2              // VSHLL2 $32, V5.S4, V2.D2             // shll2	v2.2d, v5.4s, #32
+	WORD  $0x2ea13881              // VSHLL $32, V4.S2, V1.D2              // shll	v1.2d, v4.2s, #32
+	WORD  $0x2ea13b1b              // VSHLL $32, V24.S2, V27.D2            // shll	v27.2d, v24.2s, #32
+	WORD  $0x6ea13b1a              // VSHLL2 $32, V24.S4, V26.D2           // shll2	v26.2d, v24.4s, #32
+	WORD  $0x2ea13b99              // VSHLL $32, V28.S2, V25.D2            // shll	v25.2d, v28.2s, #32
+	WORD  $0x6ea13b98              // VSHLL2 $32, V28.S4, V24.D2           // shll2	v24.2d, v28.4s, #32
+	FMOVD 24(RSP), F28             // <--                                  // ldr	d28, [sp, #8]
+	WORD  $0x6ea13880              // VSHLL2 $32, V4.S4, V0.D2             // shll2	v0.2d, v4.4s, #32
+	WORD  $0x2ea138d3              // VSHLL $32, V6.S2, V19.D2             // shll	v19.2d, v6.2s, #32
+	WORD  $0x6ea138c5              // VSHLL2 $32, V6.S4, V5.D2             // shll2	v5.2d, v6.4s, #32
+	WORD  $0x2ea138f2              // VSHLL $32, V7.S2, V18.D2             // shll	v18.2d, v7.2s, #32
+	WORD  $0x6ea138f1              // VSHLL2 $32, V7.S4, V17.D2            // shll2	v17.2d, v7.4s, #32
+	WORD  $0x2ea13a17              // VSHLL $32, V16.S2, V23.D2            // shll	v23.2d, v16.2s, #32
+	WORD  $0x6ea13a16              // VSHLL2 $32, V16.S4, V22.D2           // shll2	v22.2d, v16.4s, #32
+	WORD  $0x2ea13a95              // VSHLL $32, V20.S2, V21.D2            // shll	v21.2d, v20.2s, #32
+	WORD  $0x6ea13a94              // VSHLL2 $32, V20.S4, V20.D2           // shll2	v20.2d, v20.4s, #32
+	JMP   LBB5_17                  // <--                                  // b	.LBB5_17
+
+LBB5_16:
+	FLDPQ   (R1), (F0, F2)          // <--                                  // ldp	q0, q2, [x1]
+	WORD    $0x0f0fa401             // VSSHLL $7, V0.B8, V1.H8              // sshll	v1.8h, v0.8b, #7
+	WORD    $0x0f0fa444             // VSSHLL $7, V2.B8, V4.H8              // sshll	v4.8h, v2.8b, #7
+	WORD    $0x4f0fa403             // VSSHLL2 $7, V0.B16, V3.H8            // sshll2	v3.8h, v0.16b, #7
+	WORD    $0x4f0fa445             // VSSHLL2 $7, V2.B16, V5.H8            // sshll2	v5.8h, v2.16b, #7
+	WORD    $0x6f02b401             // VBIC $(64<<8), V1.H8                 // bic	v1.8h, #64, lsl #8
+	WORD    $0x6f02b404             // VBIC $(64<<8), V4.H8                 // bic	v4.8h, #64, lsl #8
+	WORD    $0x6f02b403             // VBIC $(64<<8), V3.H8                 // bic	v3.8h, #64, lsl #8
+	WORD    $0x6f02b405             // VBIC $(64<<8), V5.H8                 // bic	v5.8h, #64, lsl #8
+	WORD    $0x4e217826             // VFCVTL2 V1.H8, V6.S4                 // fcvtl2	v6.4s, v1.8h
+	WORD    $0x0e217827             // VFCVTL V1.H4, V7.S4                  // fcvtl	v7.4s, v1.4h
+	VMOVI   $127, V1.B16            // <--                                  // movi	v1.16b, #127
+	WORD    $0x4e217895             // VFCVTL2 V4.H8, V21.S4                // fcvtl2	v21.4s, v4.8h
+	WORD    $0x0e217884             // VFCVTL V4.H4, V4.S4                  // fcvtl	v4.4s, v4.4h
+	WORD    $0x4e217872             // VFCVTL2 V3.H8, V18.S4                // fcvtl2	v18.4s, v3.8h
+	WORD    $0x0e217873             // VFCVTL V3.H4, V19.S4                 // fcvtl	v19.4s, v3.4h
+	WORD    $0x4e2178b9             // VFCVTL2 V5.H8, V25.S4                // fcvtl2	v25.4s, v5.8h
+	WORD    $0x0e2178bb             // VFCVTL V5.H4, V27.S4                 // fcvtl	v27.4s, v5.4h
+	VAND    V1.B16, V2.B16, V28.B16 // <--                                  // and	v28.16b, v2.16b, v1.16b
+	VAND    V1.B16, V0.B16, V16.B16 // <--                                  // and	v16.16b, v0.16b, v1.16b
+	VFCVTL2 V6.S4, V0.D2            // <--                                  // fcvtl2	v0.2d, v6.4s
+	VFCVTL2 V4.S4, V22.D2           // <--                                  // fcvtl2	v22.2d, v4.4s
+	VFCVTL  V4.S2, V23.D2           // <--                                  // fcvtl	v23.2d, v4.2s
+	FMOVQ   32(RSP), F4             // <--                                  // ldr	q4, [sp, #16]
+	VFCVTL  V6.S2, V1.D2            // <--                                  // fcvtl	v1.2d, v6.2s
+	VFCVTL2 V7.S4, V2.D2            // <--                                  // fcvtl2	v2.2d, v7.4s
+	VFCVTL  V7.S2, V3.D2            // <--                                  // fcvtl	v3.2d, v7.2s
+	VUMAX   V28.B16, V4.B16, V4.B16 // <--                                  // umax	v4.16b, v4.16b, v28.16b
+	FMOVD   24(RSP), F28            // <--                                  // ldr	d28, [sp, #8]
+	VFCVTL2 V18.S4, V17.D2          // <--                                  // fcvtl2	v17.2d, v18.4s
+	VFCVTL  V18.S2, V18.D2          // <--                                  // fcvtl	v18.2d, v18.2s
+	VFCVTL2 V19.S4, V5.D2           // <--                                  // fcvtl2	v5.2d, v19.4s
+	VFCVTL  V19.S2, V19.D2          // <--                                  // fcvtl	v19.2d, v19.2s
+	VFCVTL2 V21.S4, V20.D2          // <--                                  // fcvtl2	v20.2d, v21.4s
+	VFCVTL  V21.S2, V21.D2          // <--                                  // fcvtl	v21.2d, v21.2s
+	VFCVTL2 V25.S4, V24.D2          // <--                                  // fcvtl2	v24.2d, v25.4s
+	FMOVQ   F4, 32(RSP)             // <--                                  // str	q4, [sp, #16]
+	FMOVQ   48(RSP), F4             // <--                                  // ldr	q4, [sp, #32]
+	VFCVTL  V25.S2, V25.D2          // <--                                  // fcvtl	v25.2d, v25.2s
+	VFCVTL2 V27.S4, V26.D2          // <--                                  // fcvtl2	v26.2d, v27.4s
+	VFCVTL  V27.S2, V27.D2          // <--                                  // fcvtl	v27.2d, v27.2s
+	VUMAX   V16.B16, V4.B16, V4.B16 // <--                                  // umax	v4.16b, v4.16b, v16.16b
+	FMOVQ   F4, 48(RSP)             // <--                                  // str	q4, [sp, #32]
+
+LBB5_17:
+	WORD  $0x4fdc9007  // FMUL V28.D[0], V0.D2, V7.D2          // fmul	v7.2d, v0.2d, v28.d[0]
+	WORD  $0x4fdc90a0  // FMUL V28.D[0], V5.D2, V0.D2          // fmul	v0.2d, v5.2d, v28.d[0]
+	WORD  $0x4fdc9044  // FMUL V28.D[0], V2.D2, V4.D2          // fmul	v4.2d, v2.2d, v28.d[0]
+	WORD  $0x4fdc9066  // FMUL V28.D[0], V3.D2, V6.D2          // fmul	v6.2d, v3.2d, v28.d[0]
+	WORD  $0x4fdc9030  // FMUL V28.D[0], V1.D2, V16.D2         // fmul	v16.2d, v1.2d, v28.d[0]
+	WORD  $0x4fdc9265  // FMUL V28.D[0], V19.D2, V5.D2         // fmul	v5.2d, v19.2d, v28.d[0]
+	WORD  $0x4fdc925e  // FMUL V28.D[0], V18.D2, V30.D2        // fmul	v30.2d, v18.2d, v28.d[0]
+	WORD  $0x4fdc923f  // FMUL V28.D[0], V17.D2, V31.D2        // fmul	v31.2d, v17.2d, v28.d[0]
+	WORD  $0x4fdc92d1  // FMUL V28.D[0], V22.D2, V17.D2        // fmul	v17.2d, v22.2d, v28.d[0]
+	WORD  $0x4fdc92f6  // FMUL V28.D[0], V23.D2, V22.D2        // fmul	v22.2d, v23.2d, v28.d[0]
+	WORD  $0x4fdc92b5  // FMUL V28.D[0], V21.D2, V21.D2        // fmul	v21.2d, v21.2d, v28.d[0]
+	WORD  $0x4fdc9294  // FMUL V28.D[0], V20.D2, V20.D2        // fmul	v20.2d, v20.2d, v28.d[0]
+	FMOVQ F0, 176(RSP) // <--                                  // str	q0, [sp, #160]
+	WORD  $0x4fdc9342  // FMUL V28.D[0], V26.D2, V2.D2         // fmul	v2.2d, v26.2d, v28.d[0]
+	WORD  $0x4fdc9363  // FMUL V28.D[0], V27.D2, V3.D2         // fmul	v3.2d, v27.2d, v28.d[0]
+	WORD  $0x4fdc9320  // FMUL V28.D[0], V25.D2, V0.D2         // fmul	v0.2d, v25.2d, v28.d[0]
+	WORD  $0x4fdc9301  // FMUL V28.D[0], V24.D2, V1.D2         // fmul	v1.2d, v24.2d, v28.d[0]
+
+LBB5_18:
+	CMP   $31, R5                // <--                                  // cmp	x5, #31
+	FSTPQ (F31, F30), 192(RSP)   // <--                                  // stp	q31, q30, [sp, #176]
+	FSTPQ (F21, F20), 224(RSP)   // <--                                  // stp	q21, q20, [sp, #208]
+	FSTPQ (F22, F17), 256(RSP)   // <--                                  // stp	q22, q17, [sp, #240]
+	FSTPQ (F3, F2), 288(RSP)     // <--                                  // stp	q3, q2, [sp, #272]
+	FSTPQ (F1, F0), 320(RSP)     // <--                                  // stp	q1, q0, [sp, #304]
+	FSTPQ (F29, F8), 368(RSP)    // <--                                  // stp	q29, q8, [sp, #352]
+	BGT   LBB5_22                // <--                                  // b.gt	.LBB5_22
+	CMP   $16, R5                // <--                                  // cmp	x5, #16
+	BEQ   LBB5_25                // <--                                  // b.eq	.LBB5_25
+	CMP   $18, R5                // <--                                  // cmp	x5, #18
+	BNE   LBB5_2                 // <--                                  // b.ne	.LBB5_2
+	VMOVI $248, V0.B16           // <--                                  // movi	v0.16b, #248
+	VMOVI $15, V2.B16            // <--                                  // movi	v2.16b, #15
+	FMOVQ 2(R2), F1              // <--                                  // ldur	q1, [x2, #2]
+	FSTPQ (F13, F12), 96(RSP)    // <--                                  // stp	q13, q12, [sp, #80]
+	FSTPQ (F11, F10), 128(RSP)   // <--                                  // stp	q11, q10, [sp, #112]
+	FMOVQ F9, 160(RSP)           // <--                                  // str	q9, [sp, #144]
+	VAND  V2.B16, V1.B16, V2.B16 // <--                                  // and	v2.16b, v1.16b, v2.16b
+	VUSRA $4, V1.B16, V0.B16     // <--                                  // usra	v0.16b, v1.16b, #4
+	VMOVI $248, V1.B16           // <--                                  // movi	v1.16b, #248
+	VADD  V1.B16, V2.B16, V1.B16 // <--                                  // add	v1.16b, v2.16b, v1.16b
+	JMP   LBB5_3                 // <--                                  // b	.LBB5_3
+
+LBB5_22:
+	CMP     $32, R5           // <--                                  // cmp	x5, #32
+	BEQ     LBB5_26           // <--                                  // b.eq	.LBB5_26
+	CMP     $64, R5           // <--                                  // cmp	x5, #64
+	BNE     LBB5_2            // <--                                  // b.ne	.LBB5_2
+	FLDPQ   (R2), (F0, F1)    // <--                                  // ldp	q0, q1, [x2]
+	FLDPQ   32(R2), (F3, F17) // <--                                  // ldp	q3, q17, [x2, #32]
+	WORD    $0x4e217802       // VFCVTL2 V0.H8, V2.S4                 // fcvtl2	v2.4s, v0.8h
+	WORD    $0x0e217800       // VFCVTL V0.H4, V0.S4                  // fcvtl	v0.4s, v0.4h
+	WORD    $0x4e217832       // VFCVTL2 V1.H8, V18.S4                // fcvtl2	v18.4s, v1.8h
+	WORD    $0x0e217821       // VFCVTL V1.H4, V1.S4                  // fcvtl	v1.4s, v1.4h
+	WORD    $0x4e217873       // VFCVTL2 V3.H8, V19.S4                // fcvtl2	v19.4s, v3.8h
+	WORD    $0x0e217863       // VFCVTL V3.H4, V3.S4                  // fcvtl	v3.4s, v3.4h
+	WORD    $0x4e217a39       // VFCVTL2 V17.H8, V25.S4               // fcvtl2	v25.4s, v17.8h
+	WORD    $0x0e217a3a       // VFCVTL V17.H4, V26.S4                // fcvtl	v26.4s, v17.4h
+	VFCVTL2 V2.S4, V8.D2      // <--                                  // fcvtl2	v8.2d, v2.4s
+	VFCVTL  V2.S2, V30.D2     // <--                                  // fcvtl	v30.2d, v2.2s
+	VFCVTL2 V0.S4, V29.D2     // <--                                  // fcvtl2	v29.2d, v0.4s
+	VFCVTL  V0.S2, V31.D2     // <--                                  // fcvtl	v31.2d, v0.2s
+	VFCVTL2 V18.S4, V23.D2    // <--                                  // fcvtl2	v23.2d, v18.4s
+	VFCVTL  V18.S2, V22.D2    // <--                                  // fcvtl	v22.2d, v18.2s
+	VFCVTL2 V1.S4, V21.D2     // <--                                  // fcvtl2	v21.2d, v1.4s
+	VFCVTL  V1.S2, V24.D2     // <--                                  // fcvtl	v24.2d, v1.2s
+	VFCVTL2 V19.S4, V20.D2    // <--                                  // fcvtl2	v20.2d, v19.4s
+	VFCVTL  V19.S2, V18.D2    // <--                                  // fcvtl	v18.2d, v19.2s
+	VFCVTL2 V3.S4, V17.D2     // <--                                  // fcvtl2	v17.2d, v3.4s
+	VFCVTL  V3.S2, V19.D2     // <--                                  // fcvtl	v19.2d, v3.2s
+	VFCVTL2 V25.S4, V2.D2     // <--                                  // fcvtl2	v2.2d, v25.4s
+	VFCVTL  V25.S2, V1.D2     // <--                                  // fcvtl	v1.2d, v25.2s
+	VFCVTL2 V26.S4, V0.D2     // <--                                  // fcvtl2	v0.2d, v26.4s
+	VFCVTL  V26.S2, V3.D2     // <--                                  // fcvtl	v3.2d, v26.2s
+	JMP     LBB5_5            // <--                                  // b	.LBB5_5
+
+LBB5_25:
+	VMOVI $15, V1.B16               // <--                                  // movi	v1.16b, #15
+	FMOVQ (R2), F0                  // <--                                  // ldr	q0, [x2]
+	FMOVQ (R9), F3                  // <--                                  // ldr	q3, [x9, :lo12:.LCPI5_0]
+	FMOVQ (R10), F17                // <--                                  // ldr	q17, [x10, :lo12:.LCPI5_1]
+	FSTPQ (F13, F12), 96(RSP)       // <--                                  // stp	q13, q12, [sp, #80]
+	FMOVD 16(RSP), F13              // <--                                  // ldr	d13, [sp]
+	FSTPQ (F11, F10), 128(RSP)      // <--                                  // stp	q11, q10, [sp, #112]
+	FMOVQ F9, 160(RSP)              // <--                                  // str	q9, [sp, #144]
+	VAND  V1.B16, V0.B16, V1.B16    // <--                                  // and	v1.16b, v0.16b, v1.16b
+	VUSHR $4, V0.B16, V0.B16        // <--                                  // ushr	v0.16b, v0.16b, #4
+	VZIP1 V0.B16, V1.B16, V2.B16    // <--                                  // zip1	v2.16b, v1.16b, v0.16b
+	VZIP2 V0.B16, V1.B16, V0.B16    // <--                                  // zip2	v0.16b, v1.16b, v0.16b
+	VTBL  V2.B16, [V3.B16], V1.B16  // <--                                  // tbl	v1.16b, { v3.16b }, v2.16b
+	VTBL  V2.B16, [V17.B16], V2.B16 // <--                                  // tbl	v2.16b, { v17.16b }, v2.16b
+	VTBL  V0.B16, [V3.B16], V3.B16  // <--                                  // tbl	v3.16b, { v3.16b }, v0.16b
+	VTBL  V0.B16, [V17.B16], V0.B16 // <--                                  // tbl	v0.16b, { v17.16b }, v0.16b
+	VZIP1 V2.B16, V1.B16, V17.B16   // <--                                  // zip1	v17.16b, v1.16b, v2.16b
+	VZIP2 V2.B16, V1.B16, V1.B16    // <--                                  // zip2	v1.16b, v1.16b, v2.16b
+	VZIP1 V0.B16, V3.B16, V2.B16    // <--                                  // zip1	v2.16b, v3.16b, v0.16b
+	VZIP2 V0.B16, V3.B16, V0.B16    // <--                                  // zip2	v0.16b, v3.16b, v0.16b
+	WORD  $0x2e613a32               // VSHLL $16, V17.H4, V18.S4            // shll	v18.4s, v17.4h, #16
+	WORD  $0x6e613a31               // VSHLL2 $16, V17.H8, V17.S4           // shll2	v17.4s, v17.8h, #16
+	WORD  $0x2e613833               // VSHLL $16, V1.H4, V19.S4             // shll	v19.4s, v1.4h, #16
+	WORD  $0x6e613835               // VSHLL2 $16, V1.H8, V21.S4            // shll2	v21.4s, v1.8h, #16
+	WORD  $0x2e613856               // VSHLL $16, V2.H4, V22.S4             // shll	v22.4s, v2.4h, #16
+	WORD  $0x6e613857               // VSHLL2 $16, V2.H8, V23.S4            // shll2	v23.4s, v2.8h, #16
+	WORD  $0x2e613818               // VSHLL $16, V0.H4, V24.S4             // shll	v24.4s, v0.4h, #16
+	WORD  $0x6e61381d               // VSHLL2 $16, V0.H8, V29.S4            // shll2	v29.4s, v0.8h, #16
+	WORD  $0x2ea13a43               // VSHLL $32, V18.S2, V3.D2             // shll	v3.2d, v18.2s, #32
+	WORD  $0x6ea13a42               // VSHLL2 $32, V18.S4, V2.D2            // shll2	v2.2d, v18.4s, #32
+	WORD  $0x2ea13a21               // VSHLL $32, V17.S2, V1.D2             // shll	v1.2d, v17.2s, #32
+	WORD  $0x6ea13a20               // VSHLL2 $32, V17.S4, V0.D2            // shll2	v0.2d, v17.4s, #32
+	WORD  $0x2ea13a74               // VSHLL $32, V19.S2, V20.D2            // shll	v20.2d, v19.2s, #32
+	WORD  $0x6ea13a73               // VSHLL2 $32, V19.S4, V19.D2           // shll2	v19.2d, v19.4s, #32
+	WORD  $0x2ea13ab2               // VSHLL $32, V21.S2, V18.D2            // shll	v18.2d, v21.2s, #32
+	WORD  $0x6ea13ab1               // VSHLL2 $32, V21.S4, V17.D2           // shll2	v17.2d, v21.4s, #32
+	WORD  $0x2ea13adc               // VSHLL $32, V22.S2, V28.D2            // shll	v28.2d, v22.2s, #32
+	WORD  $0x6ea13adb               // VSHLL2 $32, V22.S4, V27.D2           // shll2	v27.2d, v22.4s, #32
+	WORD  $0x2ea13afa               // VSHLL $32, V23.S2, V26.D2            // shll	v26.2d, v23.2s, #32
+	WORD  $0x6ea13af9               // VSHLL2 $32, V23.S4, V25.D2           // shll2	v25.2d, v23.4s, #32
+	WORD  $0x2ea13b0c               // VSHLL $32, V24.S2, V12.D2            // shll	v12.2d, v24.2s, #32
+	WORD  $0x6ea13b0b               // VSHLL2 $32, V24.S4, V11.D2           // shll2	v11.2d, v24.4s, #32
+	WORD  $0x2ea13baa               // VSHLL $32, V29.S2, V10.D2            // shll	v10.2d, v29.2s, #32
+	WORD  $0x6ea13ba9               // VSHLL2 $32, V29.S4, V9.D2            // shll2	v9.2d, v29.4s, #32
+	JMP   LBB5_4                    // <--                                  // b	.LBB5_4
+
+LBB5_26:
+	FLDPQ   (R2), (F0, F2)            // <--                                  // ldp	q0, q2, [x2]
+	FSTPQ   (F13, F12), 96(RSP)       // <--                                  // stp	q13, q12, [sp, #80]
+	FMOVD   16(RSP), F13              // <--                                  // ldr	d13, [sp]
+	FSTPQ   (F11, F10), 128(RSP)      // <--                                  // stp	q11, q10, [sp, #112]
+	FMOVQ   F9, 160(RSP)              // <--                                  // str	q9, [sp, #144]
+	WORD    $0x0f0fa401               // VSSHLL $7, V0.B8, V1.H8              // sshll	v1.8h, v0.8b, #7
+	WORD    $0x4f0fa403               // VSSHLL2 $7, V0.B16, V3.H8            // sshll2	v3.8h, v0.16b, #7
+	WORD    $0x0f0fa451               // VSSHLL $7, V2.B8, V17.H8             // sshll	v17.8h, v2.8b, #7
+	WORD    $0x4f0fa452               // VSSHLL2 $7, V2.B16, V18.H8           // sshll2	v18.8h, v2.16b, #7
+	WORD    $0x6f02b401               // VBIC $(64<<8), V1.H8                 // bic	v1.8h, #64, lsl #8
+	WORD    $0x6f02b403               // VBIC $(64<<8), V3.H8                 // bic	v3.8h, #64, lsl #8
+	WORD    $0x6f02b411               // VBIC $(64<<8), V17.H8                // bic	v17.8h, #64, lsl #8
+	WORD    $0x6f02b412               // VBIC $(64<<8), V18.H8                // bic	v18.8h, #64, lsl #8
+	WORD    $0x4e217833               // VFCVTL2 V1.H8, V19.S4                // fcvtl2	v19.4s, v1.8h
+	WORD    $0x0e217834               // VFCVTL V1.H4, V20.S4                 // fcvtl	v20.4s, v1.4h
+	VMOVI   $127, V1.B16              // <--                                  // movi	v1.16b, #127
+	WORD    $0x4e217876               // VFCVTL2 V3.H8, V22.S4                // fcvtl2	v22.4s, v3.8h
+	WORD    $0x4e217a3a               // VFCVTL2 V17.H8, V26.S4               // fcvtl2	v26.4s, v17.8h
+	WORD    $0x0e217a3c               // VFCVTL V17.H4, V28.S4                // fcvtl	v28.4s, v17.4h
+	WORD    $0x4e217a5d               // VFCVTL2 V18.H8, V29.S4               // fcvtl2	v29.4s, v18.8h
+	WORD    $0x0e217a5e               // VFCVTL V18.H4, V30.S4                // fcvtl	v30.4s, v18.4h
+	WORD    $0x0e217877               // VFCVTL V3.H4, V23.S4                 // fcvtl	v23.4s, v3.4h
+	VAND    V1.B16, V2.B16, V24.B16   // <--                                  // and	v24.16b, v2.16b, v1.16b
+	VAND    V1.B16, V0.B16, V21.B16   // <--                                  // and	v21.16b, v0.16b, v1.16b
+	VFCVTL2 V19.S4, V0.D2             // <--                                  // fcvtl2	v0.2d, v19.4s
+	VFCVTL2 V22.S4, V17.D2            // <--                                  // fcvtl2	v17.2d, v22.4s
+	VFCVTL  V22.S2, V18.D2            // <--                                  // fcvtl	v18.2d, v22.2s
+	FLDPQ   64(RSP), (F25, F22)       // <--                                  // ldp	q25, q22, [sp, #48]
+	VFCVTL  V19.S2, V1.D2             // <--                                  // fcvtl	v1.2d, v19.2s
+	VFCVTL2 V20.S4, V2.D2             // <--                                  // fcvtl2	v2.2d, v20.4s
+	VFCVTL  V20.S2, V3.D2             // <--                                  // fcvtl	v3.2d, v20.2s
+	VUMAX   V24.B16, V25.B16, V31.B16 // <--                                  // umax	v31.16b, v25.16b, v24.16b
+	VFCVTL2 V23.S4, V19.D2            // <--                                  // fcvtl2	v19.2d, v23.4s
+	VFCVTL  V23.S2, V20.D2            // <--                                  // fcvtl	v20.2d, v23.2s
+	VFCVTL2 V26.S4, V25.D2            // <--                                  // fcvtl2	v25.2d, v26.4s
+	VFCVTL  V26.S2, V26.D2            // <--                                  // fcvtl	v26.2d, v26.2s
+	VUMAX   V21.B16, V22.B16, V22.B16 // <--                                  // umax	v22.16b, v22.16b, v21.16b
+	VFCVTL2 V28.S4, V27.D2            // <--                                  // fcvtl2	v27.2d, v28.4s
+	VFCVTL  V28.S2, V28.D2            // <--                                  // fcvtl	v28.2d, v28.2s
+	VFCVTL2 V29.S4, V9.D2             // <--                                  // fcvtl2	v9.2d, v29.4s
+	VFCVTL  V29.S2, V10.D2            // <--                                  // fcvtl	v10.2d, v29.2s
+	VFCVTL2 V30.S4, V11.D2            // <--                                  // fcvtl2	v11.2d, v30.4s
+	VFCVTL  V30.S2, V12.D2            // <--                                  // fcvtl	v12.2d, v30.2s
+	FSTPQ   (F31, F22), 64(RSP)       // <--                                  // stp	q31, q22, [sp, #48]
+	JMP     LBB5_4                    // <--                                  // b	.LBB5_4
+
+LBB5_27:
+	WORD  $0x6f00e400       // VMOVI $0, V0.D2                      // movi	v0.2d, #0000000000000000
+	WORD  $0x6f00e40d       // VMOVI $0, V13.D2                     // movi	v13.2d, #0000000000000000
+	WORD  $0x6f00e408       // VMOVI $0, V8.D2                      // movi	v8.2d, #0000000000000000
+	WORD  $0x6f00e40f       // VMOVI $0, V15.D2                     // movi	v15.2d, #0000000000000000
+	WORD  $0x6f00e415       // VMOVI $0, V21.D2                     // movi	v21.2d, #0000000000000000
+	WORD  $0x6f00e40a       // VMOVI $0, V10.D2                     // movi	v10.2d, #0000000000000000
+	WORD  $0x6f00e40c       // VMOVI $0, V12.D2                     // movi	v12.2d, #0000000000000000
+	WORD  $0x6f00e413       // VMOVI $0, V19.D2                     // movi	v19.2d, #0000000000000000
+	WORD  $0x6f00e41d       // VMOVI $0, V29.D2                     // movi	v29.2d, #0000000000000000
+	WORD  $0x6f00e409       // VMOVI $0, V9.D2                      // movi	v9.2d, #0000000000000000
+	WORD  $0x6f00e40b       // VMOVI $0, V11.D2                     // movi	v11.2d, #0000000000000000
+	WORD  $0x6f00e406       // VMOVI $0, V6.D2                      // movi	v6.2d, #0000000000000000
+	FSTPQ (F0, F0), 32(RSP) // <--                                  // stp	q0, q0, [sp, #16]
+	WORD  $0x6f00e407       // VMOVI $0, V7.D2                      // movi	v7.2d, #0000000000000000
+	FSTPQ (F0, F0), 64(RSP) // <--                                  // stp	q0, q0, [sp, #48]
+
+LBB5_28:
+	FLDPQ  32(RSP), (F1, F0)        // <--                                  // ldp	q1, q0, [sp, #16]
+	WORD   $0x4e6fd5a3              // FADD V15.D2, V13.D2, V3.D2           // fadd	v3.2d, v13.2d, v15.2d
+	WORD   $0x4e75d504              // FADD V21.D2, V8.D2, V4.D2            // fadd	v4.2d, v8.2d, v21.2d
+	WORD   $0x0f0307e5              // VMOVI $127, V5.S2                    // movi	v5.2s, #127
+	MOVD   $9221120237041090560, R8 // <--                                  // mov	x8, #9221120237041090560
+	VDUP   R8, V16.D2               // <--                                  // dup	v16.2d, x8
+	VUMAX  V1.B16, V0.B16, V0.B16   // <--                                  // umax	v0.16b, v0.16b, v1.16b
+	FLDPQ  64(RSP), (F2, F1)        // <--                                  // ldp	q2, q1, [sp, #48]
+	VUMAX  V2.B16, V1.B16, V1.B16   // <--                                  // umax	v1.16b, v1.16b, v2.16b
+	VUMAXV V0.B16, V0               // <--                                  // umaxv	b0, v0.16b
+	WORD   $0x2f00e622              // VMOVI $1095216660735, V2             // movi	d2, #0x0000ff000000ff
+	VUMAXV V1.B16, V1               // <--                                  // umaxv	b1, v1.16b
+	VMOV   V1.S[0], V0.S[1]         // <--                                  // mov	v0.s[1], v1.s[0]
+	VAND   V2.B8, V0.B8, V0.B8      // <--                                  // and	v0.8b, v0.8b, v2.8b
+	WORD   $0x4e64d462              // FADD V4.D2, V3.D2, V2.D2             // fadd	v2.2d, v3.2d, v4.2d
+	WORD   $0x4e73d543              // FADD V19.D2, V10.D2, V3.D2           // fadd	v3.2d, v10.2d, v19.2d
+	WORD   $0x4e7dd584              // FADD V29.D2, V12.D2, V4.D2           // fadd	v4.2d, v12.2d, v29.2d
+	VCMEQ  V5.S2, V0.S2, V0.S2      // <--                                  // cmeq	v0.2s, v0.2s, v5.2s
+	WORD   $0x4e66d525              // FADD V6.D2, V9.D2, V5.D2             // fadd	v5.2d, v9.2d, v6.2d
+	WORD   $0x4e67d566              // FADD V7.D2, V11.D2, V6.D2            // fadd	v6.2d, v11.2d, v7.2d
+	WORD   $0x6f03f607              // FMOV $1., V7.D2                      // fmov	v7.2d, #1.00000000
+	VDUP   V2.D[1], V17.D2          // <--                                  // dup	v17.2d, v2.d[1]
+	WORD   $0x4e64d463              // FADD V4.D2, V3.D2, V3.D2             // fadd	v3.2d, v3.2d, v4.2d
+	VSXTL  V0.S2, V0.D2             // <--                                  // sshll	v0.2d, v0.2s, #0
+	WORD   $0x4e71d442              // FADD V17.D2, V2.D2, V2.D2            // fadd	v2.2d, v2.2d, v17.2d
+	WORD   $0x4e66d4a4              // FADD V6.D2, V5.D2, V4.D2             // fadd	v4.2d, v5.2d, v6.2d
+	VBSL   V7.B16, V16.B16, V0.B16  // <--                                  // bsl	v0.16b, v16.16b, v7.16b
+	VFADDP V4.D2, V3.D2, V3.D2      // <--                                  // faddp	v3.2d, v3.2d, v4.2d
+	WORD   $0x6e60dc42              // FMUL V0.D2, V2.D2, V2.D2             // fmul	v2.2d, v2.2d, v0.2d
+	WORD   $0x4fc09842              // FMUL V0.D[1], V2.D2, V2.D2           // fmul	v2.2d, v2.2d, v0.d[1]
+	WORD   $0x6e63dc00              // FMUL V3.D2, V0.D2, V0.D2             // fmul	v0.2d, v0.2d, v3.2d
+	FMOVD  F2, (R0)                 // <--                                  // str	d2, [x0]
+	FMOVQ  F0, 8(R0)                // <--                                  // stur	q0, [x0, #8]
+	NOP                             // (skipped)                            // add	sp, sp, #432
+	NOP                             // (skipped)                            // ldp	x29, x30, [sp, #64]
+	NOP                             // (skipped)                            // ldp	d9, d8, [sp, #48]
+	NOP                             // (skipped)                            // ldp	d11, d10, [sp, #32]
+	NOP                             // (skipped)                            // ldp	d13, d12, [sp, #16]
+	NOP                             // (skipped)                            // ldp	d15, d14, [sp], #80
+	RET                             // <--                                  // ret

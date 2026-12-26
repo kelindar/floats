@@ -79,7 +79,7 @@ func TestGuardedDots(t *testing.T) {
 			checkKernels(t, q8, q, nonzero, dst[:n], half[:n])
 			// The 0x22 payload represents negative Q4 and positive Q8 codes.
 			d, _ := q8.DotNorm(q4)
-			if d >= 0 || q4.Dot(q8) != d || q4.Cosine(q8) != -1 {
+			if x.Cosine(q4) != -1 || q8.Cosine(floats.NewFP16(n, take(left, 2*n))) != 1 || d >= 0 || q4.Dot(q8) != d || q4.Cosine(q8) != -1 {
 				t.Fatalf("mixed Q length %d end=%t", n, end)
 			}
 		}

@@ -21,3 +21,6 @@ func qBatchNative(dst, rows, q unsafe.Pointer, n, count, w int, inv float64) int
 func qConvertNative(dst, x unsafe.Pointer, n, dw, sw int) {
 	qConvertSIMD(dst, x, n, dw, sw)
 }
+func pairNative(out, x, y unsafe.Pointer, n, sx, sy int) {
+	pairSIMD(out, x, y, n, sx, sy)
+}

@@ -68,3 +68,28 @@ func qBatchVector[V Q4 | Q8](dst []float32, rows []V, query []float32, w int, in
 	}
 	return 0
 }
+
+func pairStride[V Vector](v V) int {
+	switch any(v).(type) {
+	case FP4:
+		return 16
+	case FP8:
+		return 32
+	case FP16:
+		return 64
+	case Q4:
+		return 18
+	default:
+		return 34
+	}
+}
+
+func pairVector[X, Y Vector](x X, y Y, n int) (int, float64, float64, float64) {
+	if !vector || n < QBlockSize {
+		return 0, 0, 0, 0
+	}
+	blocks := n / QBlockSize
+	var sums [3]float64
+	pairNative(unsafe.Pointer(&sums[0]), unsafe.Pointer(&x.Bytes()[0]), unsafe.Pointer(&y.Bytes()[0]), blocks, pairStride(x), pairStride(y))
+	return blocks * QBlockSize, sums[0], sums[1], sums[2]
+}

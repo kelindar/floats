@@ -53,3 +53,10 @@ func qConvertNative(dst, x unsafe.Pointer, n, dw, sw int) {
 	}
 	qConvertSIMD(dst, x, n, dw, sw)
 }
+func pairNative(out, x, y unsafe.Pointer, n, sx, sy int) {
+	if dotProd {
+		pairSIMDWide(out, x, y, n, sx, sy)
+		return
+	}
+	pairSIMD(out, x, y, n, sx, sy)
+}
