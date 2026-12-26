@@ -25,6 +25,7 @@ func TestPortableDispatch(t *testing.T) {
 	t.Run("batch", TestAxpy)
 	t.Run("cosine", TestPackedCosine)
 	t.Run("cosine-batch", TestCosineBatch)
+	t.Run("layout", TestBatchLayout)
 	t.Run("search", TestSearch)
 	t.Run("extremes", TestSearchExtremes)
 	t.Run("units", TestSearchUnits)

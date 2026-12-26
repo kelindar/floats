@@ -232,7 +232,7 @@ func checkBatchLayout[V Vector](t *testing.T, newV func(int, ...[]byte) V, size 
 // Exercise both sides of the FP16 query norm guard, including queries
 // whose only contribution to the dot product comes from a tiny lane.
 func TestHalfCosineRange(t *testing.T) {
-	for _, n := range []int{31, 32, 33, 63, 64, 65, 768, 3072} {
+	for _, n := range []int{7, 8, 15, 16, 17, 31, 32, 33, 63, 64, 65, 100, 768, 784, 799, 3072} {
 		x := NewFP16(n, make([]byte, SizeFP16(n)+1)[1:])
 		x.Set(n-1, 0x1p-24)
 		rows := []FP16{x, x, x}

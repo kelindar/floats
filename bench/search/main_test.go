@@ -61,6 +61,9 @@ func TestReport(t *testing.T) {
 
 // BenchmarkScan uses testing.B so benchstat can compare two repository revisions.
 func BenchmarkScan(b *testing.B) {
+	for _, n := range []int{31, 100, 392, 784, 799} {
+		scanCases(b, n, "FP16", floats.NewFP16(n))
+	}
 	for _, n := range []int{128, 384, 768, 1024, 1536, 3072} {
 		scanCases(b, n, "FP16", floats.NewFP16(n))
 		scanCases(b, n, "Q8", floats.NewQ8(n))

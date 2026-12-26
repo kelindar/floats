@@ -248,25 +248,33 @@ Compressed dot products use signed integer products with block scales.
 On amd64, Q4 and Q8 widen queries of up to 4,096 dimensions once into
 an aligned stack buffer for at least 16 cosine rows or 32 dot rows.
 `CosineBatch` scores the first row separately to compute the query norm.
-From 128 dimensions, both prepared batch loops prefetch the next row
-when it isn't adjacent. The dense AVX-512 cosine loop processes four blocks
+From 128 dimensions, both prepared batch loops request the next row
+in L2 when it isn't adjacent. The dense AVX-512 cosine loop processes four blocks
 per iteration. On AVX2 and AVX-512, if the first or last Q4 or Q8
 block has a zero scale, the prepared cosine loop skips every block
 with a positive or negative zero scale. Smaller batches and longer
 queries widen query lanes as needed, sharing them across two Q8 rows
-for cosine. The portable Q8 encoder tracks only the absolute maximum
-and clears all-zero blocks directly. See the [sparsity benchmarks](bench/search/README.md#q4-and-q8-block-sparsity).
-On supported AVX-512 CPUs, FP16 encodes 16 floats per conversion.
+for cosine. AVX-512 looks up Q4 codes in two registers, shifting
+the packed bytes by four bits to get the second half of each block.
+Both formats reuse the widened codes for the dot product and norm.
+Portable Go also skips zero-scale blocks after checking the query norm.
+See the [sparsity benchmarks](bench/search/README.md#q4-and-q8-block-sparsity).
+
+On supported AVX-512 CPUs, FP16 encodes 16 floats per conversion
+and masks the final partial group. F16C handles FP16 decoding and
+encoding on narrower amd64 CPUs. For a partial group it converts the
+last eight elements, overlapping the preceding group if necessary.
+Vectors shorter than eight elements use scalar conversion.
 FP8 rounds 16 lanes at once and FP4 packs two such groups into 16 bytes.
-Each encoder processes the longest possible AVX-512 prefix, then uses
-AVX2 for remaining groups of eight and scalar conversion for up to seven
-values. For example, FP4 encodes 784 elements as 768 with AVX-512 and
-16 with AVX2.
+These two encoders process the longest possible AVX-512 prefix, then use
+AVX2 for groups of eight and scalar conversion for up to seven values.
 See [encoding and storage measurements](bench/search/README.md#encoding-and-storage).
-For whole groups of 32, FP16 cosine uses float32 FMA reductions with
-a float64 fallback for extreme inputs. Batch scoring checks the
+
+For whole groups of 32, AVX-512 FP16 cosine uses float32 FMA reductions
+with a float64 fallback for extreme inputs. Batch scoring checks the
 query range once for the remaining rows and prefetches nonadjacent rows.
-See [scan measurements](bench/search/README.md#comparison-with-v010).
+It accumulates the final partial block in float64 using masked loads.
+See [codec and scan measurements](bench/search/README.md#comparison-with-v032).
 The portable Go path is available with `-tags noasm`.
 
 ```sh

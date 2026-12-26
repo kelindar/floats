@@ -302,9 +302,15 @@ void Cosine32Wide(double *out,const uint8_t *x,const float *y,long blocks,long w
 
 // gocc: Encode16Wide(dst unsafe.Pointer, src unsafe.Pointer, n int)
 void Encode16Wide(uint16_t *dst,const float *src,long n) {
+    long i=0;
     #pragma clang loop unroll_count(4)
-    for (long i=0;i<n;i+=16)
+    for (;i+16<=n;i+=16)
         _mm256_storeu_si256((__m256i*)(dst+i),_mm512_cvtps_ph(_mm512_loadu_ps(src+i),0));
+    if (i<n) {
+        unsigned mask=(1u<<(n-i))-1;
+        __m256i tail=_mm512_cvtps_ph(_mm512_maskz_loadu_ps(mask,src+i),0);
+        _mm512_mask_storeu_epi16(dst+i,mask,_mm512_castsi256_si512(tail));
+    }
 }
 
 typedef struct {const uint8_t *data; long len,cap;} halfRow;
@@ -312,17 +318,32 @@ typedef struct {const uint8_t *data; long len,cap;} halfRow;
 // gocc: CosineBatch16(out unsafe.Pointer, rows unsafe.Pointer, q unsafe.Pointer, count int, inv float64) int
 long CosineBatch16(float *out,const void *data,const float *q,long count,double inv) {
     const halfRow *rows=data;
-    long blocks=rows[0].len/32;
+    long n=rows[0].len,blocks=n/32;
     // Return before writing so Go can use the full-range path.
     for (long j=0;j<blocks*32;j+=16)
         if (needsWide(_mm512_loadu_ps(q+j))) return 0;
     for (long i=0;i<count;i++) {
-        if (i+1<count && rows[i+1].data!=rows[i].data+blocks*64) {
-            for (long j=0;j<blocks*64;j+=64)
-                __builtin_prefetch(rows[i+1].data+j);
+        if (i+1<count && rows[i+1].data!=rows[i].data+2*n) {
+            for (long j=0;j<2*n;j+=64)
+                __builtin_prefetch(rows[i+1].data+j,0,2);
         }
         double sums[3];
         flatSearch(sums,rows[i].data,q,blocks,16,PreparedHalf);
+        // The incomplete block uses double precision, just like the
+        // scalar tail. Masked loads never touch the next borrowed row.
+        if (n%32) {
+            __m512d xy=_mm512_setzero_pd(),xx=xy;
+            for (long j=blocks*32;j<n;j+=8) {
+                unsigned mask=((1u<<(n-j))-1)&255;
+                __m128i h=_mm512_castsi512_si128(_mm512_maskz_loadu_epi16(mask,rows[i].data+j*2));
+                __m512d a=_mm512_cvtps_pd(_mm256_cvtph_ps(h));
+                __m512d b=_mm512_cvtps_pd(_mm512_castps512_ps256(_mm512_maskz_loadu_ps(mask,q+j)));
+                xy=_mm512_fmadd_pd(a,b,xy);
+                xx=_mm512_fmadd_pd(a,a,xx);
+            }
+            sums[0]+=_mm512_reduce_add_pd(xy);
+            sums[1]+=_mm512_reduce_add_pd(xx);
+        }
         double v=sums[0]*inv/__builtin_sqrt(sums[1]);
         out[i]=v>1?1:(v< -1?-1:v);
     }

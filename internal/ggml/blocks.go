@@ -51,31 +51,46 @@ func Encode(dst []byte, src []float32, w int) {
 	for len(src) > 0 {
 		b, v := dst[:stride], src[:32]
 		dst, src = dst[stride:], src[32:]
-		var peak float32
-		var mag uint32
-		if w == 8 {
-			// Q8 needs only the magnitude. Integer max also propagates
-			// any nonfinite input to the block check below.
-			for _, a := range v {
-				mag = max(mag, math.Float32bits(a)&0x7fffffff)
-			}
-			if mag == 0 {
-				clear(b)
-				continue
-			}
-		} else {
-			for _, a := range v {
-				if ab := math.Float32bits(a) & 0x7fffffff; ab > mag {
-					mag, peak = ab, a
+		var mag, peak uint32
+		if w == 4 {
+			// Keep both candidates as integer bits so the compiler can
+			// select the first signed maximum without a data-dependent jump.
+			for _, f := range v {
+				x := math.Float32bits(f)
+				if a := x & 0x7fffffff; a > mag {
+					mag, peak = a, x
 				}
 			}
+		} else {
+			// Independent maxima shorten the dependency chain. Nonfinite
+			// inputs outrank every finite magnitude in both formats.
+			var m0, m1, m2, m3 uint32
+			for i := range 8 {
+				m0 = max(m0, math.Float32bits(v[i])&0x7fffffff)
+				m1 = max(m1, math.Float32bits(v[i+8])&0x7fffffff)
+				m2 = max(m2, math.Float32bits(v[i+16])&0x7fffffff)
+				m3 = max(m3, math.Float32bits(v[i+24])&0x7fffffff)
+			}
+			mag = max(m0, m1, m2, m3)
 		}
 		if mag >= 0x7f800000 {
 			binary.LittleEndian.PutUint16(b, 0x7e00)
 			clear(b[2:])
 			continue
 		}
-		d := peak / -8
+		if mag == 0 {
+			if w == 8 {
+				clear(b[:34])
+			} else {
+				// GGML uses a negative zero scale and offset codes of 8.
+				binary.LittleEndian.PutUint16(b, 0x8000)
+				for i := range b[2:18] {
+					b[i+2] = 0x88
+				}
+			}
+			continue
+		}
+		d := math.Float32frombits(peak) / -8
 		if w == 8 {
 			d = math.Float32frombits(mag) / 127
 		}
@@ -88,19 +103,25 @@ func Encode(dst []byte, src []float32, w int) {
 			}
 		}
 		if w == 4 {
+			b = b[:18]
 			for i := range 16 {
 				// Explicit rounding prevents fusion of the multiply and offset.
-				a := min(15, int(float32(v[i]*inv)+8.5))
-				c := min(15, int(float32(v[i+16]*inv)+8.5))
+				a := min(15, int32(float32(v[i]*inv)+8.5))
+				c := min(15, int32(float32(v[i+16]*inv)+8.5))
 				b[i+2] = byte(a | c<<4)
 			}
 		} else {
 			b = b[:34]
-			for i, a := range v {
-				// The product is binary32 in [-127,127]. Adding
-				// signed 0.5 in double preserves its side of every tie.
-				v := float64(a * inv)
-				b[i+2] = byte(int8(v + math.Copysign(.5, v)))
+			// The scale is positive, so the input supplies the sign.
+			// Bias by the predecessor of 0.5 as in the SIMD kernel.
+			// Round the product separately before applying the bias.
+			code := func(x float32) byte {
+				bias := math.Float32frombits(math.Float32bits(x)&0x80000000 | 0x3effffff)
+				return byte(int8(float32(x*inv) + bias))
+			}
+			for i := range 16 {
+				b[2+i] = code(v[i])
+				b[18+i] = code(v[16+i])
 			}
 		}
 	}
@@ -109,14 +130,17 @@ func Encode(dst []byte, src []float32, w int) {
 func Decode(dst []float32, src []byte, w int) {
 	for len(dst) > 0 {
 		s := ReadScale(src)
+		block := dst[:32]
 		if w == 4 {
 			for i, c := range src[2:18] {
-				dst[i] = float32(int(c&15)-8) * s
-				dst[i+16] = float32(int(c>>4)-8) * s
+				block[i] = float32(int32(c&15)-8) * s
+				block[16+i] = float32(int32(c>>4)-8) * s
 			}
 		} else {
-			for i, c := range src[2:34] {
-				dst[i] = float32(int8(c)) * s
+			codes := src[2:34]
+			for i := range 16 {
+				block[i] = float32(int8(codes[i])) * s
+				block[16+i] = float32(int8(codes[16+i])) * s
 			}
 		}
 		dst, src = dst[32:], src[2+4*w:]

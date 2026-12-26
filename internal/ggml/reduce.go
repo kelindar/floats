@@ -3,7 +3,10 @@
 
 package ggml
 
-import "math"
+import (
+	"encoding/binary"
+	"math"
+)
 
 // Operation numbers match the gocc reductions.
 const (
@@ -16,14 +19,23 @@ const (
 	Distance
 	Cross // Q4 on the left, Q8 on the right
 	CrossDot
+	BatchDotNorm // Portable only. CosineBatch has verified that the query is finite.
 )
 
 // Binary16 times an eight-bit integer is exactly representable in
 // float32. Accumulate in double, including for extreme float32 queries.
 func Reduce(x, y []byte, q []float32, w, op int) (xy, xx, yy float64) {
+	batch := op == BatchDotNorm
+	if batch {
+		op = DotNorm
+	}
 	stride := 2 + w*4
 	for j := 0; j < len(x); j += stride {
 		b := x[j : j+stride]
+		if batch && binary.LittleEndian.Uint16(b)&0x7fff == 0 {
+			q = q[32:]
+			continue
+		}
 		s := float64(ReadScale(b))
 		if op == DotNorm && !math.IsInf(s, 0) {
 			// For finite scales, accumulate exact code squares without

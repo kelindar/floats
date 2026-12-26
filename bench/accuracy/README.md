@@ -124,3 +124,43 @@ On the AVX-512 test host, both APIs produced identical Q4, Q8
 and FP16 scores on these inputs. None of the three formats
 changed a top-ten ordering. These results depend on the split,
 deduplication and seeds above.
+
+### Retrieval timing
+
+From `bench`, point `FLOATS_DATA` at the directory containing the three
+`.f32` files above. The benchmark skips these cases when the variable is unset.
+
+```sh
+FLOATS_DATA="$work" GOMAXPROCS=1 go test ./accuracy -run '^$' \
+  -bench '^BenchmarkRetrieval$' -benchmem -benchtime 285ms -count 16
+```
+
+One operation scans the dataset, borrowing unaligned views in batches
+of 256 and selecting the top ten. Each iteration advances to the next
+held-out query. The packed case visits rows in storage order. The shuffled
+case visits the same storage through a seeded permutation of row views.
+Q4 and Q8 use the padded dimensions above. FP16 uses 100, 1,536 and
+784 dimensions respectively. Encoding and shuffling are outside the timer.
+
+Packed scan medians in milliseconds, including top-ten selection,
+on Linux amd64, AMD EPYC 9V74 with AVX-512, Go 1.27.5. The two
+binaries alternated on one logical CPU for 16 runs each. For comparison
+copy the same benchmark test file into the v0.3.2 checkout. All timed
+calls allocated zero bytes. A dash means benchstat found no significant
+difference at 5%.
+
+| Dataset | Format | v0.3.2 | Updated | Time change |
+| --- | --- | ---: | ---: | ---: |
+| GloVe | FP16 | 3.283 | 2.004 | −39% |
+| GloVe | Q4 | 2.668 | 2.353 | −12% |
+| GloVe | Q8 | 2.517 | 2.439 | — |
+| Food reviews | FP16 | 0.079 | 0.077 | — |
+| Food reviews | Q4 | 0.215 | 0.184 | −15% |
+| Food reviews | Q8 | 0.187 | 0.187 | — |
+| Fashion-MNIST | FP16 | 8.356 | 6.768 | −19% |
+| Fashion-MNIST | Q4 | 9.638 | 8.673 | −10% |
+| Fashion-MNIST | Q8 | 9.764 | 10.443 | — |
+
+Storage order mattered for Q8. Shuffling Fashion-MNIST rows brought
+the median from 17.75 to 15.46 ms with the updated prefetch hint.
+Packed Q8 scans showed no reliable change on any of these datasets.

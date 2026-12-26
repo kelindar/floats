@@ -2322,7 +2322,7 @@ LBB3_71:
 	XORL  R14, R14           // <--                                  // xor	r14d, r14d
 
 LBB3_76:
-	PREFETCHT0 0(BX)(R14*1) // <--                                  // prefetcht0	byte ptr [rbx + r14]
+	PREFETCHT1 0(BX)(R14*1) // <--                                  // prefetcht1	byte ptr [rbx + r14]
 	ADDQ       $0x40, R14   // <--                                  // add	r14, 64
 	CMPQ       R14, R8      // <--                                  // cmp	r14, r8
 	JL         LBB3_76      // <--                                  // jl	.LBB3_76
@@ -2636,7 +2636,7 @@ LBB3_124:
 	XORL  R12, R12           // <--                                  // xor	r12d, r12d
 
 LBB3_129:
-	PREFETCHT0 0(R15)(R12*1) // <--                                  // prefetcht0	byte ptr [r15 + r12]
+	PREFETCHT1 0(R15)(R12*1) // <--                                  // prefetcht1	byte ptr [r15 + r12]
 	ADDQ       $0x40, R12    // <--                                  // add	r12, 64
 	CMPQ       R12, R8       // <--                                  // cmp	r12, r8
 	JL         LBB3_129      // <--                                  // jl	.LBB3_129
@@ -2773,7 +2773,7 @@ LBB3_98:
 	XORL  R14, R14           // <--                                  // xor	r14d, r14d
 
 LBB3_103:
-	PREFETCHT0 0(BX)(R14*1) // <--                                  // prefetcht0	byte ptr [rbx + r14]
+	PREFETCHT1 0(BX)(R14*1) // <--                                  // prefetcht1	byte ptr [rbx + r14]
 	ADDQ       $0x40, R14   // <--                                  // add	r14, 64
 	CMPQ       R14, R8      // <--                                  // cmp	r14, r8
 	JL         LBB3_103     // <--                                  // jl	.LBB3_103
@@ -3068,7 +3068,7 @@ LBB3_141:
 	XORL  R12, R12           // <--                                  // xor	r12d, r12d
 
 LBB3_146:
-	PREFETCHT0 0(R15)(R12*1) // <--                                  // prefetcht0	byte ptr [r15 + r12]
+	PREFETCHT1 0(R15)(R12*1) // <--                                  // prefetcht1	byte ptr [r15 + r12]
 	ADDQ       $0x40, R12    // <--                                  // add	r12, 64
 	CMPQ       R12, R8       // <--                                  // cmp	r12, r8
 	JL         LBB3_146      // <--                                  // jl	.LBB3_146

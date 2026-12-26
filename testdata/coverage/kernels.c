@@ -100,6 +100,11 @@ int main(void) {
         assert(q[(i+3)%8]==127 && q[(i+4)%8]==1 && q[(i+5)%8]==126);
     }
     uint16_t h[64];
+#ifdef __AVX2__
+    Encode16(h,x,15);
+    Decode16(dst,h,15);
+    assert(dst[14]==1);
+#endif
     for (long n=8;n<=32;n+=8) {
         for (long w=8;w<=16;w*=2) {
             void *v=w==16 ? (void*)h : q;

@@ -26,7 +26,17 @@ func decode[T scalar](dst []float32, src []T) {
 	if len(dst) < len(src) {
 		panic("floats: short destination")
 	}
-	for i := decodeVector(dst, src); i < len(src); i++ {
+	i := decodeVector(dst, src)
+	if width[T]() == 16 {
+		for ; i+4 <= len(src); i += 4 {
+			a, b := src[i:i+4], dst[i:i+4]
+			b[0] = Float16(a[0]).Float32()
+			b[1] = Float16(a[1]).Float32()
+			b[2] = Float16(a[2]).Float32()
+			b[3] = Float16(a[3]).Float32()
+		}
+	}
+	for ; i < len(src); i++ {
 		dst[i] = widen(src[i])
 	}
 }

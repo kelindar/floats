@@ -35,6 +35,122 @@ timing variability. Use more samples for latency estimates.
 - Rates use decimal GB/s. Allocations are per operation, meaning one
   hot call or one complete scan. All reported medians were zero.
 
+## Comparison with v0.3.2
+
+We built both versions with the same `bench/search/main_test.go` and
+alternated binaries on one logical CPU of an AMD EPYC 9V74, Linux amd64,
+Go 1.27.5. Values are medians. The shared host showed substantial
+variance. A dash indicates no significant difference at 5% in benchstat.
+The timed calls below allocated zero bytes.
+
+AVX-512, 16 samples per case, 240 ms for FP16 and 230 ms for Q4 and Q8.
+Times are ns/vector for
+`CosineBatch` on packed storage starting one byte past alignment.
+The 16K scans construct borrowed views in groups of 256. They exclude
+top-k selection.
+
+| Format | Dimensions | Rows | v0.3.2 | Updated | Time change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| FP16 | 100 | 256 | 42.6 | 21.7 | −49% |
+| FP16 | 768 | 256 | 53.4 | 53.3 | — |
+| FP16 | 784 | 256 | 125.0 | 63.6 | −49% |
+| Q4 | 128 | 256 | 37.4 | 31.3 | −16% |
+| Q4 | 768 | 256 | 153.2 | 139.0 | −9% |
+| Q4 | 768 | 16K | 177.2 | 153.1 | −14% |
+| Q4 | 3072 | 256 | 589.5 | 506.0 | −14% |
+| Q8 | 768 | 256 | 146.6 | 141.8 | — |
+
+For scattered storage, the prepared Q and FP16 kernels now request
+the next row in L2. The hint aims to keep the widened query in L1. Adjacent
+rows still rely on hardware prefetching. These AVX-512 scans used
+64 MiB of randomly ordered, separately allocated, unaligned rows,
+20 samples per case (270 ms for FP16, 240 ms for Q4 and Q8). Times include constructing borrowed
+views and exclude result selection.
+
+| Format | Dimensions | v0.3.2 ns/vector | Updated ns/vector | Time change |
+| --- | ---: | ---: | ---: | ---: |
+| FP16 | 100 | 343.2 | 135.1 | −61% |
+| FP16 | 768 | 339.6 | 306.6 | — |
+| FP16 | 784 | 692.4 | 290.2 | −58% |
+| FP16 | 1536 | 606.6 | 407.8 | −33% |
+| FP16 | 3072 | 1224.0 | 833.8 | −32% |
+| Q4 | 384 | 210.4 | 207.1 | — |
+| Q4 | 768 | 284.0 | 255.2 | −10% |
+| Q4 | 1536 | 429.3 | 364.7 | −15% |
+| Q4 | 3072 | 970.9 | 650.2 | −33% |
+| Q8 | 384 | 217.4 | 214.2 | — |
+| Q8 | 768 | 312.4 | 273.8 | −12% |
+| Q8 | 1536 | 534.0 | 389.9 | −27% |
+| Q8 | 3072 | 1086.5 | 813.4 | −25% |
+
+Short, cache-resident rows showed mixed results. At 384 dimensions,
+FP16 on 256 separate rows took 31.7 → 33.7 ns/vector (+6.5%) in a
+28-pair check. The 20-pair comparison measured 31.6 → 32.0 ns/vector
+without a significant difference. Packed batches of 256 at that length
+were statistically unchanged.
+
+With AVX-512 disabled on this CPU, the 3,072-dimensional scattered
+scan took 19% less time for Q4 and 21% less for Q8 (18 samples, 250 ms).
+At 768 dimensions neither AVX2 result changed significantly.
+
+FP16 now uses masked loads for partial blocks. Q4 uses two registers
+to look up signed codes directly in float64. The Q8 kernel still
+squares the widened codes. Using two VNNI products to correct the
+signed-byte bias showed no consistent benefit over 24 paired runs.
+Batch and individual scoring returned identical top ten sets on the
+GloVe, food review and Fashion-MNIST samples.
+
+For 100-dimensional FP16, a separate 16-run comparison at 245 ms
+per case measured 23.0 → 14.9 ns for encoding and 14.7 → 11.3 ns for
+decoding. Individual cosine measurements at 784 dimensions varied
+in both directions. The single-row kernel is unchanged.
+
+Portable Go (`-tags noasm`), 20 samples per case, 768 dimensions.
+The codec tests ran for 210 ms per sample and the sparse tests for 250 ms.
+Encode cycles through 256 independently generated dense vectors.
+Reusing the same input each call gave no significant change for Q4.
+The sparse batch cases have 75% all-zero blocks at random positions.
+
+| Portable operation | v0.3.2 | Updated | Time change |
+| --- | ---: | ---: | ---: |
+| FP16 Decode | 528 ns | 317 ns | −40% |
+| Q4 Encode | 2,648 ns | 1,511 ns | −43% |
+| Q4 Decode | 612 ns | 522 ns | −15% |
+| Q8 Encode | 1,956 ns | 1,530 ns | −22% |
+| Q8 Decode | 628 ns | 487 ns | −23% |
+| Q4 sparse CosineBatch, 256 rows | 229 µs | 74 µs | −68% |
+| Q8 sparse CosineBatch, 256 rows | 220 µs | 72 µs | −67% |
+
+To reproduce, copy the current `bench/search/main_test.go` into the
+v0.3.2 checkout to include the additional FP16 dimensions. In each
+checkout run these commands from `bench` with a distinct output path.
+
+```sh
+go test -c -o /tmp/scan ./search
+go test -tags noasm -c -o /tmp/portable ./search
+```
+
+Alternate the corresponding binaries from the two checkouts, append
+each run to its respective file and compare with `benchstat old new`.
+
+```sh
+export GOMAXPROCS=1
+/tmp/scan -test.run '^$' -test.benchmem -test.benchtime 245ms \
+  -test.bench 'Scan/FP16/^(31|100|392|768|784|799|1536|3072)$/^(Encode|Decode|Cosine)$'
+/tmp/scan -test.run '^$' -test.benchmem -test.benchtime 240ms \
+  -test.bench 'Scan/FP16/^(31|100|128|384|768|784|1536|3072)$/^(Batch16|Batch256|Stream64MiB)$/packed'
+/tmp/scan -test.run '^$' -test.benchmem -test.benchtime 270ms \
+  -test.bench 'Scan/FP16/^(100|384|768|784|1536|3072)$/^(Stream64MiB|Batch256)$/separate'
+/tmp/scan -test.run '^$' -test.benchmem -test.benchtime 230ms \
+  -test.bench 'Scan/Q[48]/^(128|768|1536|3072)$/^(Stream64MiB|Batch256|Stream16K)$/packed'
+/tmp/scan -test.run '^$' -test.benchmem -test.benchtime 240ms \
+  -test.bench 'Scan/Q[48]/^(384|768|1536|3072)$/^(Stream64MiB|Batch256)$/separate'
+/tmp/portable -test.run '^$' -test.benchmem -test.benchtime 210ms \
+  -test.bench 'Q[48]Sparsity/Zero(0|75)/(Encode|CosineBatch)|Scan/^(Q4|Q8|FP16)$/^768$/^(Decode|Encode)$'
+/tmp/portable -test.run '^$' -test.benchmem -test.benchtime 250ms \
+  -test.bench 'Q[48]Sparsity/Zero(0|50|75|100)/CosineBatch'
+```
+
 ## Comparison with v0.1.0
 
 [Full measurements](scan.csv) compare tag `v0.1.0` (`9f7bf01`) with the
@@ -175,7 +291,7 @@ and repeated 256 deterministic Gaussian rows. The paired check compared
 every score before timing. All scores matched exactly and both builds
 reported zero allocations. The shared host adds timing variability.
 
-AVX2 and AVX-512 prefetch the next nonadjacent row in 64-byte steps
+AVX2 and AVX-512 request the next nonadjacent row in L2 in 64-byte steps
 when a prepared cosine query spans at least four blocks. AVX-512 also
 unrolls four blocks at a time, keeping the original reduction order.
 The gain depends on how often the next row is already in cache.
@@ -498,8 +614,7 @@ The remaining Q rows use one gocc call. AVX2 and AVX-512 can reuse a
 bounded, aligned stack copy of the widened query. NEON reads the original
 query directly. Each block contributes its signed scale times a dot
 product and its squared scale times the code squares. AVX2 and NEON use
-integer squares. AVX-512 reuses widened lanes with a balanced Q4 sum
-and a chained Q8 FMA sum. This handles signed byte −128 exactly.
+integer squares. AVX-512 now reuses widened lanes for both Q4 and Q8 squares. This handles signed byte −128 exactly.
 
 On the EPYC, a hot 1,536-dimensional Q4 reduction measured 320 ns
 with direct signed squares, 372 ns scaling before accumulation and
@@ -546,12 +661,12 @@ loop. All calls allocated zero bytes.
 | Q4 portable | 3,516 | 2,544 | 2,901 |
 | Q8 portable | 3,045 | 2,015 | 2,771 |
 
-The wide Q4 kernel now uses two byte shuffles to look up exact squared
-codes and sums unsigned bytes in groups of eight. It preserves the
+This earlier Q4 kernel used two byte shuffles to look up exact squared
+codes and summed unsigned bytes in groups of eight. It preserved the
 float64 dot accumulation. One 25-sample run improved from 302 to 277 ns,
 but the longer run above showed only a small gain. Some runs were flat.
-The new kernel still spends about a third more time than cached scoring
-on this CPU. The wide Q8 norm still uses FMA. Portable Go computes
+That kernel spent about a third more time than cached scoring
+on this CPU. The wide Q8 norm uses FMA. Portable Go computes
 integer squares in a dedicated fused loop and retains the IEEE path
 for infinite scales.
 

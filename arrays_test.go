@@ -42,6 +42,9 @@ func TestConversions(t *testing.T) {
 	require.Zero(t, buf[len(buf)-1])
 	checkConversion(t, whole, New8, Float8.Float32)
 	checkConversion(t, src[:len(src)&^15], half, Float16.Float32)
+	for n := 1; n <= 95; n++ {
+		checkConversion(t, src[:n], half, Float16.Float32)
+	}
 }
 
 func checkConversion[T scalar](t *testing.T, src []float32, narrow func(float32) T, widen func(T) float32) {

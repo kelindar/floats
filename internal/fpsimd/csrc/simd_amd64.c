@@ -5,19 +5,29 @@
 #include <stdint.h>
 #include "expand.h"
 
-// All kernels operate on complete groups of eight. Go handles tails.
+// The half converters receive at least eight elements. If a partial
+// group remains, convert the last eight elements again. Both buffers
+// are disjoint and the final load and store stay inside the views.
 // gocc: Encode16(dst unsafe.Pointer, src unsafe.Pointer, n int)
 void Encode16(uint16_t *dst, const float *src, long n) {
     #pragma clang loop unroll_count(4)
-    for (long i=0; i<n; i+=8)
+    for (long i=0; i+8<=n; i+=8)
         _mm_storeu_si128((__m128i*)(dst+i), _mm256_cvtps_ph(_mm256_loadu_ps(src+i), 0));
+    if (n%8) {
+        long i=n-8;
+        _mm_storeu_si128((__m128i*)(dst+i), _mm256_cvtps_ph(_mm256_loadu_ps(src+i), 0));
+    }
 }
 
 // gocc: Decode16(dst unsafe.Pointer, src unsafe.Pointer, n int)
 void Decode16(float *dst, const uint16_t *src, long n) {
     #pragma clang loop unroll_count(4)
-    for (long i=0; i<n; i+=8)
+    for (long i=0; i+8<=n; i+=8)
         _mm256_storeu_ps(dst+i, _mm256_cvtph_ps(_mm_loadu_si128((const __m128i*)(src+i))));
+    if (n%8) {
+        long i=n-8;
+        _mm256_storeu_ps(dst+i, _mm256_cvtph_ps(_mm_loadu_si128((const __m128i*)(src+i))));
+    }
 }
 
 static inline __m256 scaled8(const uint8_t *src) {

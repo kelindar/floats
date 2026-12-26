@@ -41,7 +41,18 @@ func flatBatchNative(out, rows, query unsafe.Pointer, n, w int) {
 
 func searchWide(out, x, y unsafe.Pointer, blocks, w int, cosine bool) bool { return false }
 
-func encodeHalf(d, s unsafe.Pointer, n int)                           { fpsimd.Encode16(d, s, n) }
+func encodeHalf(d, s unsafe.Pointer, n int) int {
+	n &^= 7
+	fpsimd.Encode16(d, s, n)
+	return n
+}
+
+func decodeHalf(d, s unsafe.Pointer, n int) int {
+	n &^= 7
+	fpsimd.Decode16(d, s, n)
+	return n
+}
+
 func cosineHalf(dst []float32, rows []FP16, q []float32, inv float64) { cosineFlat(dst, rows, q, inv) }
 
 func encodeByte(d, s unsafe.Pointer, n int)   { fpsimd.Encode8(d, s, n) }

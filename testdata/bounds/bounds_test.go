@@ -122,3 +122,29 @@ func checkKernels[V interface {
 		}
 	}
 }
+
+// End both views at inaccessible pages to check the masked and overlapping
+// loads and stores in the half converters for every tail length.
+func TestGuardedHalfConversion(t *testing.T) {
+	raw, buf := guarded(t, 0), guarded(t, 0)
+	for _, b := range [][]byte{raw, buf} {
+		if err := unix.Mprotect(b, unix.PROT_READ|unix.PROT_WRITE); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for n := 1; n <= 129; n++ {
+		x := floats.NewFP16(n, raw[len(raw)-2*n:])
+		q := unsafe.Slice((*float32)(unsafe.Pointer(&buf[len(buf)-4*n])), n)
+		for i := range q {
+			q[i] = float32(i + 1)
+		}
+		x.Encode(q)
+		clear(q)
+		x.Decode(q)
+		for i, v := range q {
+			if v != float32(i+1) {
+				t.Fatalf("length %d at %d got %g", n, i, v)
+			}
+		}
+	}
+}

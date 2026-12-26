@@ -34,12 +34,18 @@ int main(void) {
     assert(codes[0]==0x38 && codes[32]==0xb8);
     Encode4Wide(codes,src,64);
     assert(codes[0]==2 && codes[16]==10);
+    halves[33]=42;
+    Encode16Wide(halves,src,33);
+    assert(halves[32]==0xbc00 && halves[33]==42);
     Encode16Wide(halves,src,64);
     const uint8_t *h=(const uint8_t*)halves;
     const halfRow views[]={{h,32,32},{h+64,32,32},{h,32,32}};
     assert(CosineBatch16(result,views,src,3,2));
     assert(result[0]==1 && result[1]==-1);
     assert(CosineBatch16(result,views,src,1,0.5) && result[0]==0.5);
+    const halfRow partial={h,33,33};
+    assert(CosineBatch16(result,&partial,src,1,1/__builtin_sqrt(2.0)));
+    assert(result[0]==1);
     src[0]=0x1p31f;
     assert(!CosineBatch16(result,views,src,1,1));
     double norm[3];

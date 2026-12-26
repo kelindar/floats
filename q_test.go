@@ -84,6 +84,28 @@ func checkGGMLValue(t *testing.T, w, i int, want, got float32) {
 	}
 }
 
+// Fix the Q8 scale at one, then compare both encoders with roundf on
+// either side of every halfway case, including the predecessor of 0.5.
+func TestQ8Rounding(t *testing.T) {
+	var input [32]float32
+	input[0] = 127
+	var raw [34]byte
+	x := NewQ8(32)
+	for k := -127; k < 127; k++ {
+		tie := float32(k) + .5
+		input[1] = math.Nextafter32(tie, -128)
+		input[2] = tie
+		input[3] = math.Nextafter32(tie, 128)
+		x.Encode(input[:])
+		ggml.Encode(raw[:], input[:], 8)
+		for i := 1; i <= 3; i++ {
+			want := int8(math.Round(float64(input[i])))
+			require.Equal(t, want, int8(raw[2+i]))
+			require.Equal(t, want, int8(x.Bytes()[2+i]))
+		}
+	}
+}
+
 func TestQParity(t *testing.T) {
 	r := rand.New(rand.NewPCG(61, 23))
 	for _, w := range []int{4, 8} {

@@ -139,13 +139,6 @@ INLINE wide query(const float *p) {
 
 #ifdef __AVX512F__
 // Load only the bytes needed for one vector of doubles.
-INLINE parts packed8(const uint8_t *x) {
-    typedef uint8_t bytes8 __attribute__((ext_vector_type(8)));
-    bytes8 a;
-    __builtin_memcpy(&a,x,8);
-    return __builtin_convertvector(a,parts);
-}
-
 INLINE wide signed8(const uint8_t *x) {
     typedef int8_t bytes8 __attribute__((ext_vector_type(8)));
     bytes8 a;
@@ -161,37 +154,23 @@ INLINE wide addBlock(wide sum,const uint8_t *x,int w,wide p,wide r,wide s,wide t
     double d=scale(x);
     wide a,b,c,e;
 #ifdef __AVX512F__
-    if (w==4 && xx) {
-        // Each nibble indexes (code-8)^2. Two squares fit in one
-        // unsigned byte, including the pair (-8,-8).
-        __m128i lut=_mm_setr_epi8(64,49,36,25,16,9,4,1,0,1,4,9,16,25,36,49);
-        packed u;
-        __builtin_memcpy(&u,x+2,16);
-        packed lo=u&15,hi=u>>4;
-        __m128i squares=_mm_add_epi8(_mm_shuffle_epi8(lut,(__m128i)lo),
-                                     _mm_shuffle_epi8(lut,(__m128i)hi));
-        __m128i sums=_mm_sad_epu8(squares,_mm_setzero_si128());
-        *xx+=_mm512_cvtepi32_pd(_mm256_zextsi128_si256(sums))*(d*d);
-        // Clang shares the nibble extraction with the lookup above.
-        codes k=unpack(x,4);
-        a=__builtin_convertvector(k.lo.lo,wide);
-        b=__builtin_convertvector(k.lo.hi,wide);
-        c=__builtin_convertvector(k.hi.lo,wide);
-        e=__builtin_convertvector(k.hi.hi,wide);
-    } else if (w==4) {
-        // Dot alone can widen directly without cross-lane shuffles.
-        parts u=packed8(x+2),v=packed8(x+10);
-        a=__builtin_convertvector((u&15)-8,wide);
-        b=__builtin_convertvector((v&15)-8,wide);
-        c=__builtin_convertvector((u>>4)-8,wide);
-        e=__builtin_convertvector((v>>4)-8,wide);
+    if (w==4) {
+        // The two-source permute indexes 16 codes with just the low
+        // nibble. Shift once to access GGML's second half in order.
+        const wide neg={-8,-7,-6,-5,-4,-3,-2,-1},pos={0,1,2,3,4,5,6,7};
+        __m512i u=_mm512_cvtepu8_epi64(_mm_loadu_si64(x+2));
+        __m512i v=_mm512_cvtepu8_epi64(_mm_loadu_si64(x+10));
+        a=_mm512_permutex2var_pd(neg,u,pos);
+        b=_mm512_permutex2var_pd(neg,v,pos);
+        c=_mm512_permutex2var_pd(neg,_mm512_srli_epi64(u,4),pos);
+        e=_mm512_permutex2var_pd(neg,_mm512_srli_epi64(v,4),pos);
     } else {
         a=signed8(x+2);
         b=signed8(x+10);
         c=signed8(x+18);
         e=signed8(x+26);
-        if (xx) *xx+=(a*a+(b*b+(c*c+e*e)))*(d*d);
     }
+    if (xx) *xx+=(a*a+(b*b+(c*c+e*e)))*(d*d);
 #else
     codes k=unpack(x,w);
     a=__builtin_convertvector(k.lo.lo,wide);
@@ -263,11 +242,12 @@ INLINE long batch(float *out,const row *rows,const float *q,long n,long count,in
             acc xx=0;
             if (n>=4) {
                 // Hardware streams adjacent rows. For scattered storage,
-                // request the next row while scoring this one.
+                // request the next row in L2 to keep more of the widened
+                // query resident in L1 while scoring this row.
                 long bytes=n*(4*w+2);
                 if (i+1<count && rows[i+1].data!=x+bytes) {
                     for (long offset=0;offset<bytes;offset+=64)
-                        __builtin_prefetch(rows[i+1].data+offset);
+                        __builtin_prefetch(rows[i+1].data+offset,0,2);
                 }
             }
             // Probe both ends to detect leading or trailing zero blocks.

@@ -20,7 +20,7 @@ func encodeVector[T scalar](dst []T, src []float32) int {
 	if width[T]() == 8 {
 		encodeByte(d, s, n)
 	} else {
-		encodeHalf(d, s, n)
+		return encodeHalf(d, s, len(src))
 	}
 	return n
 }
@@ -34,7 +34,7 @@ func decodeVector[T scalar](dst []float32, src []T) int {
 	if width[T]() == 8 {
 		fpsimd.Decode8(d, s, n)
 	} else {
-		fpsimd.Decode16(d, s, n)
+		return decodeHalf(d, s, len(src))
 	}
 	return n
 }
