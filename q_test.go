@@ -372,3 +372,26 @@ func checkQHalf[V Vector](t *testing.T, src FP16, newQ func(int, ...[]byte) V, s
 	}
 	require.Zero(t, testing.AllocsPerRun(10, func() { Convert(got, x); Convert(x, src) }))
 }
+
+func TestQBatchValidation(t *testing.T) {
+	checkQBatchValidation(t, NewQ4)
+	checkQBatchValidation(t, NewQ8)
+}
+
+func checkQBatchValidation[V Vector](t *testing.T, newVector func(int, ...[]byte) V) {
+	rows := make([]V, 33)
+	dst := make([]float32, len(rows))
+	for i := range rows {
+		rows[i] = newVector(32)
+		dst[i] = float32(i + 1)
+	}
+	before := append([]float32(nil), dst...)
+	for _, n := range []int{0, 31, 33, 64} {
+		assert.Panics(t, func() { DotBatch(dst, rows, make([]float32, n)) })
+		require.Equal(t, before, dst)
+	}
+	rows[len(rows)-1] = newVector(64)
+	assert.Panics(t, func() { DotBatch(dst, rows, make([]float32, 32)) })
+	assert.Panics(t, func() { CosineBatch(dst, rows, make([]float32, 32)) })
+	require.Equal(t, before, dst)
+}

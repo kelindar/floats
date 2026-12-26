@@ -19,17 +19,37 @@ type Vector interface {
 // before writing. dst must have room for all rows and must not overlap
 // query or row storage. No buffers are retained.
 func DotBatch[V Vector](dst []float32, rows []V, query []float32) {
-	if len(dst) < len(rows) {
-		panic("floats: short destination")
-	}
-	for _, row := range rows {
-		if row.Len() != len(query) {
-			panic("floats: unequal lengths")
-		}
-	}
+	checkBatch(dst, rows, query)
 	start := batchVector(dst, rows, query)
 	for i := start; i < len(rows); i++ {
 		dst[i] = rows[i].Dot32(query)
+	}
+}
+
+func checkBatch[V Vector](dst []float32, rows []V, query []float32) {
+	if len(dst) < len(rows) {
+		panic("floats: short destination")
+	}
+	// Validate block storage directly, avoiding a generic method call per row.
+	switch r := any(rows).(type) {
+	case []Q4:
+		checkQRows(r, len(query), 4)
+	case []Q8:
+		checkQRows(r, len(query), 8)
+	default:
+		for _, row := range rows {
+			if row.Len() != len(query) {
+				panic("floats: unequal lengths")
+			}
+		}
+	}
+}
+
+func checkQRows[V Q4 | Q8](rows []V, n, w int) {
+	for i := range rows {
+		if qBlocks(rows[i]).blocks(w)*QBlockSize != n {
+			panic("floats: unequal lengths")
+		}
 	}
 }
 

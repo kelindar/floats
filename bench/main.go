@@ -184,7 +184,7 @@ func measure[V vector[V]](b *bench.B, name string, newVector func(int, ...[]byte
 			out[i] += .125 * v
 		}
 	})
-	if strings.HasPrefix("DotBatch/"+name, *prefix) {
+	if strings.HasPrefix("DotBatch/"+name, *prefix) || strings.HasPrefix("CosineBatch/"+name, *prefix) {
 		// Separate row storage and one query, with a bounded working set.
 		rows := make([]V, max(1, min(64, (1<<22)/size)))
 		scores := make([]float32, len(rows))
@@ -195,6 +195,11 @@ func measure[V vector[V]](b *bench.B, name string, newVector func(int, ...[]byte
 		b.Run("DotBatch/"+name, func(int) { floats.DotBatch(scores, rows, q) }, func(int) {
 			for i, row := range rows {
 				scores[i] = row.Dot32(q)
+			}
+		})
+		b.Run("CosineBatch/"+name, func(int) { floats.CosineBatch(scores, rows, q) }, func(int) {
+			for i, row := range rows {
+				scores[i] = row.Cosine32(q)
 			}
 		})
 	}

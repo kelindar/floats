@@ -17,18 +17,16 @@ const (
 	qDistance
 )
 
-func (x qBlocks) reduce(y []byte, q []float32, w, op int) (float64, float64, float64) {
+func (x qBlocks) checkReduction(y []byte, q []float32, w, op int) int {
+	n := x.blocks(w)
 	if op <= qCosine32 {
-		if len(q) != len(x.data)/(2+w*4)*32 {
+		if len(q) != n*QBlockSize {
 			panic("floats: unequal lengths")
 		}
 	} else if op != qNorm && len(y) != len(x.data) {
 		panic("floats: unequal lengths")
 	}
-	if len(x.data) == 0 {
-		return 0, 0, 0
-	}
-	return qReduceVector(x.data, y, q, w, op)
+	return n
 }
 
 // Binary16 times an eight-bit integer is exactly representable in
@@ -133,7 +131,7 @@ func (x qBlocks) norm(w int) float64 {
 }
 
 func (x qBlocks) normalize(dst []float32, w int) {
-	n := len(x.data) / (2 + 4*w) * 32
+	n := x.blocks(w) * QBlockSize
 	if len(dst) < n {
 		panic("floats: short destination")
 	}
@@ -217,7 +215,7 @@ func (x qBlocks) extremaGo(w int) (float32, float32) {
 }
 
 func (x qBlocks) axpy(dst []float32, alpha float32, w int) {
-	if len(dst) != len(x.data)/(2+w*4)*32 {
+	if len(dst) != x.blocks(w)*QBlockSize {
 		panic("floats: unequal lengths")
 	}
 	x.axpyInto(dst, alpha, w)

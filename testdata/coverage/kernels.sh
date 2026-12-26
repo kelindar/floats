@@ -23,7 +23,7 @@ for unit in "${units[@]}"; do
     if [[ "$unit" == DOT || "$unit" == *_WIDE ]]; then
         opts=("${dot[@]}")
     fi
-    if [[ "$unit" == Q* ]]; then opts+=(-ffp-contract=off -Wno-psabi); fi
+    if [[ "$unit" == Q* ]]; then opts+=(-fno-math-errno -ffp-contract=off -Wno-psabi); fi
     "$cc" "$@" "${opts[@]}" -O1 -fprofile-instr-generate -fcoverage-mapping -fcoverage-mcdc \
         -D"$unit" -UNDEBUG "testdata/coverage/$src.c" -o "$tmp/$unit"
     LLVM_PROFILE_FILE="$tmp/$unit.raw" ${RUNNER:+"$RUNNER"} "$tmp/$unit"

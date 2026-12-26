@@ -18,7 +18,7 @@ func (x qBlocks) scale(factor float32, w int) {
 		return
 	}
 	stride := 2 + 4*w
-	qScaleSIMD(unsafe.Pointer(unsafe.SliceData(x.data)), len(x.data)/stride, stride, factor)
+	qScaleSIMD(unsafe.Pointer(unsafe.SliceData(x.data)), x.blocks(w), stride, factor)
 }
 
 func (x qBlocks) axpyInto(dst []float32, alpha float32, w int) {
@@ -39,7 +39,7 @@ func (x qBlocks) normalizeInto(dst []float32, inv float64, w int) {
 
 func (x qBlocks) sum(w int) float32 {
 	if vector {
-		v := qSumSIMD(unsafe.Pointer(unsafe.SliceData(x.data)), len(x.data)/(2+4*w), w)
+		v := qSumSIMD(unsafe.Pointer(unsafe.SliceData(x.data)), x.blocks(w), w)
 		// A NaN asks for elementwise accumulation of an exceptional block.
 		if !math.IsNaN(v) {
 			return float32(v)
@@ -50,7 +50,7 @@ func (x qBlocks) sum(w int) float32 {
 
 func (x qBlocks) extrema(w int) (float32, float32) {
 	var out [2]float32
-	if vector && qExtremaSIMD(unsafe.Pointer(&out), unsafe.Pointer(&x.data[0]), len(x.data)/(2+4*w), w) != 0 {
+	if vector && qExtremaSIMD(unsafe.Pointer(&out), unsafe.Pointer(&x.data[0]), x.blocks(w), w) != 0 {
 		return out[0], out[1]
 	}
 	return x.extremaGo(w)

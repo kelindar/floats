@@ -349,6 +349,10 @@ func topRows[V interface {
 		}
 		winners = topTen(scores)
 	})
+	b.Run("CosineBatchTop10/"+name, func(int) {
+		floats.CosineBatch(scores, rows, q)
+		winners = topTen(scores)
+	})
 	b.Run("CosineTop10/"+name, func(int) {
 		for i, row := range rows {
 			scores[i] = row.Cosine32(q)
@@ -378,7 +382,54 @@ func topTen(scores []float32) (ids [10]int) {
 	return ids
 }
 
+// Compare both scoring APIs against the same exhaustive, uncompressed ranking.
+func compare(x, q []float32, n int) {
+	_, top := truth(x, q, n)
+	fmt.Println("format,dims,rows,queries,cosine32_recall10,batch_recall10,changed_top10,max_score_delta")
+	compareRows("FP16", x, q, n, top, floats.NewFP16, floats.SizeFP16(n))
+	compareRows("Q4", x, q, n, top, floats.NewQ4, floats.SizeQ4(n))
+	compareRows("Q8", x, q, n, top, floats.NewQ8, floats.SizeQ8(n))
+}
+
+func compareRows[V floats.Vector](name string, x, q []float32, n int, top []int, newV func(int, ...[]byte) V, size int) {
+	count, queries := len(x)/n, len(q)/n
+	raw := make([]byte, count*size+1)[1:]
+	rows := make([]V, count)
+	for i := range rows {
+		rows[i] = newV(n, raw[i*size:])
+		rows[i].Encode(x[i*n:][:n])
+	}
+	a, b := make([]float32, count), make([]float32, count)
+	var before, after, changed int
+	var delta float64
+	for j := range queries {
+		query := q[j*n:][:n]
+		floats.CosineBatch(b, rows, query)
+		for i, row := range rows {
+			a[i] = row.Cosine32(query)
+			if math.IsNaN(float64(a[i])) && math.IsNaN(float64(b[i])) {
+				continue
+			}
+			delta = max(delta, math.Abs(float64(a[i])-float64(b[i])))
+		}
+		one, many := topTen(a), topTen(b)
+		if one != many {
+			changed++
+		}
+		for _, id := range top[j*100:][:10] {
+			if slices.Contains(one[:], id) {
+				before++
+			}
+			if slices.Contains(many[:], id) {
+				after++
+			}
+		}
+	}
+	fmt.Printf("%s,%d,%d,%d,%.6f,%.6f,%d,%.9g\n", name, n, count, queries, float64(before)/float64(10*queries), float64(after)/float64(10*queries), changed, delta)
+}
+
 func main() {
+	compareBatch := flag.Bool("compare", false, "compare batch and individual cosine recall on -input or the large Gaussian dataset")
 	top := flag.Bool("scan", false, "time top-ten scans for the first held-out query in -input")
 	large := flag.Bool("large", false, "32768 rows, 256 queries, normalized 1536-dimensional Gaussian vectors")
 	input := flag.String("input", "", "file of row-major little-endian float32 values")
@@ -388,7 +439,7 @@ func main() {
 	if *top && *input == "" {
 		log.Fatal("-scan requires -input")
 	}
-	if !*top {
+	if !*top && !*compareBatch {
 		fmt.Println("dataset,dimensions,rows,queries,bytes_per_row,format,mse,relative_l2,cosine_loss,saturation,underflow,zero_rows,cosine_mae,recall_1,recall_10,recall_100,max_abs_error")
 	}
 	if *input != "" {
@@ -401,11 +452,19 @@ func main() {
 			log.Fatal(err)
 		}
 		n := len(q) / *queries
+		if *compareBatch {
+			compare(x, q, n)
+			return
+		}
 		if *top {
 			scan(x, q[:n])
 			return
 		}
 		measure("external", n, x, q)
+		return
+	}
+	if *compareBatch {
+		compare(dataset("gaussian", 1536, 32768, 42), dataset("gaussian", 1536, 256, 43), 1536)
 		return
 	}
 	if *large {

@@ -1,0 +1,127 @@
+package floats
+
+import (
+	"encoding/binary"
+	"math"
+	"math/rand/v2"
+	"slices"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestCosineBatch(t *testing.T) {
+	checkCosineBatch(t, NewFP4, SizeFP4, 1)
+	checkCosineBatch(t, NewFP8, SizeFP8, 1)
+	checkCosineBatch(t, NewFP16, SizeFP16, 1)
+	checkCosineBatch(t, NewQ4, SizeQ4, 32)
+	checkCosineBatch(t, NewQ8, SizeQ8, 32)
+}
+
+func checkCosineBatch[V Vector](t *testing.T, newV func(int, ...[]byte) V, size func(int) int, step int) {
+	r := rand.New(rand.NewPCG(733, 541))
+	var rows []V
+	CosineBatch(nil, rows, []float32{1})
+	check := func(got, want float32) {
+		t.Helper()
+		if math.IsNaN(float64(want)) {
+			require.True(t, math.IsNaN(float64(got)))
+			return
+		}
+		if !(got >= -1 && got <= 1) || math.Abs(float64(got-want)) > 2e-6 {
+			t.Fatalf("%T: got %g, want %g", rows, got, want)
+		}
+	}
+	for _, n := range []int{0, step, 32, 64, 96, 128, 256, 384, 512, 768, 1024, 1536, 2048, 3072, 3104, 33 * step} {
+		q := make([]float32, n+1)[1:]
+		for j := range q {
+			q[j] = float32(r.NormFloat64())
+		}
+		rows = make([]V, 35)
+		src := make([]float32, n)
+		saved := make([][]byte, len(rows))
+		for i := range rows {
+			raw := make([]byte, size(n)+9)[1+i%7:]
+			x := newV(n, raw)
+			for j, v := range q {
+				switch i {
+				case 0:
+					src[j] = 0
+				case 1:
+					src[j] = v
+				case 2:
+					src[j] = -v
+				case 3:
+					src[j] = math.Nextafter32(v, 0)
+				default:
+					src[j] = float32(r.NormFloat64())
+				}
+			}
+			x.Encode(src)
+			if step == 32 && n > 0 && i == 4 {
+				binary.LittleEndian.PutUint16(raw, 0xc000)
+				raw[2] = 128
+			}
+			rows[i] = x
+			saved[i] = slices.Clone(x.Bytes())
+		}
+		orig := slices.Clone(q)
+		dst := make([]float32, len(rows)+2)[1:]
+		for _, count := range []int{1, 2, 3, 4, 7, 8, 15, 16, 31, 32, 35} {
+			dst[count] = 123
+			CosineBatch(dst, rows[:count], q)
+			require.Equal(t, float32(123), dst[count])
+			for i, x := range rows[:count] {
+				check(dst[i], x.Cosine32(q))
+			}
+		}
+		for i, x := range rows {
+			var xy, xx, yy float64
+			for j, v := range q {
+				a, b := float64(x.At(j)), float64(v)
+				xy += a * b
+				xx += a * a
+				yy += b * b
+			}
+			check(dst[i], float32(xy/math.Sqrt(xx*yy)))
+			d, s := x.DotNorm32(q)
+			check(dst[i], float32(float64(d)/math.Sqrt(float64(s)*yy)))
+			require.Equal(t, saved[i], x.Bytes())
+		}
+		require.Equal(t, orig, q)
+		if n == 384 {
+			require.Zero(t, testing.AllocsPerRun(10, func() { CosineBatch(dst, rows, q) }))
+		}
+	}
+	dst := []float32{7, 8, 9}
+	q := make([]float32, 32)
+	require.Panics(t, func() { CosineBatch(dst[:1], []V{newV(32), newV(32)}, q) })
+	require.Panics(t, func() { CosineBatch(dst, []V{newV(32), newV(0)}, q) })
+	require.Equal(t, []float32{7, 8, 9}, dst)
+	rows = make([]V, 33)
+	for i := range rows {
+		rows[i] = newV(32)
+		q[0] = 1
+		rows[i].Encode(q)
+	}
+	dst = make([]float32, len(rows))
+	for _, v := range []float32{0, math.SmallestNonzeroFloat32, -math.MaxFloat32, 1, -1, float32(math.Inf(1)), float32(math.NaN())} {
+		q[0] = v
+		CosineBatch(dst, rows, q)
+		for i, x := range rows {
+			check(dst[i], x.Cosine32(q))
+		}
+	}
+	q[0] = float32(math.NaN())
+	rows[1].Encode(q)
+	if step == QBlockSize {
+		for i, bits := range []uint16{0x7c00, 0xfc00, 0x7e00, 1, 0xfbff} {
+			binary.LittleEndian.PutUint16(rows[i+2].Bytes(), bits)
+		}
+	}
+	q[0] = 1
+	CosineBatch(dst, rows, q)
+	for i, x := range rows {
+		check(dst[i], x.Cosine32(q))
+	}
+}

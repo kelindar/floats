@@ -12,6 +12,7 @@ go run .                                 # save a local baseline in bench.gob
 go run . -bench Borrow -size 768 -n      # construct views over preallocated bytes
 go run . -bench Dot32                    # compare and update matching rows
 go run . -bench Dot -size 768 -n         # Dot and Dot32 at embedding length 768
+go run . -bench CosineBatch -n           # compare with per-row Cosine32
 go run . -bench DotBatch -n              # score up to 64 rows per call
 go run . -bench Axpy -n                  # accumulate into float32
 go run . -bench Equal -n                 # compare distinct rows with equal values
@@ -36,7 +37,8 @@ of 10 ms. The `vs prev` column compares with saved data. The `vs ref` column
 compares FP16 conversions with x448/float16 and `All` with `At`. For `Axpy`, the
 reference decodes into reusable scratch and then updates the destination.
 `Convert` uses separate Decode and Encode calls as its reference. `DotBatch`
-uses a loop of SIMD Dot32 calls. `Equal` compares against an elementwise
+uses a loop of SIMD Dot32 calls. `CosineBatch` uses a loop of Cosine32 calls.
+See [search](search/README.md) for cached norm comparisons and batch sizes. `Equal` compares against an elementwise
 loop using `At`. A verdict of `uncertain` means the measurements do not
 establish a difference or
 equivalence. Scalar cases use 65,536 inputs. Vector length defaults to

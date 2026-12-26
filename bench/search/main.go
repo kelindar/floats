@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"math/rand/v2"
 	"os"
 	"slices"
@@ -26,6 +27,9 @@ type vector[V any] interface {
 }
 
 var (
+	batches      = flag.Bool("batches", false, "measure Q cosine across dimensions and batch sizes instead of the standard suite")
+	scattered    = flag.Bool("scattered", false, "use separate borrowed buffers in the batch matrix")
+	alternate    = flag.Bool("alternate", false, "alternate two queries between cosine calls")
 	samples      = flag.Int("samples", 7, "samples per hot operation")
 	scans        = flag.Int("scans", 3, "samples per sequential scan")
 	mib          = flag.Int("mib", 64, "minimum encoded MiB per sequential scan")
@@ -55,6 +59,9 @@ func main() {
 	defer out.Close()
 	fmt.Fprintln(out, "case,rows,stored_bytes_per_vector,traffic_bytes_per_vector,ns_per_vector,vectors_per_second,GB_per_second,allocs_per_op,p95_ns_per_vector")
 	for _, scan := range []bool{false, true} {
+		if scan && *batches {
+			break
+		}
 		count := *samples
 		if scan {
 			count = *scans
@@ -62,6 +69,10 @@ func main() {
 		file := dir + "/results.gob"
 		var cases []measurement
 		bench.Run(func(b *bench.B) {
+			if *batches {
+				cases = matrix(b)
+				return
+			}
 			for _, n := range []int{384, 768, 1536, 3072} {
 				add := func(m []measurement) { cases = append(cases, m...) }
 
@@ -158,6 +169,102 @@ func run[V vector[V]](b *bench.B, scan bool, n int, name string, newVector func(
 		}
 		sink = sum
 	})
+	cases = append(cases, cosineCases(b, rows, q, fmt.Sprintf("%s/%d", name, n), size)...)
+	return cases
+}
+
+func matrix(b *bench.B) []measurement {
+	var cases []measurement
+	for _, n := range []int{32, 64, 128, 256, 384, 512, 768, 1024, 1536, 2048, 3072} {
+		for _, count := range []int{1, 4, 8, 16, 32, 64, 128, 256, 1024, 4096} {
+			cases = append(cases, borrowed(b, n, count, "Q4", floats.NewQ4, floats.SizeQ4(n))...)
+			cases = append(cases, borrowed(b, n, count, "Q8", floats.NewQ8, floats.SizeQ8(n))...)
+		}
+	}
+	return cases
+}
+
+func borrowed[V vector[V]](b *bench.B, n, count int, name string, newV func(int, ...[]byte) V, size int) []measurement {
+	r := rand.New(rand.NewPCG(11, 12))
+	q := make([]float32, n)
+	for i := range q {
+		q[i] = float32(r.NormFloat64())
+	}
+	rows := make([]V, count)
+	var raw []byte
+	if !*scattered {
+		raw = make([]byte, size*count+1)[1:]
+	}
+	src := make([]float32, n)
+	for i := range rows {
+		if *scattered {
+			raw = make([]byte, size+7)[1+i%7:]
+		}
+		rows[i] = newV(n, raw)
+		raw = raw[size:]
+		for j := range src {
+			src[j] = float32(r.NormFloat64())
+		}
+		rows[i].Encode(src)
+	}
+	if *scattered {
+		r.Shuffle(count, func(i, j int) { rows[i], rows[j] = rows[j], rows[i] })
+	}
+	return cosineCases(b, rows, q, fmt.Sprintf("%s/%d/%d", name, n, count), size)
+}
+
+// The cached comparison gets both inverse norms for free. Its extra
+// four-byte read per row is included in effective storage bandwidth.
+func cosineCases[V vector[V]](b *bench.B, rows []V, q []float32, key string, size int) []measurement {
+	inv := make([]float32, len(rows))
+	for i, x := range rows {
+		inv[i] = 1 / x.Norm()
+	}
+	scores := make([]float32, len(rows))
+	queries := [2][]float32{q, q}
+	if *alternate {
+		queries[1] = make([]float32, len(q))
+		for i, v := range q {
+			queries[1][len(q)-1-i] = v
+		}
+	}
+	var norm float64
+	for _, v := range q {
+		norm += float64(v) * float64(v)
+	}
+	iq := float32(1 / math.Sqrt(norm))
+	var cases []measurement
+	run := func(name string, traffic int, f func([]float32)) {
+		op := name + "/" + key
+		cases = append(cases, measurement{op, len(rows), size, traffic})
+		k := 0
+		repeats := max(1, 128/len(rows))
+		b.RunN(op, func(int) int {
+			for range repeats {
+				f(queries[k&1])
+				k++
+			}
+			return repeats
+		})
+	}
+	run("RowCosine", size, func(query []float32) {
+		for i, x := range rows {
+			scores[i] = x.Cosine32(query)
+		}
+	})
+	run("FusedCosine", size, func(query []float32) {
+		for i, x := range rows {
+			dot, xx := x.DotNorm32(query)
+			scores[i] = dot * iq / float32(math.Sqrt(float64(xx)))
+		}
+	})
+	run("CachedCosine", size+4, func(query []float32) {
+		floats.DotBatch(scores, rows, query)
+		for i := range scores {
+			scores[i] *= inv[i] * iq
+		}
+	})
+	run("CosineBatch", size, func(query []float32) { floats.CosineBatch(scores, rows, query) })
 	return cases
 }
 

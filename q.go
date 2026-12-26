@@ -21,6 +21,14 @@ type Q4 qBlocks
 // little-endian binary16 scale followed by 32 signed bytes.
 type Q8 qBlocks
 
+// Constant divisors let the compiler count complete blocks without DIV.
+func (x qBlocks) blocks(w int) int {
+	if w == 4 {
+		return len(x.data) / 18
+	}
+	return len(x.data) / 34
+}
+
 func qSize(n, stride int) int {
 	if n < 0 || n%QBlockSize != 0 || n/QBlockSize > math.MaxInt/stride {
 		panic("floats: invalid block vector length")
@@ -83,7 +91,7 @@ func (x qBlocks) all(w int) iter.Seq2[int, float32] {
 }
 
 func (x qBlocks) encode(src []float32, w int) {
-	if len(src) != len(x.data)/(2+4*w)*32 {
+	if len(src) != x.blocks(w)*QBlockSize {
 		panic("floats: unequal lengths")
 	}
 	if len(src) > 0 && !qEncodeVector(x.data, src, w) {
@@ -92,7 +100,7 @@ func (x qBlocks) encode(src []float32, w int) {
 }
 
 func (x qBlocks) decode(dst []float32, w int) {
-	n := len(x.data) / (2 + 4*w) * 32
+	n := x.blocks(w) * QBlockSize
 	if len(dst) < n {
 		panic("floats: short destination")
 	}
@@ -176,7 +184,7 @@ func SizeQ4(n int) int { return qSize(n, 18) }
 func NewQ4(n int, src ...[]byte) Q4 { return Q4{storage(SizeQ4(n), src)} }
 
 // Len returns the number of elements.
-func (x Q4) Len() int { return len(x.data) / 18 * QBlockSize }
+func (x Q4) Len() int { return qBlocks(x).blocks(4) * QBlockSize }
 
 // Bytes borrows the complete GGML blocks, including scales. Writes change x.
 func (x Q4) Bytes() []byte { return x.data }
@@ -277,7 +285,7 @@ func SizeQ8(n int) int { return qSize(n, 34) }
 func NewQ8(n int, src ...[]byte) Q8 { return Q8{storage(SizeQ8(n), src)} }
 
 // Len returns the number of elements.
-func (x Q8) Len() int { return len(x.data) / 34 * QBlockSize }
+func (x Q8) Len() int { return qBlocks(x).blocks(8) * QBlockSize }
 
 // Bytes borrows the complete GGML blocks, including scales. Writes change x.
 func (x Q8) Bytes() []byte { return x.data }

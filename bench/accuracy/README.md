@@ -98,3 +98,29 @@ FP4 rounds every food review embedding to zero, leaving only ID-based
 tie breaking. FP16 preserves the integer pixel values exactly. At 1,536
 dimensions on the Gaussian sweep, Q4 and Q8 had relative L2 errors of
 8.58% and 0.535%, with Recall@10 of 88.91% and 98.91%.
+
+## Batch ranking parity
+
+Run from `bench` with the same files as above. The comparison borrows
+rows from unaligned storage, scores every query with both `Cosine32`
+and `CosineBatch`, then compares the ordered top ten and Recall@10
+against the original float32 data.
+
+```sh
+go run ./accuracy -compare -input "$work/glove.f32" -dims 100 -queries 128
+go run ./accuracy -compare -input "$work/food.f32" -dims 1536 -queries 100
+go run ./accuracy -compare -input "$work/fashion.f32" -dims 784 -queries 128
+go run ./accuracy -compare
+```
+
+| Dataset | Rows × padded dimensions | Queries | Q4 Recall@10 | Q8 Recall@10 |
+| --- | ---: | ---: | ---: | ---: |
+| GloVe | 60,000 × 128 | 128 | 91.17% | 99.38% |
+| Food reviews | 667 × 1,536 | 100 | 97.00% | 99.80% |
+| Fashion-MNIST | 60,000 × 800 | 128 | 93.59% | 99.53% |
+| Normalized Gaussian | 32,768 × 1,536 | 256 | 85.70% | 99.18% |
+
+On the AVX-512 test host, both APIs produced identical Q4, Q8
+and FP16 scores on these inputs. None of the three formats
+changed a top-ten ordering. These results depend on the split,
+deduplication and seeds above.

@@ -10,15 +10,12 @@ func qEncodeNative(dst, x unsafe.Pointer, n, w int) {
 func qDecodeNative(dst, x unsafe.Pointer, n, w int) {
 	qDecodeSIMD(dst, x, n, w)
 }
-func qReduceNative(out, x, y unsafe.Pointer, n, w, op int) {
-	if op >= qDot && dotProd {
-		qReduceProd(out, x, y, n, w, op)
-		return
-	}
-	qReduceSIMD(out, x, y, n, w, op)
-}
-func qBatchNative(dst, rows, q unsafe.Pointer, n, count, w int) int {
-	return qBatchSIMD(dst, rows, q, count, w, nil)
+
+func qUseProd(op int) bool                               { return op >= qDot && dotProd }
+func qReduceFast(out, x, y unsafe.Pointer, n, w, op int) { qReduceProd(out, x, y, n, w, op) }
+
+func qBatchNative(dst, rows, q unsafe.Pointer, n, count, w int, inv float64) int {
+	return qBatchSIMD(dst, rows, q, count, w, nil, inv)
 }
 
 func qConvertNative(dst, x unsafe.Pointer, n, dw, sw int) {

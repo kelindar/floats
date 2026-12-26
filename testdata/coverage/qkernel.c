@@ -25,10 +25,20 @@ int main(void) {
         qDecodeSIMD(dst,x,3,w);
         assert(dst[0]==0 && dst[80]==0);
         assert(dst[32]<-0.99f && dst[48]>0.86f);
-        assert(qBatchSIMD(scores,rows,src,2,w,scratch));
-        assert(qBatchSIMD(scores,rows,src,2,w,0));
-        assert(qBatchSIMD(scores,rows,src,1,w,0));
+        assert(qBatchSIMD(scores,rows,src,2,w,scratch,0));
+        assert(qBatchSIMD(scores,rows,src,2,w,0,0));
+        assert(qBatchSIMD(scores,rows,src,1,w,0,0));
         assert(scores[0]==scores[1] && scores[0]>1.86f);
+        float cosines[2];
+        assert(qBatchSIMD(cosines,rows,src,2,w,scratch,0.5));
+        assert(qBatchSIMD(cosines,rows,src,1,w,0,0.5));
+        assert(cosines[0]==cosines[1] && cosines[0]>0.6);
+        assert(qBatchSIMD(cosines,rows,src,2,w,0,2));
+        src[32]=1;
+        src[48]=-1;
+        assert(qBatchSIMD(cosines,rows,src,2,w,scratch,2));
+        src[32]=-1;
+        src[48]=1;
         for (int op=0;op<=6;op++) {
             double result[3]={0};
             qReduceSIMD(result,x,op<3?(const void *)src:x,3,w,op);
@@ -59,8 +69,8 @@ int main(void) {
         x[1]=0x7c;
         assert(!qExtremaSIMD(dst,x,3,w));
         assert(isnan(qSumSIMD(x,3,w)));
-        assert(!qBatchSIMD(scores,rows,src,2,w,scratch));
-        assert(!qBatchSIMD(scores,rows,src,2,w,0));
-        assert(!qBatchSIMD(scores,rows,src,1,w,0));
+        assert(!qBatchSIMD(scores,rows,src,2,w,scratch,0));
+        assert(!qBatchSIMD(scores,rows,src,2,w,0,0));
+        assert(!qBatchSIMD(scores,rows,src,1,w,0,0));
     }
 }

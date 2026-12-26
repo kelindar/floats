@@ -16,7 +16,7 @@ func qDecodeSIMDWide(dst unsafe.Pointer, x unsafe.Pointer, n int, w int)
 func qReduceSIMDWide(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, n int, w int, op int)
 
 //go:noescape
-func qBatchSIMDWide(dst unsafe.Pointer, rows unsafe.Pointer, q unsafe.Pointer, count int, w int, scratch unsafe.Pointer) int
+func qBatchSIMDWide(dst unsafe.Pointer, rows unsafe.Pointer, q unsafe.Pointer, count int, w int, scratch unsafe.Pointer, inv float64) int
 
 //go:noescape
 func qConvertSIMDWide(dst unsafe.Pointer, x unsafe.Pointer, n int, dw int, sw int)

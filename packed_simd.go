@@ -120,15 +120,9 @@ func batchVector[V Vector](dst []float32, rows []V, query []float32) int {
 	// the validated row descriptors directly, with no pointer array.
 	switch r := any(rows).(type) {
 	case []Q4:
-		if qBatchVector(dst, r, query, 4) {
-			return len(r)
-		}
-		return 0
+		return qBatchVector(dst, r, query, 4, 0)
 	case []Q8:
-		if qBatchVector(dst, r, query, 8) {
-			return len(r)
-		}
-		return 0
+		return qBatchVector(dst, r, query, 8, 0)
 	}
 	q := unsafe.Pointer(&query[0])
 	i := 0

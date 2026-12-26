@@ -171,11 +171,15 @@ func fuzzSearch[V Vector](t *testing.T, x V, src, q []float32) {
 	require.InDelta(t, xy, d, length*2e-6)
 	require.InDelta(t, xx, s, xx*2e-6)
 	c := float64(x.Cosine32(q))
+	var scores [2]float32
+	CosineBatch(scores[:], []V{x, x}, q)
 	if length == 0 {
 		require.True(t, math.IsNaN(c))
+		require.True(t, math.IsNaN(float64(scores[1])))
 		return
 	}
 	require.InDelta(t, xy/length, c, 2e-6)
+	require.InDelta(t, xy/length, scores[1], 2e-6)
 }
 
 func TestSearchUnits(t *testing.T) {

@@ -172,7 +172,12 @@ INLINE wide addBlock(wide sum,const uint8_t *x,int w,wide p,wide r,wide s,wide t
         c=signed8(x+18);
         e=signed8(x+26);
     }
-    if (xx) *xx+=((a*a+b*b)+(c*c+e*e))*(d*d);
+    if (xx) {
+        // Integer squares and their sums are exact. Use a longer FMA
+        // chain for Q8, which has fewer unpacking dependencies.
+        wide squares=w==8?a*a+(b*b+(c*c+e*e)):(a*a+b*b)+(c*c+e*e);
+        *xx+=squares*(d*d);
+    }
 #else
     codes k=unpack(x,w);
     a=__builtin_convertvector(k.lo.lo,wide);
@@ -208,7 +213,14 @@ INLINE void score(double *out,const uint8_t *x,const void *y,long n,int w,int op
 }
 
 typedef struct { const uint8_t *data; long len,cap; } row;
-INLINE long batch(float *out,const row *rows,const float *q,long n,long count,int w,double *scratch) {
+// The inverse query norm is strictly positive for cosine. Zero selects
+// plain dot products. IEEE division propagates zero norms and invalid scales.
+INLINE float cosineScore(double xy,double xx,double inv) {
+    double v=xy*inv/__builtin_sqrt(xx);
+    return v>1?1:(v< -1?-1:v);
+}
+
+INLINE long batch(float *out,const row *rows,const float *q,long n,long count,int w,double *scratch,double inv) {
     long i=0;
 #ifdef __AVX2__
     // Widen a bounded query once. Keep each row sequential so the
@@ -218,21 +230,25 @@ INLINE long batch(float *out,const row *rows,const float *q,long n,long count,in
         for (;i<count;i++) {
             const uint8_t *x=rows[i].data;
             wide sum=0;
+            acc xx=0;
             for (long j=0;j<n;j++,x+=4*w+2) {
                 wide lanes[4];
                 __builtin_memcpy(lanes,scratch+j*32,sizeof(lanes));
-                sum=addBlock(sum,x,w,lanes[0],lanes[1],lanes[2],lanes[3],0);
+                sum=addBlock(sum,x,w,lanes[0],lanes[1],lanes[2],lanes[3],inv?&xx:0);
             }
             double v=total(sum);
-            if (!__builtin_isfinite(v)) return 0;
-            out[i]=v;
+            if (inv) out[i]=cosineScore(v,finish(xx),inv);
+            else {
+                if (!__builtin_isfinite(v)) return 0;
+                out[i]=v;
+            }
         }
         return 1;
     }
 #endif
 #ifdef __AVX512F__
     // Small batches can share query registers across two Q4 rows.
-    if (w==4) {
+    if (w==4 && !inv) {
         for (;i+1<count;i+=2) {
             wide a=0,b=0;
             const uint8_t *u=rows[i].data,*v=rows[i+1].data;
@@ -250,6 +266,12 @@ INLINE long batch(float *out,const row *rows,const float *q,long n,long count,in
     }
 #endif
     for (;i<count;i++) {
+        if (inv) {
+            double norms[3];
+            double v=mixed(norms,rows[i].data,q,n,w,1);
+            out[i]=cosineScore(v,norms[1],inv);
+            continue;
+        }
         double v=mixed(0,rows[i].data,q,n,w,0);
         if (!__builtin_isfinite(v)) return 0;
         out[i]=v;

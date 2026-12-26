@@ -145,46 +145,51 @@ memory when you supply the buffers. Pairwise operations require equal lengths.
 
 ### Search with a float32 query
 
-Use `row.Cosine32(query)` for a single comparison. For a scan, compute
-the query length once and reuse it for every row. This example takes
-equal-length rows and a preallocated `scores` slice.
-
-```go
-var q2 float64
-for _, v := range query {
-    q2 += float64(v) * float64(v)
-}
-qnorm := math.Sqrt(q2)
-for i, row := range rows {
-    dot, x2 := row.DotNorm32(query)
-    scores[i] = float32(float64(dot) / (math.Sqrt(float64(x2)) * qnorm))
-}
-```
-
-Both methods read compressed values directly. Unequal lengths panic.
-A zero norm gives NaN for cosine. The example assumes ordinary finite
-inputs. If a dot product or squared norm could overflow or underflow
-float32, use `Cosine32` to keep the intermediate range and clamp the
-result to [−1, 1]. Reduction order can change the last bits relative to
-`Dot32` and `Dot`. For unit vectors, use `Dot32` or `DotBatch` directly.
+Use `row.Cosine32(query)` for a single row and `CosineBatch` for an
+exhaustive cosine scan. Both keep a float32 query at full precision,
+clamp finite scores to [−1, 1] and return NaN for zero norms, including
+empty vectors. Filter NaNs before ranking. Reduction order can change
+the last bits.
 
 ### Batch search
 
 ```go
-// raw contains count consecutive Q4_0 rows of n elements.
-rows := make([]floats.Q4, count)
-stride := floats.SizeQ4(n)
+// raw holds count consecutive GGML Q8_0 rows. n is a multiple of 32.
+stride := floats.SizeQ8(n)
+rows := make([]floats.Q8, count)
 for i := range rows {
-    rows[i] = floats.NewQ4(n, raw[i*stride:])
+    rows[i] = floats.NewQ8(n, raw[i*stride:])
 }
-scores := make([]float32, count)
-floats.DotBatch(scores, rows, query)
+scores := make([]float32, len(rows))
+floats.CosineBatch(scores, rows, query)
 ```
 
-Reuse the rows and scores for subsequent queries. `DotBatch` validates
-all lengths before writing. Keep query, scores and encoded storage
-disjoint. `floats.Convert(dst, src)` accepts all five formats with equal
-lengths and separate storage. It preserves bits for the same format.
+Reuse the borrowed views and scores for subsequent queries. The rows
+may also live in unrelated buffers. Keep their storage valid and
+unchanged during scoring. Both batch functions work with all five
+formats, validate all lengths before writing and panic on a short
+destination or dimension mismatch. Only the first `len(rows)` scores
+are written. Keep scores separate from query and row storage.
+
+- `CosineBatch` computes the query norm once and fuses the dot product
+  and squared norm for each row. It needs no cached norms, extra row
+  metadata or decompression buffers.
+- `DotBatch` computes plain dot products. Use it for inner product
+  search or when the stored vectors and query already have unit norm.
+  Quantization can change vector lengths.
+- `row.DotNorm32(query)` returns the dot product and squared row norm
+  together for custom scoring. Both outputs round to float32. The cosine
+  APIs keep wider intermediates for extreme inputs.
+
+At 1,536 dimensions on an AMD EPYC 9V74, 64 MiB scans with
+`CosineBatch` took 327 ns per Q4 row and 267 ns per Q8 row, with zero
+allocations. See the [benchmark comparisons](bench/search/README.md)
+and [retrieval checks](bench/accuracy/README.md).
+
+### Conversion and mutation
+
+`floats.Convert(dst, src)` accepts all five formats with equal lengths
+and separate storage. It preserves bits for the same format.
 On SIMD hardware, conversions between FP16 and Q4 or Q8 round through
 float32 in registers, without a temporary vector.
 

@@ -18,11 +18,15 @@ void qReduceSIMD(double *out,const uint8_t *x,const void *y,long n,long w,long o
     else score(out,x,y,n,8,op);
 }
 
-// gocc: qBatchSIMD(dst unsafe.Pointer, rows unsafe.Pointer, q unsafe.Pointer, count int, w int, scratch unsafe.Pointer) int
-long qBatchSIMD(float *dst,const void *rows,const float *q,long count,long w,double *scratch) {
+// gocc: qBatchSIMD(dst unsafe.Pointer, rows unsafe.Pointer, q unsafe.Pointer, count int, w int, scratch unsafe.Pointer, inv float64) int
+long qBatchSIMD(float *dst,const void *rows,const float *q,long count,long w,double *scratch,double inv) {
     long n=((const row *)rows)->len/(4*w+2);
-    if (w==4) return batch(dst,rows,q,n,count,4,scratch);
-    return batch(dst,rows,q,n,count,8,scratch);
+    if (inv!=0) {
+        if (w==4) return batch(dst,rows,q,n,count,4,scratch,inv);
+        return batch(dst,rows,q,n,count,8,scratch,inv);
+    }
+    if (w==4) return batch(dst,rows,q,n,count,4,scratch,0);
+    return batch(dst,rows,q,n,count,8,scratch,0);
 }
 
 // gocc: qConvertSIMD(dst unsafe.Pointer, x unsafe.Pointer, n int, dw int, sw int)

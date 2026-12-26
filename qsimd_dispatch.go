@@ -7,9 +7,9 @@ import (
 	"unsafe"
 )
 
-//go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/qkernel.c -s _amd64 -a amd64 -p floats -O3 -m avx2,f16c --compiler-option=-fno-fast-math,-Wno-psabi,-ffp-contract=off,-fno-unroll-loops
-//go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/qkernel.c -s _wide_amd64 --function-suffix Wide -a amd64 -p floats -O3 -m avx2,f16c,fma,avx512f,avx512bw,avx512vnni --compiler-option=-fno-fast-math,-ffp-contract=off,-fno-unroll-loops,-mprefer-vector-width=512
-//go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/qkernel.c -s _arm64 -a arm64 -p floats -O3 --compiler-option=-fno-fast-math,-ffp-contract=off,-fno-unroll-loops
+//go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/qkernel.c -s _amd64 -a amd64 -p floats -O3 -m avx2,f16c --compiler-option=-fno-fast-math,-fno-math-errno,-Wno-psabi,-ffp-contract=off,-fno-unroll-loops
+//go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/qkernel.c -s _wide_amd64 --function-suffix Wide -a amd64 -p floats -O3 -m avx2,f16c,fma,avx512f,avx512bw,avx512vnni --compiler-option=-fno-fast-math,-fno-math-errno,-ffp-contract=off,-fno-unroll-loops,-mprefer-vector-width=512
+//go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/qkernel.c -s _arm64 -a arm64 -p floats -O3 --compiler-option=-fno-fast-math,-fno-math-errno,-ffp-contract=off,-fno-unroll-loops
 //go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/qkernel_dot_arm64.c -a arm64 -p floats -O3 --compiler-option=-fno-fast-math,-ffp-contract=off,-fno-unroll-loops,-march=armv8-a+dotprod
 //go:generate gofmt -w qkernel_amd64.go qkernel_arm64.go qkernel_wide_amd64.go qkernel_dot_arm64.go
 
@@ -29,7 +29,12 @@ func qDecodeVector(dst []float32, src []byte, w int) bool {
 	return true
 }
 
-func qReduceVector(x, y []byte, query []float32, w, op int) (float64, float64, float64) {
+func (b qBlocks) reduce(y []byte, query []float32, w, op int) (float64, float64, float64) {
+	n := b.checkReduction(y, query, w, op)
+	if n == 0 {
+		return 0, 0, 0
+	}
+	x := b.data
 	if !vector {
 		return qReduce(x, y, query, w, op)
 	}
@@ -38,7 +43,12 @@ func qReduceVector(x, y []byte, query []float32, w, op int) (float64, float64, f
 	if op <= qCosine32 {
 		other = unsafe.Pointer(&query[0])
 	}
-	qReduceNative(unsafe.Pointer(&sums), unsafe.Pointer(&x[0]), other, len(x)/(w*4+2), w, op)
+	out, src := unsafe.Pointer(&sums), unsafe.Pointer(&x[0])
+	if qUseProd(op) {
+		qReduceFast(out, src, other, n, w, op)
+	} else {
+		qReduceSIMD(out, src, other, n, w, op)
+	}
 
 	// Nonfinite scales require per-element IEEE arithmetic (e.g. Inf * 0).
 	// Even a maximum-length vector of finite float32s cannot overflow this sum.
@@ -49,9 +59,12 @@ func qReduceVector(x, y []byte, query []float32, w, op int) (float64, float64, f
 }
 
 // The kernel reads qBlocks as a single Go byte slice per row.
-func qBatchVector[V Q4 | Q8](dst []float32, rows []V, query []float32, w int) bool {
-	if len(rows) == 0 {
-		return false
+func qBatchVector[V Q4 | Q8](dst []float32, rows []V, query []float32, w int, inv float64) int {
+	if !vector || len(rows) == 0 {
+		return 0
 	}
-	return qBatchNative(unsafe.Pointer(&dst[0]), unsafe.Pointer(&rows[0]), unsafe.Pointer(&query[0]), len(query)/QBlockSize, len(rows), w) != 0
+	if qBatchNative(unsafe.Pointer(&dst[0]), unsafe.Pointer(&rows[0]), unsafe.Pointer(&query[0]), len(query)/QBlockSize, len(rows), w, inv) != 0 {
+		return len(rows)
+	}
+	return 0
 }

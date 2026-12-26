@@ -22,8 +22,8 @@ timing variability. Use more samples for latency estimates.
   Dot, Cosine, DistanceSquared and Norm were refreshed separately with
   the same sample counts.
 - Each scan visits distinct rows in a contiguous 64 MiB allocation.
-  The rows repeat 64 Gaussian input patterns. DotBatch writes a score
-  array. The other scans accumulate results into a scalar or pair.
+  The rows repeat 64 Gaussian input patterns. Batch and cosine comparisons write
+  scores. The Scan-prefixed cases accumulate a scalar or pair.
   Effective bandwidth counts encoded bytes once including scales.
   It excludes row headers, the cached query and output scores.
 - Rates use decimal GB/s. Allocations are per operation, meaning one
@@ -65,6 +65,31 @@ AVX2 and AVX-512 widen the query once for at least 32 rows of up to 3,072
 elements. Aligning the stack buffer to 64 bytes keeps each vector load
 within one cache line. For other sizes AVX-512 Q4 shares query registers across
 two rows and Q8 processes one row at a time.
+
+### Q4 and Q8 call overhead
+
+The Q methods now reuse the validated block count and dispatch directly
+to the selected assembly routine. DotBatch validates block lengths
+without a generic method call per row. This helps most on short rows.
+
+A paired Dot32 comparison against `2807705` on the same EPYC alternated
+256-call groups in one process. Each entry is median thread CPU time
+in ns per row over 87 samples. These timings are separate from the
+elapsed-time CSVs above.
+
+| Dimensions | Q4 before | Q4 after | Q8 before | Q8 after |
+| ---: | ---: | ---: | ---: | ---: |
+| 32 | 34.5 | 21.0 | 33.0 | 19.8 |
+| 128 | 52.1 | 40.3 | 50.1 | 36.7 |
+| 384 | 94.2 | 83.3 | 86.1 | 75.3 |
+| 768 | 161.4 | 150.6 | 144.1 | 138.6 |
+| 1,536 | 305.6 | 293.1 | 262.5 | 251.0 |
+| 3,072 | 564.0 | 551.6 | 519.8 | 502.3 |
+
+In a separate 77-sample run, 64-row DotBatch at 32 dimensions took
+7.1 ns/row for Q4 and 5.6 for Q8, down from 9.1 and 6.9 respectively.
+At 1,536 dimensions, batch scores and Cosine32 showed no consistent
+speedup. Small differences varied between runs on the shared host.
 
 ### Conversion and batch improvements
 
@@ -120,25 +145,92 @@ measured 141 ns for LMFP4 and 211 ns for LMFP8. Q4 still trails that
 four-bit kernel. Q8 was close to its eight-bit counterpart. Both Q
 formats keep full float32 queries and accumulate in float64.
 
+## Cosine scans without cached norms
+
+The standard suite now includes four scoring-only scans. RowCosine
+calls Cosine32. FusedCosine uses DotNorm32 and a precomputed query
+inverse norm. CachedCosine times DotBatch and normalization, giving it
+both inverse norms for free and counting four extra bytes read per row.
+CosineBatch includes query normalization and reads only the stored rows.
+
+The following paired check rotated all four methods and the pre-change
+Cosine32 over the same unaligned 64 MiB of borrowed rows, 1,536 dimensions,
+one pinned thread on the EPYC above. Entries are median thread CPU ns/row
+over 41 SIMD or 9 portable samples. The baseline includes the earlier
+dispatch changes. The host was shared, so elapsed times can vary widely.
+Every method allocated zero bytes per scan after setup.
+
+| Path | Before Cosine32 | RowCosine | FusedCosine | CachedCosine | CosineBatch | Batch p95 | M rows/s | GB/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Q4 AVX-512 | 475 | 465 | 407 | 240 | 327 | 434 | 3.06 | 2.64 |
+| Q8 AVX-512 | 407 | 396 | 336 | 205 | 267 | 341 | 3.74 | 6.11 |
+| Q4 portable | 2,526 | 2,607 | 2,634 | 2,542 | 2,844 | 4,808 | 0.35 | 0.30 |
+| Q8 portable | 2,902 | 2,983 | 2,686 | 2,314 | 2,687 | 5,058 | 0.37 | 0.61 |
+
+The SIMD batch took 36% more time for Q4 and 31% more for Q8 than
+cached scoring. Portable Q4 showed no speedup. Single-row changes were
+small in a separate 99-sample paired check at 1,536 dimensions. Hot
+DotNorm32 went from 327 to 336 ns for Q4 and 311 to 306 ns for Q8.
+Encode went from 432 to 430 and 342 to 342 ns, Decode from 94 to 94
+and 73 to 70 ns. Dot32 and 64-row DotBatch stayed within 2%.
+
+### Batch sizes and locality
+
+```sh
+GOMAXPROCS=1 go run ./search -batches -samples 5 -csv /tmp/contiguous.csv
+GOMAXPROCS=1 go run ./search -batches -scattered -alternate -samples 3 -csv /tmp/scattered.csv
+```
+
+These runs use unaligned borrowed rows from one buffer or shuffled
+separate allocations. The second alternates a query and its reversal.
+The matrix spans 32 to 3,072 dimensions and 1 to 4,096 rows. Median
+Cosine32 time divided by CosineBatch time over the 11 dimensions was
+as follows. Short batches have less work to amortize validation.
+
+| Rows | Q4 contiguous | Q8 contiguous | Q4 scattered | Q8 scattered |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 1.00 | 0.96 | 0.99 | 1.00 |
+| 4 | 1.15 | 1.03 | 1.13 | 1.15 |
+| 64 | 1.42 | 1.50 | 1.47 | 1.46 |
+| 1,024 | 1.55 | 1.58 | 1.79 | 1.79 |
+| 4,096 | 1.47 | 1.49 | 1.37 | 1.55 |
+
+### Kernel choices
+
+The first row computes the query norm with the existing cosine reduction.
+The remaining Q rows use one gocc call. AVX2 and AVX-512 can reuse a
+bounded, aligned stack copy of the widened query. NEON reads the original
+query directly. Each block contributes its signed scale times a dot
+product and its squared scale times the code squares. AVX2 and NEON use
+integer squares. AVX-512 reuses widened lanes with a balanced Q4 sum
+and a chained Q8 FMA sum. This handles signed byte −128 exactly.
+
+On the EPYC, a hot 1,536-dimensional Q4 reduction measured 320 ns
+with direct signed squares, 372 ns scaling before accumulation and
+384 ns expanding unsigned squares. Trials with 1, 2, 4 and 8 concurrent
+rows ranged from 268 to 285 ns for Q4 and 231 to 248 ns for Q8.
+Extra streams and refined reciprocal square roots gave inconsistent
+gains. The batch kernel keeps one sequential stream and uses hardware
+square root. ARM64 was tested under emulation only.
+
 ## Scoring and selecting ten results
 
-Prepare the [public data](../accuracy/README.md) first. With 60,000
-rows per run and the first held-out query, the following commands
-measure scoring and top-ten selection over 11 samples. The batch
-version uses DotBatch with precomputed reciprocal norms. The other
-version calls Cosine32 for each row. Cached norms and float32 dot
-products can affect the order of close scores. Recall in the accuracy
-report always uses Cosine32.
+Prepare the [public data](../accuracy/README.md) first. These commands
+include top-ten selection for the first held-out query over 11 samples.
+Cached refers to DotBatch with precomputed reciprocal norms. The other
+two columns need only the stored vector bytes.
 
 ```sh
 GOMAXPROCS=1 go run ./accuracy -scan -input "$work/glove.f32" -dims 100 -queries 128
+GOMAXPROCS=1 go run ./accuracy -scan -input "$work/food.f32" -dims 1536 -queries 100
 GOMAXPROCS=1 go run ./accuracy -scan -input "$work/fashion.f32" -dims 784 -queries 128
 ```
 
-| Format | GloVe batch | GloVe Cosine32 | Fashion batch | Fashion Cosine32 |
-| --- | ---: | ---: | ---: | ---: |
-| FP16 | 2.1 ms | 3.6 ms | 14.1 ms | 8.9 ms |
-| FP8 | 1.5 ms | 3.7 ms | 14.1 ms | 10.0 ms |
-| FP4 | 1.3 ms | 4.2 ms | 6.2 ms | 8.4 ms |
-| Q4 | 1.8 ms | 4.8 ms | 7.6 ms | 16.3 ms |
-| Q8 | 1.9 ms | 5.0 ms | 6.4 ms | 14.3 ms |
+| Dataset | Format | Cached | CosineBatch | Cosine32 |
+| --- | --- | ---: | ---: | ---: |
+| GloVe | Q4 | 1.6 ms | 1.8 ms | 3.9 ms |
+| GloVe | Q8 | 1.6 ms | 2.1 ms | 3.6 ms |
+| Food | Q4 | 157 µs | 202 µs | 289 µs |
+| Food | Q8 | 141 µs | 188 µs | 261 µs |
+| Fashion | Q4 | 6.5 ms | 11.1 ms | 12.5 ms |
+| Fashion | Q8 | 6.6 ms | 8.6 ms | 12.2 ms |
