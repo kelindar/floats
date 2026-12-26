@@ -151,7 +151,7 @@ func TestQStorage(t *testing.T) {
 	assert.Equal(t, before.Bytes()[36:], b.Bytes()[36:])
 	b.Scale(0)
 	assert.True(t, b.Equal(NewQ8(64)))
-	assert.False(t, b.EqualBits(NewQ8(64)))
+	assert.False(t, bytes.Equal(b.Bytes(), NewQ8(64).Bytes()))
 	assert.Equal(t, uint16(0x8000), binary.LittleEndian.Uint16(b.Bytes()[34:]))
 	a.Scale(math.MaxFloat32)
 	assert.True(t, math.IsInf(float64(a.At(32)), 1))
@@ -362,7 +362,7 @@ func checkQHalf[V Vector](t *testing.T, src FP16, newQ func(int, ...[]byte) V, s
 		x.Decode(tmp)
 		want.Encode(tmp)
 		Convert(got, x)
-		if !got.EqualBits(want) {
+		if !bytes.Equal(got.Bytes(), want.Bytes()) {
 			for i, v := range got {
 				if v != want[i] {
 					t.Fatalf("%T at %d scale group %d: got %04x want %04x", x, i, k, v.Bits(), want[i].Bits())

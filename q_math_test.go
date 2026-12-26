@@ -1,6 +1,7 @@
 package floats
 
 import (
+	"bytes"
 	"encoding/binary"
 	"math"
 	"math/rand/v2"
@@ -97,7 +98,7 @@ func TestQScaleBits(t *testing.T) {
 		a, b := x.Clone(), x.Clone()
 		a.Scale(factor)
 		qBlocks(b).scaleGo(factor, 4)
-		if !a.EqualBits(b) {
+		if !bytes.Equal(a.Bytes(), b.Bytes()) {
 			for i, z := range a.data {
 				if z != b.data[i] {
 					t.Fatalf("%x x %v: got %x want %x", i/18, factor, z, b.data[i])

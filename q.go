@@ -216,9 +216,6 @@ func (x Q4) Decode(dst []float32) { qBlocks(x).decode(dst, 4) }
 // Equal compares decoded values. Signed zeros compare equal and NaNs unequal.
 func (x Q4) Equal(y Q4) bool { return qBlocks(x).equal(y.data, 4) }
 
-// EqualBits compares all block bytes including scales.
-func (x Q4) EqualBits(y Q4) bool { return bytes.Equal(x.data, y.data) }
-
 // MarshalBinary copies the raw GGML blocks without framing.
 func (x Q4) MarshalBinary() ([]byte, error) { return x.AppendBinary(nil) }
 
@@ -311,9 +308,6 @@ func (x Q8) Decode(dst []float32) { qBlocks(x).decode(dst, 8) }
 
 // Equal compares decoded values. Signed zeros compare equal and NaNs unequal.
 func (x Q8) Equal(y Q8) bool { return qBlocks(x).equal(y.data, 8) }
-
-// EqualBits compares all block bytes including scales.
-func (x Q8) EqualBits(y Q8) bool { return bytes.Equal(x.data, y.data) }
 
 // MarshalBinary copies the raw GGML blocks without framing.
 func (x Q8) MarshalBinary() ([]byte, error) { return x.AppendBinary(nil) }

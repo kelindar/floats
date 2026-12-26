@@ -47,13 +47,13 @@ func TestBinary(t *testing.T) {
 	})
 }
 
-type binaryVector[V any] interface {
+type binaryVector interface {
+	Vector
 	encoding.BinaryMarshaler
 	encoding.BinaryAppender
-	EqualBits(V) bool
 }
 
-func checkBinary[V binaryVector[V], P interface {
+func checkBinary[V binaryVector, P interface {
 	*V
 	encoding.BinaryUnmarshaler
 }](t *testing.T, x V, want []byte) {
@@ -65,7 +65,8 @@ func checkBinary[V binaryVector[V], P interface {
 	var out V
 	require.NoError(t, P(&out).UnmarshalBinary(buf))
 	clear(buf)
-	assert.True(t, out.EqualBits(x))
+	assert.Equal(t, x.Len(), out.Len())
+	assert.True(t, bytes.Equal(x.Bytes(), out.Bytes()))
 
 	// Both the decoded vector and the original must outlive the encoding.
 	after, err := out.MarshalBinary()
@@ -137,12 +138,12 @@ func FuzzBinary(f *testing.F) {
 			switch v := v.(type) {
 			case *FP16:
 				if binary.NativeEndian.Uint16([]byte{1, 0}) == 1 {
-					assert.True(t, v.EqualBits(NewFP16(v.Len(), got)))
+					assert.True(t, bytes.Equal(v.Bytes(), NewFP16(v.Len(), got).Bytes()))
 				}
 			case *Q4:
-				assert.True(t, v.EqualBits(NewQ4(v.Len(), src)))
+				assert.True(t, bytes.Equal(v.Bytes(), NewQ4(v.Len(), src).Bytes()))
 			case *Q8:
-				assert.True(t, v.EqualBits(NewQ8(v.Len(), src)))
+				assert.True(t, bytes.Equal(v.Bytes(), NewQ8(v.Len(), src).Bytes()))
 			}
 		}
 	})

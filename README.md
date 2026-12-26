@@ -140,7 +140,7 @@ memory when you supply the buffers. Pairwise operations require equal lengths.
 | Extrema | `v.MinMax()` | Minimum and maximum, preserving signed zeros. Any NaN gives two NaNs |
 | Normalize | `v.Normalize(dst)` | Writes a unit vector to `[]float32`, or zeros for a zero vector |
 | Accumulate | `v.Axpy(dst, alpha)` | Adds `alpha * v.At(i)` to each entry of an equal-length `[]float32` |
-| Compare | `v.Equal(other)`, `v.EqualBits(other)` | Compare decoded values or exact storage of the same type |
+| Compare | `v.Equal(other)` | Compare decoded values of the same type |
 | Rescale | `v.Scale(factor)` | Multiplies in place and rounds to the storage format |
 
 ### Choosing a scoring operation
@@ -261,8 +261,7 @@ fmt.Println(floats.FromBits16(0x3e00).Float32()) // 1.5
 | `Float16` | `New16(x)` | `FromBits16(b)` | 65,504 | 2⁻²⁴ |
 
 All three support `Add`, `Sub`, `Mul`, `Div`, `Neg`, `Abs`, `Sqrt`, `Signbit`,
-`IsZero`, `IsNormal`, `IsFinite`, `IsNaN` and `IsInf`. `Float16` also provides
-`IsQuietNaN`.
+`IsZero`, `IsFinite`, `IsNaN` and `IsInf`.
 
 Conversions preserve signed zero and round to nearest with ties to even.
 FP4 and FP8 saturate on overflow. FP4 maps NaN to signed zero. FP8 preserves
@@ -328,6 +327,15 @@ assembly using gocc v0.4.0. See [coverage and fuzzing](testdata/coverage/README.
 for architecture-specific checks.
 
 ## Migration
+
+For exact storage equality between vectors of the same type, replace
+`x.EqualBits(y)` with `x.Len() == y.Len() && bytes.Equal(x.Bytes(), y.Bytes())`.
+Check the length because odd and even FP4 vectors can share identical bytes.
+
+For the former scalar `IsNormal` check, use `x.IsFinite()` and compare
+`x.Abs().Bits()` against the minimum normal encoding (at least 2 for
+Float4, 8 for Float8, or 1024 for Float16). The former Float16
+`IsQuietNaN` check is `x.Bits() & 0x7e00 == 0x7e00`.
 
 Replace `x.Dot32(q)`, `x.DotNorm32(q)` and `x.Cosine32(q)` with
 `x.Dot(q)`, `x.DotNorm(q)` and `x.Cosine(q)`. Calls with two vectors of

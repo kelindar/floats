@@ -66,15 +66,6 @@ func (x FP16) Slice(start, end int) FP16 {
 	return x[:len(x):len(x)][start:end:end]
 }
 
-// EqualBits compares lengths and packed bytes, including any unused high nibble.
-func (x FP4) EqualBits(y FP4) bool { return x.n == y.n && bytes.Equal(x.data, y.data) }
-
-// EqualBits compares all encoded bytes, distinguishing signed zeros and NaN signs.
-func (x FP8) EqualBits(y FP8) bool { return bytes.Equal(x.Bytes(), y.Bytes()) }
-
-// EqualBits compares all encoded words, distinguishing signed zeros and NaN payloads.
-func (x FP16) EqualBits(y FP16) bool { return bytes.Equal(x.Bytes(), y.Bytes()) }
-
 // Equal compares decoded values, ignoring zero signs and any unused high nibble.
 func (x FP4) Equal(y FP4) bool {
 	if x.n != y.n {

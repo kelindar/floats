@@ -20,7 +20,6 @@ type vectorView[V any] interface {
 	Clone() V
 	Bytes() []byte
 	Equal(V) bool
-	EqualBits(V) bool
 }
 
 func TestViews(t *testing.T) {
@@ -40,7 +39,7 @@ func checkViews[V vectorView[V]](t *testing.T, makeVector func(int, ...[]byte) V
 	x.Encode(data)
 	y := x.Clone()
 	assert.True(t, x.Equal(y))
-	assert.True(t, x.EqualBits(y))
+	assert.True(t, bytes.Equal(x.Bytes(), y.Bytes()))
 
 	part := x.Slice(32, 64)
 	require.Equal(t, 32, part.Len())
@@ -53,11 +52,11 @@ func checkViews[V vectorView[V]](t *testing.T, makeVector func(int, ...[]byte) V
 	assert.Zero(t, x.At(63))
 	assert.Equal(t, y.At(64), x.At(64))
 	assert.False(t, x.Equal(y))
-	assert.False(t, x.EqualBits(y))
+	assert.False(t, bytes.Equal(x.Bytes(), y.Bytes()))
 	assert.False(t, x.Equal(part))
-	assert.False(t, x.EqualBits(part))
+	assert.False(t, bytes.Equal(x.Bytes(), part.Bytes()))
 	assert.True(t, x.Slice(96, 96).Equal(makeVector(0)))
-	assert.True(t, x.Slice(0, 0).EqualBits(makeVector(0)))
+	assert.True(t, bytes.Equal(x.Slice(0, 0).Bytes(), makeVector(0).Bytes()))
 	assert.Panics(t, func() { x.Slice(-1, 0) })
 	assert.Panics(t, func() { x.Slice(0, 128) })
 	assert.Panics(t, func() { x.Slice(64, 32) })
@@ -66,7 +65,7 @@ func checkViews[V vectorView[V]](t *testing.T, makeVector func(int, ...[]byte) V
 		v := x.Slice(32, 64)
 		v.Bytes()
 		v.Equal(part)
-		v.EqualBits(part)
+		bytes.Equal(v.Bytes(), part.Bytes())
 	}))
 }
 
@@ -83,8 +82,8 @@ func TestPackedView(t *testing.T) {
 	tail.Encode([]float32{1})
 	assert.Equal(t, []byte{0x12, 0x02}, x.Bytes())
 	assert.True(t, tail.Equal(clone))
-	assert.False(t, tail.EqualBits(clone))
-	assert.False(t, tail.EqualBits(floats.NewFP4(2, tail.Bytes())))
+	assert.False(t, bytes.Equal(tail.Bytes(), clone.Bytes()))
+	assert.NotEqual(t, tail.Len(), floats.NewFP4(2, tail.Bytes()).Len())
 	assert.True(t, floats.NewFP4(2, []byte{0x88}).Equal(floats.NewFP4(2)))
 }
 
@@ -101,12 +100,12 @@ func TestWordViews(t *testing.T) {
 	assert.Nil(t, floats.FP8(nil).Bytes())
 	assert.True(t, floats.FP8{0x80}.Equal(floats.FP8{0}))
 	assert.True(t, floats.FP16{0x8000}.Equal(floats.FP16{0}))
-	assert.False(t, floats.FP8{0x80}.EqualBits(floats.FP8{0}))
-	assert.False(t, floats.FP16{0x8000}.EqualBits(floats.FP16{0}))
+	assert.False(t, bytes.Equal(floats.FP8{0x80}.Bytes(), floats.FP8{0}.Bytes()))
+	assert.False(t, bytes.Equal(floats.FP16{0x8000}.Bytes(), floats.FP16{0}.Bytes()))
 	assert.False(t, floats.FP8{0x7f}.Equal(floats.FP8{0x7f}))
 	assert.False(t, floats.FP16{0x7e01}.Equal(floats.FP16{0x7e01}))
-	assert.True(t, floats.FP8{0x7f}.EqualBits(floats.FP8{0x7f}))
-	assert.True(t, floats.FP16{0x7e01}.EqualBits(floats.FP16{0x7e01}))
+	assert.True(t, bytes.Equal(floats.FP8{0x7f}.Bytes(), floats.FP8{0x7f}.Bytes()))
+	assert.True(t, bytes.Equal(floats.FP16{0x7e01}.Bytes(), floats.FP16{0x7e01}.Bytes()))
 }
 
 func TestEqualLanes(t *testing.T) {

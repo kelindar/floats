@@ -154,9 +154,6 @@ func init() {
 // IsInf reports whether x is infinite with the requested sign, or either sign for zero.
 func (x Float16) IsInf(sign int) bool { return x == 0x7c00 && sign >= 0 || x == 0xfc00 && sign <= 0 }
 
-// IsQuietNaN reports whether x is a quiet NaN.
-func (x Float16) IsQuietNaN() bool { return x&0x7e00 == 0x7e00 }
-
 // FromBits4 interprets the low 4 bits of b as a Float4.
 func FromBits4(b uint8) Float4 { return Float4(b & 15) }
 
@@ -175,8 +172,6 @@ func (x Float4) IsNaN() bool { return false }
 // IsFinite reports whether x is finite.
 func (x Float4) IsFinite() bool { return true }
 
-// IsNormal reports whether x is finite, nonzero and not subnormal.
-func (x Float4) IsNormal() bool { return x&7-2 < 6 }
 func (x Float4) String() string { return strconv.FormatFloat(float64(x.Float32()), 'f', -1, 32) }
 
 // FromBits8 interprets the low 8 bits of b as a Float8.
@@ -197,8 +192,6 @@ func (x Float8) IsNaN() bool { return x&127 == 127 }
 // IsFinite reports whether x is finite.
 func (x Float8) IsFinite() bool { return x&127 < 127 }
 
-// IsNormal reports whether x is finite, nonzero and not subnormal.
-func (x Float8) IsNormal() bool { return x&127-8 < 119 }
 func (x Float8) String() string { return strconv.FormatFloat(float64(x.Float32()), 'f', -1, 32) }
 
 // FromBits16 interprets the low 16 bits of b as a Float16.
@@ -219,8 +212,6 @@ func (x Float16) IsNaN() bool { return x&32767 > 0x7c00 }
 // IsFinite reports whether x is finite.
 func (x Float16) IsFinite() bool { return x&32767 < 31744 }
 
-// IsNormal reports whether x is finite, nonzero and not subnormal.
-func (x Float16) IsNormal() bool { return x&32767-1024 < 30720 }
 func (x Float16) String() string { return strconv.FormatFloat(float64(x.Float32()), 'f', -1, 32) }
 
 // Add returns x + y rounded to Float4.

@@ -1,6 +1,7 @@
 package floats
 
 import (
+	"bytes"
 	"math"
 	"math/rand/v2"
 	"strconv"
@@ -110,10 +111,7 @@ func TestBatchSpecial(t *testing.T) {
 	assert.True(t, math.IsNaN(float64(out[3])))
 }
 
-func checkFormat[D interface {
-	Vector
-	EqualBits(D) bool
-}, S Vector](t *testing.T, makeDst func(int, ...[]byte) D, src S) {
+func checkFormat[D Vector, S Vector](t *testing.T, makeDst func(int, ...[]byte) D, src S) {
 	dst, want := makeDst(src.Len()), makeDst(src.Len())
 	buf := make([]float32, src.Len())
 	src.Decode(buf)
@@ -123,7 +121,7 @@ func checkFormat[D interface {
 		want.Encode(buf)
 	}
 	Convert(dst, src)
-	assert.True(t, dst.EqualBits(want), "%T from %T", dst, src)
+	assert.True(t, bytes.Equal(dst.Bytes(), want.Bytes()), "%T from %T", dst, src)
 	assert.Zero(t, testing.AllocsPerRun(10, func() { Convert(dst, src) }))
 }
 
@@ -238,7 +236,6 @@ func fuzzRow[V Vector](t *testing.T, x V, alpha float32) {
 
 func fuzzConvert[S Vector, D interface {
 	Vector
-	EqualBits(D) bool
 	Clone() D
 }](t *testing.T, x S, dst D, q []float32) {
 	want := dst.Clone()
@@ -248,7 +245,7 @@ func fuzzConvert[S Vector, D interface {
 		want.Encode(q)
 	}
 	Convert(dst, x)
-	require.True(t, dst.EqualBits(want), "%T to %T got %v want %v", x, dst, dst, want)
+	require.True(t, bytes.Equal(dst.Bytes(), want.Bytes()), "%T to %T got %v want %v", x, dst, dst, want)
 }
 
 func TestHalfPacking(t *testing.T) {

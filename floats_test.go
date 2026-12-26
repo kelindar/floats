@@ -16,8 +16,6 @@ func TestBinary16(t *testing.T) {
 		assert.Equal(t, math.Float32bits(r.Float32()), math.Float32bits(x.Float32()))
 		assert.Equal(t, r.IsNaN(), x.IsNaN())
 		assert.Equal(t, r.IsInf(0), x.IsInf(0))
-		assert.Equal(t, r.IsQuietNaN(), x.IsQuietNaN())
-		assert.Equal(t, r.IsNormal(), x.IsNormal())
 		assert.Equal(t, r.IsFinite(), x.IsFinite())
 		assert.Equal(t, r.Signbit(), x.Signbit())
 	}
@@ -153,12 +151,10 @@ func TestClassifications(t *testing.T) {
 		assert.Equal(t, i&8 != 0, a.Signbit())
 		assert.True(t, a.IsFinite())
 		assert.False(t, a.IsNaN())
-		assert.Equal(t, i&7 >= 2, a.IsNormal())
 		assert.Equal(t, i&7 == 0, a.IsZero())
 		assert.Equal(t, i&128 != 0, b.Signbit())
 		assert.Equal(t, i&127 != 127, b.IsFinite())
 		assert.Equal(t, i&127 == 127, b.IsNaN())
-		assert.Equal(t, i&127 >= 8 && i&127 < 127, b.IsNormal())
 		assert.Equal(t, i&127 == 0, b.IsZero())
 	}
 	for _, bits := range []uint16{0, 0x8000, 1, 0x7bff, 0x7c00, 0xfc00, 0x7c01, 0xffff} {
