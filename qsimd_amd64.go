@@ -24,7 +24,10 @@ func qReduceFast(out, x, y unsafe.Pointer, n, w, op int) { qReduceSIMDWide(out, 
 
 func qBatchNative(dst, rows, q unsafe.Pointer, n, count, w int, inv float64) int {
 	if count >= 32 && n <= qBatchMax/QBlockSize {
-		return qBatchPrepared(dst, rows, q, count, w, inv)
+		if n <= qBatchShort/QBlockSize {
+			return qBatchPrepared[[qBatchShort + 7]float64](dst, rows, q, count, w, inv)
+		}
+		return qBatchPrepared[[qBatchMax + 7]float64](dst, rows, q, count, w, inv)
 	}
 	if dotProd {
 		return qBatchSIMDWide(dst, rows, q, count, w, nil, inv)
@@ -33,11 +36,16 @@ func qBatchNative(dst, rows, q unsafe.Pointer, n, count, w int, inv float64) int
 }
 
 // Keep the widened query on the stack and leave room for the row in L1.
-const qBatchMax = 3072
+// Separate stack frames keep short queries from clearing 24 KiB per call.
+// Seven extra doubles allow rounding the base up to a 64-byte boundary.
+const (
+	qBatchShort = 512
+	qBatchMax   = 3072
+)
 
-func qBatchPrepared(dst, rows, q unsafe.Pointer, count, w int, inv float64) int {
+func qBatchPrepared[T [qBatchShort + 7]float64 | [qBatchMax + 7]float64](dst, rows, q unsafe.Pointer, count, w int, inv float64) int {
 	// Avoid a split cache-line load on every 512-bit memory operand.
-	var scratch [qBatchMax + 7]float64
+	var scratch T
 	p := unsafe.Pointer(&scratch[0])
 	p = unsafe.Add(p, -uintptr(p)&63)
 	if dotProd {

@@ -32,7 +32,7 @@ func checkCosineBatch[V Vector](t *testing.T, newV func(int, ...[]byte) V, size 
 			t.Fatalf("%T: got %g, want %g", rows, got, want)
 		}
 	}
-	for _, n := range []int{0, step, 32, 64, 96, 128, 256, 384, 512, 768, 1024, 1536, 2048, 3072, 3104, 33 * step} {
+	for _, n := range []int{0, step, 32, 64, 96, 128, 256, 384, 512, 544, 768, 1024, 1536, 2048, 3072, 3104, 33 * step} {
 		q := make([]float32, n+1)[1:]
 		for j := range q {
 			q[j] = float32(r.NormFloat64())
@@ -67,7 +67,7 @@ func checkCosineBatch[V Vector](t *testing.T, newV func(int, ...[]byte) V, size 
 		}
 		orig := slices.Clone(q)
 		dst := make([]float32, len(rows)+2)[1:]
-		for _, count := range []int{1, 2, 3, 4, 7, 8, 15, 16, 31, 32, 35} {
+		for _, count := range []int{1, 2, 3, 4, 7, 8, 15, 16, 31, 32, 33, 35} {
 			dst[count] = 123
 			CosineBatch(dst, rows[:count], q)
 			require.Equal(t, float32(123), dst[count])
@@ -89,8 +89,9 @@ func checkCosineBatch[V Vector](t *testing.T, newV func(int, ...[]byte) V, size 
 			require.Equal(t, saved[i], x.Bytes())
 		}
 		require.Equal(t, orig, q)
-		if n == 384 {
+		if n == 384 || n == 512 || n == 544 {
 			require.Zero(t, testing.AllocsPerRun(10, func() { CosineBatch(dst, rows, q) }))
+			require.Zero(t, testing.AllocsPerRun(10, func() { DotBatch(dst, rows, q) }))
 		}
 	}
 	dst := []float32{7, 8, 9}

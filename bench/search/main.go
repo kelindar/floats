@@ -25,7 +25,7 @@ type vector[V any] interface {
 }
 
 var (
-	batches      = flag.Bool("batches", false, "measure Q cosine across dimensions and batch sizes instead of the standard suite")
+	batches      = flag.Bool("batches", false, "measure Q scoring across dimensions and batch sizes instead of the standard suite")
 	scattered    = flag.Bool("scattered", false, "use separate borrowed buffers in the batch matrix")
 	alternate    = flag.Bool("alternate", false, "alternate two queries between cosine calls")
 	samples      = flag.Int("samples", 7, "samples per hot operation")
@@ -256,6 +256,9 @@ func cosineCases[V vector[V]](b *bench.B, rows []V, q []float32, key string, siz
 			scores[i] = dot * iq / float32(math.Sqrt(float64(xx)))
 		}
 	})
+	if *batches {
+		run("DotBatch", size, func(query []float32) { floats.DotBatch(scores, rows, query) })
+	}
 	run("CachedCosine", size+4, func(query []float32) {
 		floats.DotBatch(scores, rows, query)
 		for i := range scores {

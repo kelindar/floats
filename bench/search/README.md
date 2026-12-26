@@ -70,6 +70,29 @@ elements. Aligning the stack buffer to 64 bytes keeps each vector load
 within one cache line. For other sizes AVX-512 Q4 shares query registers across
 two rows and Q8 processes one row at a time.
 
+### Short queries on amd64
+
+For queries up to 512 dimensions the prepared path now reserves 4 KiB
+instead of 24 KiB, plus 56 bytes for alignment. This saves clearing
+20 KiB per batch. DotBatch prepares the query from 32 rows onward.
+CosineBatch scores the first row separately, so it prepares from 33 rows.
+
+Median ns per row for 64 borrowed rows on one EPYC 9V74 logical CPU
+with AVX-512 and Go 1.27.5. Each cell shows `cce47e9` → smaller buffer.
+Five alternating runs per build used kelindar/bench with 19 samples of
+5 ms and eight calls per group. All cases used zero heap allocations.
+
+| Dimensions | Q4 DotBatch | Q4 CosineBatch | Q8 DotBatch | Q8 CosineBatch |
+| ---: | ---: | ---: | ---: | ---: |
+| 32 | 12.8 → 9.1 | 18.4 → 13.5 | 12.5 → 7.8 | 17.1 → 13.9 |
+| 128 | 26.6 → 22.3 | 39.6 → 35.6 | 23.5 → 19.3 | 34.4 → 30.7 |
+| 384 | 62.9 → 57.5 | 86.5 → 82.9 | 52.7 → 48.1 | 76.4 → 72.6 |
+| 512 | 78.9 → 74.4 | 108.4 → 104.0 | 68.0 → 60.3 | 99.9 → 91.8 |
+
+The saving is per call and becomes small on long scans. Larger queries
+keep the existing path. For the full matrix, run
+`go run ./search -batches -samples 19` from the bench module.
+
 ### Q4 and Q8 call overhead
 
 The Q methods now reuse the validated block count and dispatch directly
