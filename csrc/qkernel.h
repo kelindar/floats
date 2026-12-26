@@ -4,26 +4,27 @@ typedef float values __attribute__((ext_vector_type(16)));
 typedef unsigned uints __attribute__((ext_vector_type(16)));
 typedef float floats __attribute__((ext_vector_type(8)));
 
+typedef _Float16 halves __attribute__((ext_vector_type(16)));
+
 // The signed peak in Q4 is the first maximum by magnitude. A zero
 // block always starts with a positive zero peak, even for negative zeros.
-INLINE float first(const float *x,uints a,uints b,unsigned peak) {
-    if (!peak) return 0;
+INLINE unsigned first(uints a,uints b,unsigned peak) {
 #ifdef __aarch64__
     const uints index={0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15};
     // Prefer positions in the first half, using 32+lane for nonmatches.
     uints second=32-((uints)(b==peak)&16);
     uints pos=index+((uints)(a!=peak)&second);
-    return x[__builtin_reduce_min(pos)];
+    return __builtin_reduce_min(pos);
 #elif defined(__AVX512F__)
     unsigned lo=_mm512_cmpeq_epi32_mask((__m512i)a,_mm512_set1_epi32(peak));
     unsigned hi=_mm512_cmpeq_epi32_mask((__m512i)b,_mm512_set1_epi32(peak));
-    return x[__builtin_ctz(lo | hi<<16)];
+    return __builtin_ctz(lo | hi<<16);
 #else
     unsigned lo=_mm256_movemask_ps((__m256)(a.lo==peak));
     unsigned hi=_mm256_movemask_ps((__m256)(a.hi==peak));
     unsigned r=_mm256_movemask_ps((__m256)(b.lo==peak));
     unsigned s=_mm256_movemask_ps((__m256)(b.hi==peak));
-    return x[__builtin_ctz(lo | hi<<8 | r<<16 | s<<24)];
+    return __builtin_ctz(lo | hi<<8 | r<<16 | s<<24);
 #endif
 }
 
@@ -38,20 +39,44 @@ INLINE ints quantize(values a,int w) {
     return __builtin_convertvector(a+bias,ints);
 }
 
-INLINE long encode(uint8_t *dst,const float *x,long n,int w) {
-    for (long i=0;i<n;i++,dst+=4*w+2,x+=32) {
+INLINE void encode(uint8_t *dst,const void *src,long n,int w,int half) {
+    const uint8_t *x=src;
+    for (long i=0;i<n;i++,dst+=4*w+2,x+=(half?64:128)) {
         values a,b;
-        __builtin_memcpy(&a,x,64);
-        __builtin_memcpy(&b,x+16,64);
+        if (half) {
+            halves l,h;
+            __builtin_memcpy(&l,x,32);
+            __builtin_memcpy(&h,x+32,32);
+            a=__builtin_convertvector(l,values);
+            b=__builtin_convertvector(h,values);
+        } else {
+            __builtin_memcpy(&a,x,64);
+            __builtin_memcpy(&b,x+64,64);
+        }
         uints u=(uints)a&0x7fffffff,v=(uints)b&0x7fffffff;
         unsigned peak=__builtin_reduce_max(__builtin_elementwise_max(u,v));
-        if (peak>=0x7f800000u) return 0;
+        // A nonfinite input invalidates only its own block.
+        if (peak>=0x7f800000u) {
+            dst[0]=0;
+            dst[1]=0x7e;
+            __builtin_memset(dst+2,0,w*4);
+            continue;
+        }
+        // GGML zero blocks use -0 and offset code 8 in Q4, +0 and 0 in Q8.
+        if (!peak) {
+            dst[0]=0;
+            dst[1]=w==4?0x80:0;
+            __builtin_memset(dst+2,w==4?0x88:0,w*4);
+            continue;
+        }
         // Compute the reciprocal while Q4 resolves the first signed peak.
         // 2^-128 is the largest binary32 value whose reciprocal overflows.
         float d=__builtin_bit_cast(float,peak)/(w==4 ? 8 : 127);
         float id=d>0x1p-128f ? 1.0f/d : 0;
         if (w==4) {
-            d=first(x,u,v,peak)/-8;
+            unsigned j=first(u,v,peak);
+            float signedPeak=half?scale(x+2*j):((const float *)x)[j];
+            d=signedPeak/-8;
             id=__builtin_copysignf(id,d);
         }
         _Float16 scale16=d;
@@ -67,11 +92,11 @@ INLINE long encode(uint8_t *dst,const float *x,long n,int w) {
             __builtin_memcpy(dst+18,&h,16);
         }
     }
-    return 1;
 }
 
-INLINE void decode(float *dst,const uint8_t *x,long n,int w) {
-    for (long i=0;i<n;i++,x+=4*w+2,dst+=32) {
+INLINE void decode(void *out,const uint8_t *x,long n,int w,int half) {
+    uint8_t *dst=out;
+    for (long i=0;i<n;i++,x+=4*w+2,dst+=(half?64:128)) {
         float d=scale(x);
         values lo,hi;
 #ifdef __AVX512F__
@@ -92,8 +117,14 @@ INLINE void decode(float *dst,const uint8_t *x,long n,int w) {
             lo=__builtin_convertvector(a.lo,values)*d;
             hi=__builtin_convertvector(a.hi,values)*d;
         }
-        __builtin_memcpy(dst,&lo,64);
-        __builtin_memcpy(dst+16,&hi,64);
+        if (half) {
+            halves l=__builtin_convertvector(lo,halves),h=__builtin_convertvector(hi,halves);
+            __builtin_memcpy(dst,&l,32);
+            __builtin_memcpy(dst+32,&h,32);
+        } else {
+            __builtin_memcpy(dst,&lo,64);
+            __builtin_memcpy(dst+64,&hi,64);
+        }
     }
 }
 
@@ -179,7 +210,7 @@ INLINE void score(double *out,const uint8_t *x,const void *y,long n,int w,int op
 typedef struct { const uint8_t *data; long len,cap; } row;
 INLINE long batch(float *out,const row *rows,const float *q,long n,long count,int w,double *scratch) {
     long i=0;
-#ifdef __AVX512F__
+#ifdef __AVX2__
     // Widen a bounded query once. Keep each row sequential so the
     // hardware prefetcher sees one stream even on large scans.
     if (scratch) {
@@ -198,6 +229,8 @@ INLINE long batch(float *out,const row *rows,const float *q,long n,long count,in
         }
         return 1;
     }
+#endif
+#ifdef __AVX512F__
     // Small batches can share query registers across two Q4 rows.
     if (w==4) {
         for (;i+1<count;i+=2) {

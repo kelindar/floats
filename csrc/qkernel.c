@@ -1,15 +1,15 @@
 #include "qkernel.h"
 
-// gocc: qEncodeSIMD(dst unsafe.Pointer, x unsafe.Pointer, n int, w int) int
-long qEncodeSIMD(uint8_t *dst,const float *x,long n,long w) {
-    if (w==4) return encode(dst,x,n,4);
-    return encode(dst,x,n,8);
+// gocc: qEncodeSIMD(dst unsafe.Pointer, x unsafe.Pointer, n int, w int)
+void qEncodeSIMD(uint8_t *dst,const float *x,long n,long w) {
+    if (w==4) encode(dst,x,n,4,0);
+    else encode(dst,x,n,8,0);
 }
 
 // gocc: qDecodeSIMD(dst unsafe.Pointer, x unsafe.Pointer, n int, w int)
 void qDecodeSIMD(float *dst,const uint8_t *x,long n,long w) {
-    if (w==4) decode(dst,x,n,4);
-    else decode(dst,x,n,8);
+    if (w==4) decode(dst,x,n,4,0);
+    else decode(dst,x,n,8,0);
 }
 
 // gocc: qReduceSIMD(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, n int, w int, op int)
@@ -23,4 +23,12 @@ long qBatchSIMD(float *dst,const void *rows,const float *q,long count,long w,dou
     long n=((const row *)rows)->len/(4*w+2);
     if (w==4) return batch(dst,rows,q,n,count,4,scratch);
     return batch(dst,rows,q,n,count,8,scratch);
+}
+
+// gocc: qConvertSIMD(dst unsafe.Pointer, x unsafe.Pointer, n int, dw int, sw int)
+void qConvertSIMD(void *dst,const void *x,long n,long dw,long sw) {
+    if (dw==4) encode(dst,x,n,4,1);
+    else if (dw==8) encode(dst,x,n,8,1);
+    else if (sw==4) decode(dst,x,n,4,1);
+    else decode(dst,x,n,8,1);
 }

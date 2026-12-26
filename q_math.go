@@ -75,28 +75,52 @@ func qReduce(x, y []byte, q []float32, w, op int) (xy, xx, yy float64) {
 			q = q[32:]
 			continue
 		}
-		var c []byte
-		var t float64
-		if op != qNorm {
-			c = y[j : j+stride]
-			t = float64(qScale(c))
-		}
-		for i := range QBlockSize {
-			a := float64(qCode(b, i, w)) * s
-			if op == qNorm {
+		if op == qNorm {
+			square := func(code int) {
+				a := float64(code) * s
 				xx += a * a
-				continue
 			}
-			r := float64(qCode(c, i, w)) * t
+			if w == 4 {
+				for _, v := range b[2:18] {
+					square(int(v&15) - 8)
+				}
+				for _, v := range b[2:18] {
+					square(int(v>>4) - 8)
+				}
+			} else {
+				for _, v := range b[2:34] {
+					square(int(int8(v)))
+				}
+			}
+			continue
+		}
+		c := y[j : j+stride]
+		t := float64(qScale(c))
+		add := func(u, v int) {
+			a, r := float64(u)*s, float64(v)*t
 			if op == qDistance {
 				d := a - r
 				xy += d * d
-				continue
+				return
 			}
 			xy += a * r
 			if op == qCosine {
 				xx += a * a
 				yy += r * r
+			}
+		}
+		if w == 4 {
+			p, r := b[2:18], c[2:18]
+			for i, v := range p {
+				add(int(v&15)-8, int(r[i]&15)-8)
+			}
+			for i, v := range p {
+				add(int(v>>4)-8, int(r[i]>>4)-8)
+			}
+		} else {
+			p, r := b[2:34], c[2:34]
+			for i, v := range p {
+				add(int(int8(v)), int(int8(r[i])))
 			}
 		}
 	}

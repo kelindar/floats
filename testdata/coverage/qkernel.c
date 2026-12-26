@@ -16,7 +16,12 @@ int main(void) {
         src[32]=-1;
         src[48]=1;
         src[80]=0x1p-130f;
-        assert(qEncodeSIMD(x,src,3,w));
+        qEncodeSIMD(x,src,3,w);
+        _Float16 half[96];
+        qConvertSIMD(half,x,3,16,w);
+        assert(half[32]<-0.99f && half[48]>0.86f);
+        qConvertSIMD(x,half,3,w,16);
+        qEncodeSIMD(x,src,3,w);
         qDecodeSIMD(dst,x,3,w);
         assert(dst[0]==0 && dst[80]==0);
         assert(dst[32]<-0.99f && dst[48]>0.86f);
@@ -49,7 +54,8 @@ int main(void) {
         assert(isfinite(qSumSIMD(x,3,w)));
 
         src[33]=INFINITY;
-        assert(!qEncodeSIMD(x,src,3,w));
+        qEncodeSIMD(x,src,3,w);
+        assert(x[stride+1]==0x7e);
         x[1]=0x7c;
         assert(!qExtremaSIMD(dst,x,3,w));
         assert(isnan(qSumSIMD(x,3,w)));

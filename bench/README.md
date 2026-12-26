@@ -15,6 +15,8 @@ go run . -bench Dot -size 768 -n         # Dot and Dot32 at embedding length 768
 go run . -bench DotBatch -n              # score up to 64 rows per call
 go run . -bench Axpy -n                  # accumulate into float32
 go run . -bench Equal -n                 # compare distinct rows with equal values
+go run . -bench EncodeZero -n            # all-zero Q4 and Q8 blocks
+go run . -bench EncodeNonfinite -n       # infinity in the last Q4 or Q8 block
 go run . -bench Convert -n               # convert to and from FP16
 go run . -bench DotNorm32 -size 768 -n   # fused versus separate dot products
 go run . -bench ScanDot32 -n             # leave the baseline untouched

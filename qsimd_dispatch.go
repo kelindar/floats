@@ -17,7 +17,8 @@ func qEncodeVector(dst []byte, src []float32, w int) bool {
 	if !vector {
 		return false
 	}
-	return qEncodeNative(unsafe.Pointer(&dst[0]), unsafe.Pointer(&src[0]), len(src)/QBlockSize, w) != 0
+	qEncodeNative(unsafe.Pointer(&dst[0]), unsafe.Pointer(&src[0]), len(src)/QBlockSize, w)
+	return true
 }
 
 func qDecodeVector(dst []float32, src []byte, w int) bool {

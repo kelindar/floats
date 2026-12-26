@@ -4,11 +4,12 @@ package floats
 
 import "unsafe"
 
-func qEncodeNative(dst, x unsafe.Pointer, n, w int) int {
+func qEncodeNative(dst, x unsafe.Pointer, n, w int) {
 	if dotProd {
-		return qEncodeSIMDWide(dst, x, n, w)
+		qEncodeSIMDWide(dst, x, n, w)
+		return
 	}
-	return qEncodeSIMD(dst, x, n, w)
+	qEncodeSIMD(dst, x, n, w)
 }
 func qDecodeNative(dst, x unsafe.Pointer, n, w int) {
 	if dotProd {
@@ -25,10 +26,10 @@ func qReduceNative(out, x, y unsafe.Pointer, n, w, op int) {
 	qReduceSIMD(out, x, y, n, w, op)
 }
 func qBatchNative(dst, rows, q unsafe.Pointer, n, count, w int) int {
+	if count >= 32 && n <= qBatchMax/QBlockSize {
+		return qBatchPrepared(dst, rows, q, count, w)
+	}
 	if dotProd {
-		if count >= 32 && n <= qBatchMax/QBlockSize {
-			return qBatchPrepared(dst, rows, q, count, w)
-		}
 		return qBatchSIMDWide(dst, rows, q, count, w, nil)
 	}
 	return qBatchSIMD(dst, rows, q, count, w, nil)
@@ -42,5 +43,16 @@ func qBatchPrepared(dst, rows, q unsafe.Pointer, count, w int) int {
 	var scratch [qBatchMax + 7]float64
 	p := unsafe.Pointer(&scratch[0])
 	p = unsafe.Add(p, -uintptr(p)&63)
-	return qBatchSIMDWide(dst, rows, q, count, w, p)
+	if dotProd {
+		return qBatchSIMDWide(dst, rows, q, count, w, p)
+	}
+	return qBatchSIMD(dst, rows, q, count, w, p)
+}
+
+func qConvertNative(dst, x unsafe.Pointer, n, dw, sw int) {
+	if dotProd {
+		qConvertSIMDWide(dst, x, n, dw, sw)
+		return
+	}
+	qConvertSIMD(dst, x, n, dw, sw)
 }

@@ -188,24 +188,30 @@ func convertVector[D, S Vector](dst D, src S, n int) int {
 		return 0
 	}
 
-	d, dw := flatStorage(dst)
-	a, sw := flatStorage(src)
-	if dw == 0 || sw == 0 {
-		return 0
+	d, dw, dq := vectorStorage(dst)
+	a, sw, sq := vectorStorage(src)
+	if dq || sq {
+		if dw != 16 && sw != 16 {
+			return 0
+		}
+		qConvertNative(unsafe.Pointer(&d[0]), unsafe.Pointer(&a[0]), blocks, dw, sw)
+		return n
 	}
 	convertSIMD(unsafe.Pointer(&d[0]), unsafe.Pointer(&a[0]), blocks, dw<<8|sw)
 	return blocks * 32
 }
 
-func flatStorage[V Vector](v V) ([]byte, int) {
+func vectorStorage[V Vector](v V) (data []byte, width int, quantized bool) {
 	switch x := any(v).(type) {
 	case FP4:
-		return x.data, 4
+		return x.data, 4, false
 	case FP8:
-		return x.Bytes(), 8
+		return x.Bytes(), 8, false
 	case FP16:
-		return x.Bytes(), 16
+		return x.Bytes(), 16, false
+	case Q4:
+		return x.data, 4, true
 	default:
-		return nil, 0
+		return any(v).(Q8).data, 8, true
 	}
 }

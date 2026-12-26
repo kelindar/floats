@@ -7,7 +7,7 @@ package floats
 import "unsafe"
 
 //go:noescape
-func qEncodeSIMDWide(dst unsafe.Pointer, x unsafe.Pointer, n int, w int) int
+func qEncodeSIMDWide(dst unsafe.Pointer, x unsafe.Pointer, n int, w int)
 
 //go:noescape
 func qDecodeSIMDWide(dst unsafe.Pointer, x unsafe.Pointer, n int, w int)
@@ -17,3 +17,6 @@ func qReduceSIMDWide(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, n i
 
 //go:noescape
 func qBatchSIMDWide(dst unsafe.Pointer, rows unsafe.Pointer, q unsafe.Pointer, count int, w int, scratch unsafe.Pointer) int
+
+//go:noescape
+func qConvertSIMDWide(dst unsafe.Pointer, x unsafe.Pointer, n int, dw int, sw int)

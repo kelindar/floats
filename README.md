@@ -184,8 +184,9 @@ floats.DotBatch(scores, rows, query)
 Reuse the rows and scores for subsequent queries. `DotBatch` validates
 all lengths before writing. Keep query, scores and encoded storage
 disjoint. `floats.Convert(dst, src)` accepts all five formats with equal
-lengths and separate storage. It preserves bits for the same format and
-converts through bounded float32 chunks otherwise.
+lengths and separate storage. It preserves bits for the same format.
+On SIMD hardware, conversions between FP16 and Q4 or Q8 round through
+float32 in registers, without a temporary vector.
 
 For Q vectors, change elements by encoding complete blocks. `Scale`
 multiplies each stored scale, including its sign, and rounds once to
@@ -266,8 +267,8 @@ allocations with preallocated buffers.
 | FP16 | 133 | 78 | 94 | 80 | 180 | 351 |
 | FP8 | 347 | 153 | 255 | 158 | 245 | 343 |
 | FP4 | 323 | 136 | 35 | 122 | 209 | 240 |
-| Q4 | 435 | 115 | 179 | 301 | 428 | 254 |
-| Q8 | 330 | 80 | 113 | 266 | 550 | 191 |
+| Q4 | 432 | 90 | 179 | 301 | 428 | 254 |
+| Q8 | 319 | 70 | 113 | 266 | 550 | 191 |
 
 The shared host produced variable timings. See the [search report](bench/search/README.md)
 for portable results, bandwidth, sample variability and top-ten scans.
@@ -279,7 +280,7 @@ The Q kernels use AVX2 and F16C on amd64, wider lanes on supported
 AVX-512 processors, and NEON with optional signed dot products on arm64.
 Mixed search keeps queries in float32 and accumulates in float64.
 Compressed dot products use signed integer products with block scales.
-For batches of at least 32 rows up to 3,072 dimensions, AVX-512
+For batches of at least 32 rows up to 3,072 dimensions, AVX2 or AVX-512
 widens the query once into a cache-line-aligned stack buffer. It then
 streams Q4 and Q8 rows sequentially. Smaller batches and longer queries
 widen query lanes as needed.

@@ -59,6 +59,7 @@ func TestBaselineDots(t *testing.T) {
 	t.Run("batch", TestAxpy)
 	t.Run("cosine", TestPackedCosine)
 	t.Run("parity", TestQParity)
+	t.Run("half", TestQHalfConversion)
 	t.Run("search", TestSearch)
 	t.Run("extremes", TestSearchExtremes)
 	t.Run("units", TestSearchUnits)

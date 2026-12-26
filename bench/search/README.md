@@ -18,6 +18,9 @@ timing variability. Use more samples for latency estimates.
 - Hot operations repeat groups of 128 calls for at least 4 ms. Effective
   bandwidth counts inputs and outputs, including both operands for Dot.
   ToFP16 and FromFP16 use generic Convert with preallocated storage.
+  Q rows for SIMD conversion, encoding and decoding and for portable
+  Dot, Cosine, DistanceSquared and Norm were refreshed separately with
+  the same sample counts.
 - Each scan visits distinct rows in a contiguous 64 MiB allocation.
   The rows repeat 64 Gaussian input patterns. DotBatch writes a score
   array. The other scans accumulate results into a scalar or pair.
@@ -42,9 +45,14 @@ Times in ns per vector. The last two rows use 64 MiB sequential scans.
 
 | Operation | Q4 SIMD | Q4 portable | Q8 SIMD | Q8 portable |
 | --- | ---: | ---: | ---: | ---: |
-| Encode | 435 | 4,734 | 330 | 5,752 |
-| Decode | 115 | 1,766 | 80 | 1,851 |
-| Dot | 179 | 7,933 | 113 | 6,020 |
+| Encode | 432 | 4,734 | 319 | 5,752 |
+| Decode | 90 | 1,766 | 70 | 1,851 |
+| ToFP16 | 160 | 5,003 | 138 | 5,335 |
+| FromFP16 | 512 | 5,927 | 424 | 6,924 |
+| Dot | 179 | 2,755 | 113 | 2,180 |
+| Norm | 143 | 1,297 | 120 | 1,697 |
+| Cosine | 328 | 2,912 | 286 | 2,437 |
+| DistanceSquared | 337 | 3,135 | 309 | 1,956 |
 | Dot32 | 301 | 2,855 | 266 | 2,851 |
 | DotNorm32 | 330 | 3,475 | 333 | 3,558 |
 | Cosine32 | 428 | 3,778 | 550 | 3,628 |
@@ -53,14 +61,34 @@ Times in ns per vector. The last two rows use 64 MiB sequential scans.
 
 The 64 MiB DotBatch scans scored 3.94 million Q4 and 5.24 million Q8
 rows/s. Both numbers include validation and writing one score per row.
-AVX-512 widens the query once for at least 32 rows of up to 3,072
+AVX2 and AVX-512 widen the query once for at least 32 rows of up to 3,072
 elements. Aligning the stack buffer to 64 bytes keeps each vector load
-within one cache line. For other sizes Q4 shares query registers across
+within one cache line. For other sizes AVX-512 Q4 shares query registers across
 two rows and Q8 processes one row at a time.
 
-### Paired comparison
+### Conversion and batch improvements
 
-A separate check linked this checkout and `85be242` into one process.
+A paired comparison against `bf98b3b` used the same EPYC, 1,536
+dimensions and median thread CPU time in ns per row. The two builds
+alternated in one process. Conversion used 41 samples of 256-call
+groups. Batch scans used 23 samples over 89,600 contiguous rows with
+AVX-512 disabled (`GODEBUG=cpu.avx512f=off`). All measured operations
+used zero allocations with preallocated buffers.
+
+| Operation | Q4 before | Q4 after | Q8 before | Q8 after |
+| --- | ---: | ---: | ---: | ---: |
+| ToFP16 | 407 | 157 | 507 | 207 |
+| FromFP16 | 737 | 532 | 683 | 472 |
+| AVX2 DotBatch | 345 | 303 | 308 | 260 |
+
+SIMD conversion rounds through float32 registers. An all-zero block
+can write its canonical bytes immediately. An infinity or NaN now
+marks only its block and the SIMD encoder continues with the next
+block. Dense encoding times were within 1% in this comparison.
+
+### Earlier paired comparison
+
+A separate check linked `bf98b3b` and `85be242` into one process.
 Times below are median thread CPU ns per 1,536-element vector on the same
 EPYC. Each of 65 samples rotated the order of 256-call groups on seeded
 Gaussian data (PCG 11, 12). The batch row used 17 samples of 89,600

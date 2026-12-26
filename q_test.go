@@ -180,6 +180,8 @@ func TestQSpecial(t *testing.T) {
 		// reductions where multiplying a final block sum would hide it.
 		assert.True(t, math.IsInf(float64(at(33)), 1))
 		assert.True(t, math.IsNaN(float64(at(32))))
+		dot, _, _ := b.reduce(nil, v[:], w, qDot32)
+		assert.True(t, math.IsNaN(dot))
 		d, n, _ := b.reduce(nil, v[:], w, qDotNorm32)
 		assert.True(t, math.IsNaN(d) && math.IsNaN(n))
 		assert.True(t, math.IsNaN(b.norm(w)))
@@ -324,4 +326,49 @@ func TestQReciprocalBoundary(t *testing.T) {
 			assert.Equal(t, want, code, "Q%d block %d", w, j)
 		}
 	}
+}
+
+func TestQHalfConversion(t *testing.T) {
+	const n = 65536
+	src := NewFP16(n, make([]byte, 2*n+1)[1:])
+	for i := range src {
+		src[i] = FromBits16(uint16(i))
+	}
+	checkQHalf(t, src, NewQ4, SizeQ4)
+	checkQHalf(t, src, NewQ8, SizeQ8)
+}
+
+func checkQHalf[V Vector](t *testing.T, src FP16, newQ func(int, ...[]byte) V, size func(int) int) {
+	n := src.Len()
+	tmp := make([]float32, n)
+	x := newQ(n, make([]byte, size(n)+1)[1:])
+	ref := newQ(n)
+	src.Decode(tmp)
+	stride := size(n) / (n / 32)
+	qEncode(ref.Bytes(), tmp, (stride-2)/4)
+	Convert(x, src)
+	require.Equal(t, ref.Bytes(), x.Bytes())
+	got, want := NewFP16(n), NewFP16(n)
+	// Include every binary16 scale and arbitrary payloads, including -128.
+	raw := x.Bytes()
+
+	for i := range raw {
+		raw[i] = byte(i * 71)
+	}
+	for k := range 32 {
+		for j := range n / 32 {
+			binary.LittleEndian.PutUint16(raw[j*stride:], uint16(k*n/32+j))
+		}
+		x.Decode(tmp)
+		want.Encode(tmp)
+		Convert(got, x)
+		if !got.EqualBits(want) {
+			for i, v := range got {
+				if v != want[i] {
+					t.Fatalf("%T at %d scale group %d: got %04x want %04x", x, i, k, v.Bits(), want[i].Bits())
+				}
+			}
+		}
+	}
+	require.Zero(t, testing.AllocsPerRun(10, func() { Convert(got, x); Convert(x, src) }))
 }

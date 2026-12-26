@@ -131,6 +131,15 @@ func measure[V vector[V]](b *bench.B, name string, newVector func(int, ...[]byte
 		}
 		enc(0)
 	}
+	if name == "Q4" || name == "Q8" {
+		// Use a separate destination so a filtered run cannot alter later scores.
+		row := newVector(size)
+		zeros := make([]float32, size)
+		bad := append([]float32(nil), a...)
+		bad[size-1] = float32(math.Inf(1))
+		b.Run("EncodeZero/"+label(name, size), func(int) { row.Encode(zeros) })
+		b.Run("EncodeNonfinite/"+label(name, size), func(int) { row.Encode(bad) })
+	}
 	name = label(name, size)
 	b.Run("Encode/"+name, func(int) { x.Encode(a) }, enc)
 	b.Run("Decode/"+name, func(int) { x.Decode(out) }, dec)
