@@ -235,8 +235,16 @@ func BenchmarkConstruction(b *testing.B) {
 	}
 }
 
-// BenchmarkQ8Sparsity places zero blocks independently in each row.
+func BenchmarkQ4Sparsity(b *testing.B) {
+	blockSparsity(b, floats.NewQ4, floats.SizeQ4)
+}
+
 func BenchmarkQ8Sparsity(b *testing.B) {
+	blockSparsity(b, floats.NewQ8, floats.SizeQ8)
+}
+
+// Place zero blocks independently in each row.
+func blockSparsity[V floats.Vector](b *testing.B, newV func([]float32, ...[]byte) V, size func(int) int) {
 	for _, percent := range []int{0, 50, 75, 100} {
 		b.Run(fmt.Sprintf("Zero%d", percent), func(b *testing.B) {
 			const n = 768
@@ -245,9 +253,9 @@ func BenchmarkQ8Sparsity(b *testing.B) {
 			for i := range q {
 				q[i] = float32(r.NormFloat64())
 			}
-			rows := make([]floats.Q8, 256)
+			rows := make([]V, 256)
 			scores := make([]float32, len(rows))
-			stride := floats.SizeQ8(n)
+			stride := size(n)
 			raw := make([]byte, len(rows)*stride)
 			inputs := make([][]float32, len(rows))
 			for i := range rows {
@@ -258,7 +266,7 @@ func BenchmarkQ8Sparsity(b *testing.B) {
 					}
 				}
 				inputs[i] = src
-				rows[i] = floats.NewQ8(src, raw[i*stride:])
+				rows[i] = newV(src, raw[i*stride:])
 			}
 			b.Run("Encode", func(b *testing.B) {
 				b.ReportAllocs()

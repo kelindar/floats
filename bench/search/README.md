@@ -295,7 +295,7 @@ in benchstat.
 Use the same benchmark file in both builds. From the bench module, run
 `GOMAXPROCS=1 go test ./search -run '^$' -bench 'Construction/FP.*/(392|768|784|792)/Encode$' -benchtime 55ms -benchmem`.
 
-### Q8 block sparsity
+### Q4 and Q8 block sparsity
 
 Each 768-dimensional vector has 24 blocks. The benchmark places the
 specified number of all-zero blocks at independently shuffled positions
@@ -303,6 +303,32 @@ in each of 256 rows. Other blocks contain Gaussian values. Encoding
 cycles through the inputs. CosineBatch scores all rows against a single
 dense float32 query. The percentages count whole blocks, not individual
 zero components.
+
+Prepared AVX2 and AVX-512 cosine batches check the first and last
+scale in each row. If either is zero, the loop skips zero-scale blocks.
+Rows with nonzero endpoints use the dense loop even if interior blocks
+are zero. The check requires no changes to the stored vectors.
+
+Median µs per 256-row batch, v0.3.1 → updated, AMD EPYC 9V74,
+Go 1.27.5 on Linux. Builds alternated on one logical CPU for eight
+AVX-512 runs and six AVX2 runs of 55 ms per case. All cases allocated
+zero bytes. At 50% and 75% zero blocks all reductions had p ≤ 0.002
+in benchstat. Dense batches and dense 16,384-row scans showed no
+statistically significant change.
+
+| Zero blocks | Q4 AVX-512 | Q8 AVX-512 | Q4 AVX2 | Q8 AVX2 |
+| ---: | ---: | ---: | ---: | ---: |
+| 50% | 41.77 → 28.31 | 29.10 → 25.33 | 58.89 → 36.20 | 46.11 → 33.83 |
+| 75% | 41.37 → 15.27 | 21.45 → 14.01 | 57.89 → 18.72 | 51.61 → 17.79 |
+
+Use the same benchmark file for both builds. Run from `bench` and
+set `GODEBUG=cpu.avx512f=off` to measure the AVX2 path.
+
+```sh
+GOMAXPROCS=1 go test ./search -run '^$' -bench 'Q.Sparsity/.*/CosineBatch|Scan/Q[48]/768/(Batch256|Stream16K)/packed' -benchtime 55ms -benchmem
+```
+
+#### Earlier Q8 measurements
 
 Median times on an AMD EPYC 9V74 logical CPU, Go 1.27.5, Linux amd64.
 Each cell shows v0.2.1 → updated. Builds alternated for 14 runs of

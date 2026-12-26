@@ -207,6 +207,25 @@ func checkBatchLayout[V Vector](t *testing.T, newV func(int, ...[]byte) V, size 
 		slices.Reverse(scores)
 		DotBatch(got, rows, query)
 		require.Equal(t, scores, got)
+
+		// Zero scales at either end with nonzero payloads and an
+		// interior zero block. Keep one row entirely zero.
+		width := size(QBlockSize)
+		for i, x := range rows {
+			for j := range blocks {
+				if i == 1 || j == 2 || j == (i%2)*(blocks-1) {
+					binary.LittleEndian.PutUint16(x.Bytes()[j*width:], uint16(j%2)<<15)
+				}
+			}
+		}
+		CosineBatch(got, rows, query)
+		for i, x := range rows {
+			if i == 1 {
+				require.True(t, math.IsNaN(float64(got[i])))
+				continue
+			}
+			require.InDelta(t, Cosine(x, query), got[i], 2e-6)
+		}
 	}
 }
 

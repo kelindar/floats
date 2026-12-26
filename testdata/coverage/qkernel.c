@@ -66,6 +66,14 @@ int main(void) {
         assert(cosines[0]==1 && cosines[1]==1);
         assert(Batch(cosines,reversed,q,2,w,tmp,1));
         assert(cosines[0]==1 && cosines[1]==1);
+        const row single={pair,stride,stride};
+        assert(Batch(cosines,&single,q,1,w,tmp,1));
+        assert(cosines[0]==1);
+        // Nonzero endpoint scales select the unrolled dense loop.
+        q[128]=1;
+        Encode(pair,q,5,w);
+        assert(Batch(cosines,ordered,q,2,w,tmp,1/__builtin_sqrt(2.0)));
+        assert(cosines[0]==1 && cosines[1]<0.71f);
         assert(Batch(cosines,rows,src,2,w,scratch,0.5));
         assert(Batch(cosines,rows,src,1,w,0,0.5));
         assert(cosines[0]==cosines[1] && cosines[0]>0.6);

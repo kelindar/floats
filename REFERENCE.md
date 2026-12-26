@@ -250,11 +250,12 @@ an aligned stack buffer for at least 16 cosine rows or 32 dot rows.
 `CosineBatch` scores the first row separately to compute the query norm.
 From 128 dimensions, both prepared batch loops prefetch the next row
 when it isn't adjacent. The dense AVX-512 cosine loop processes four blocks
-per iteration. If a Q8 row begins with a zero scale, the prepared cosine
-loop skips blocks with either sign of zero. Smaller batches and longer
+per iteration. On AVX2 and AVX-512, if the first or last Q4 or Q8
+block has a zero scale, the prepared cosine loop skips every block
+with a positive or negative zero scale. Smaller batches and longer
 queries widen query lanes as needed, sharing them across two Q8 rows
 for cosine. The portable Q8 encoder tracks only the absolute maximum
-and clears all-zero blocks directly. See the [Q8 benchmarks](bench/search/README.md#q8-block-sparsity).
+and clears all-zero blocks directly. See the [sparsity benchmarks](bench/search/README.md#q4-and-q8-block-sparsity).
 On supported AVX-512 CPUs, FP16 encodes 16 floats per conversion.
 FP8 rounds 16 lanes at once and FP4 packs two such groups into 16 bytes.
 Each encoder processes the longest possible AVX-512 prefix, then uses

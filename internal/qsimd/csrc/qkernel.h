@@ -138,11 +138,6 @@ INLINE wide query(const float *p) {
 }
 
 #ifdef __AVX512F__
-// Little-endian binary16. Both signs of zero nullify the whole block.
-INLINE int zeroScale(const uint8_t *x) {
-    return !(x[0] | (x[1]&127));
-}
-
 // Load only the bytes needed for one vector of doubles.
 INLINE parts packed8(const uint8_t *x) {
     typedef uint8_t bytes8 __attribute__((ext_vector_type(8)));
@@ -240,6 +235,14 @@ INLINE float cosineScore(double xy,double xx,double inv) {
 }
 
 #ifdef __AVX2__
+// Either sign of binary16 zero cancels the entire block. The query
+// norm check in CosineBatch has already ruled out NaN and infinity.
+INLINE int zeroScale(const uint8_t *x) {
+    uint16_t bits;
+    __builtin_memcpy(&bits,x,sizeof(bits));
+    return !(bits&0x7fff);
+}
+
 INLINE wide preparedBlock(wide sum,const uint8_t *x,int w,const double *q,acc *xx) {
     wide lanes[4];
     __builtin_memcpy(lanes,q,sizeof(lanes));
@@ -267,18 +270,14 @@ INLINE long batch(float *out,const row *rows,const float *q,long n,long count,in
                         __builtin_prefetch(rows[i+1].data+offset);
                 }
             }
-#ifdef __AVX512F__
-            // A zero first scale suggests a sparse row. Keep the dense
-            // unrolled loop free of per-block branches.
-            if (w==8 && inv && zeroScale(x)) {
-                for (long j=1;j<n;j++) {
-                    const uint8_t *block=x+34*j;
-                    if (!zeroScale(block))
-                        sum=preparedBlock(sum,block,w,scratch+j*32,&xx);
+            // Probe both ends to detect leading or trailing zero blocks.
+            // Keep the dense loop free of per-block branches.
+            if (inv && (zeroScale(x) || zeroScale(x+(n-1)*(4*w+2)))) {
+                for (long j=0;j<n;j++,x+=4*w+2) {
+                    if (!zeroScale(x))
+                        sum=preparedBlock(sum,x,w,scratch+j*32,&xx);
                 }
-            } else
-#endif
-            if (inv && n>=4) {
+            } else if (inv && n>=4) {
 #ifdef __AVX512F__
                 // Overlap unpacking and code squares across blocks while
                 // preserving the order of the two float64 reductions.
