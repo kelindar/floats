@@ -362,7 +362,17 @@ func (x FP4) Norm() float32 { return float32(math.Sqrt(float64(x.Dot(x)))) }
 
 // Cosine returns cosine similarity, or NaN for a zero norm.
 func (x FP4) Cosine(y FP4) float32 {
-	return similarity(float64(x.Dot(y)), float64(x.Dot(x)), float64(y.Dot(y)))
+	if x.n != y.n {
+		panic("floats: unequal lengths")
+	}
+	n, sums := packedCosineVector(x, y)
+	for i := n; i < x.n; i++ {
+		a, b := float64(nibble(x.data, i)), float64(nibble(y.data, i))
+		sums[0] += a * b
+		sums[1] += a * a
+		sums[2] += b * b
+	}
+	return similarity(sums[0], sums[1], sums[2])
 }
 
 // DistanceSquared returns the squared Euclidean distance.

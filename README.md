@@ -70,8 +70,8 @@ fmt.Println(v.Dot32(query[:])) // 4
 
 ## Vector operations
 
-All five types share these methods. Operations on two inputs require equal
-lengths. With caller-provided buffers, vector operations allocate no memory.
+All five types share these methods. The computations below allocate no
+memory when you supply the buffers. Pairwise operations require equal lengths.
 
 | Task | Method | Result |
 | --- | --- | --- |
@@ -86,7 +86,38 @@ lengths. With caller-provided buffers, vector operations allocate no memory.
 | Summation | `v.Sum()` | Sum of all values |
 | Extrema | `v.MinMax()` | Minimum and maximum, preserving signed zeros. Any NaN gives two NaNs |
 | Normalize | `v.Normalize(dst)` | Writes a unit vector to `[]float32`, or zeros for a zero vector |
+| Accumulate | `v.Axpy(dst, alpha)` | Adds `alpha * v.At(i)` to each entry of an equal-length `[]float32` |
+| Compare | `v.Equal(other)`, `v.EqualBits(other)` | Compare decoded values or exact storage of the same type |
 | Rescale | `v.Scale(factor)` | Multiplies in place and rounds to the storage format |
+
+### Score and combine rows
+
+Use `DotBatch` to score a collection of same-format vectors against one
+query. Keep the running total in float32 with `Axpy` and convert the
+result to a storage format when you need it.
+
+```go
+rows := []floats.FP4{floats.NewFP4(3), floats.NewFP4(3)}
+rows[0].Encode([]float32{1, -2, 6})
+rows[1].Encode([]float32{0, 2, 1})
+scores := make([]float32, len(rows))
+floats.DotBatch(scores, rows, []float32{2, 1, 0.5})
+fmt.Println(scores) // [3 2.5]
+
+total := make([]float32, 3)
+for i, row := range rows {
+    row.Axpy(total, scores[i])
+}
+fmt.Println(total) // [3 -1 20.5]
+```
+
+`floats.Convert(dst, src)` converts between any two equal-length vectors.
+To widen a row, allocate `dst := floats.NewFP16(rows[0].Len())` once
+and call `floats.Convert(dst, rows[0])`. Different formats round through float32 one block at a time. Matching
+formats copy the original bits. Use disjoint buffers. Both `Convert` and
+`DotBatch` accept type parameters constrained by `floats.Vector`.
+
+### Read and update elements
 
 Use `All` to read values lazily. You can stop as soon as you find a match.
 
@@ -110,7 +141,13 @@ and `MinMax` on an empty vector panic. Methods check lengths before writing.
 
 `New` constructors allocate zero-filled storage. `Wrap` constructors borrow
 the supplied slices. Assigning a vector to another variable also shares
-storage, so writes through either view change the same data.
+storage, so writes through either view change the same data. Use `v.Clone()`
+for an independent copy, including any scales.
+
+`v.Slice(start, end)` borrows a range of elements. FP8 and FP16 accept any
+valid range. A nonempty FP4 range must start on an even index and end on
+an even index or at `v.Len()`. MX bounds must both be multiples of 32.
+Invalid ranges panic.
 
 ```go
 data := []byte{0xc2, 0x07}
@@ -124,14 +161,34 @@ fmt.Printf("% x\n", data) // ca 07
   `Encode` clears them. `Bytes()` exposes the backing bytes.
 - **FP8 and FP16** wrap `[]byte` and `[]uint16`, respectively. Both support
   indexing and slicing. For typed slices, use `floats.FP8(values8)` or
-  `floats.FP16(values16)`. Choose a byte order with `encoding/binary` when
-  serializing FP16 words.
+  `floats.FP16(values16)`. `Bytes()` exposes FP16 words in native byte order.
 - **MXFP4 and MXFP8** store `Data []byte` and `Scales []floats.E8M0` separately.
   Supply one scale per 16 bytes of MXFP4 data or 32 bytes of MXFP8 data.
 
 Keep data, scales and float32 buffers disjoint. Concurrent reads are safe.
 Synchronize writes, including writes to adjacent FP4 elements that share a
 byte. Leave storage unchanged while iterating.
+
+`Equal` compares decoded float32 values, so signed zeros compare equal
+and NaNs compare unequal. `EqualBits` also checks the length, MX scales
+and any unused FP4 high nibble. Identical NaN encodings compare equal by bits.
+
+## Save and load vectors
+
+`Bytes()` returns a writable view of the payload only. Use `MarshalBinary`
+to save an independent copy or `AppendBinary(dst)` to reuse buffer capacity.
+`UnmarshalBinary` copies its input and leaves the receiver unchanged on
+a length error. The caller supplies the type and message boundary.
+
+| Type | Binary encoding |
+| --- | --- |
+| FP4 | Little-endian uint64 element count followed by all packed bytes |
+| FP8 | Raw bytes |
+| FP16 | Little-endian binary16 words |
+| MXFP4, MXFP8 | All data bytes followed by all scale bytes |
+
+The FP4 count and MX array ordering are package serialization conventions.
+Use `Wrap` for zero-copy access to existing raw storage.
 
 ## Scalars
 
@@ -171,8 +228,14 @@ to run the fuzz tests and check Go and SIMD coverage.
 <details>
 <summary>SIMD kernels and assembly generation</summary>
 
-- On amd64 with AVX-512F, BW, VNNI and FMA, FP4 and MXFP4 `Dot` use byte dot products. FP4 `Dot32` can process 16 values per lookup. MX `Dot32` uses eight float64 lanes.
+- On amd64 with AVX-512F, BW, VNNI and FMA, FP4 and MXFP4 `Dot` use byte dot products. FP4 `Dot32` can process 16 values per lookup. MX `Dot32` uses eight float64 lanes. FP8 and FP16 `Dot` and `Dot32` use 16 float32 lanes.
 - On arm64 with the dot product extension, FP4 and MXFP4 `Dot` use NEON `SDOT`.
+
+The [gocc](https://github.com/kelindar/gocc) kernels accelerate `Axpy`,
+`Equal`, cross-format `Convert`, and `DotBatch` on both architectures.
+For lengths divisible by 32, four rows share each query load. Remaining
+rows use `Dot32`. FP4 cosine computes the dot product and both sums of
+squares in one pass. FP16 to FP4 compares binary16 values directly with the seven rounding midpoints. Short tails and unsupported CPUs use Go fallbacks.
 
 Packed and MX dot products operate directly on compressed storage. FP4 values are multiples of ½, so `Dot` can sum their products in integer quarter units. The SIMD kernels widen or flush their accumulators before they overflow. MX products apply the scales in float64. If the first FP4 `Dot32` reduction produces a nonfinite result, it retries with compensated float64 summation so large products can cancel before rounding. Vector reductions return float32 and their last bits can depend on the order of summation.
 

@@ -41,3 +41,14 @@ func TestVectorLengths(t *testing.T) {
 		t.Fatal("different lengths must not overwrite the default baseline")
 	}
 }
+
+// Generic code is instantiated in the importing module. Check escape
+// analysis here as well as in the library's own tests.
+func TestConversionAllocations(t *testing.T) {
+	for _, n := range []int{33, 4096} {
+		x, y := floats.NewFP4(n), floats.NewFP16(n)
+		if a := testing.AllocsPerRun(20, func() { floats.Convert(y, x); floats.Convert(x, y) }); a != 0 {
+			t.Fatalf("conversion of %d elements allocated %v times", n, a)
+		}
+	}
+}

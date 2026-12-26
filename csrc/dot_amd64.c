@@ -90,3 +90,152 @@ float packedDot32Wide(const uint8_t *x,const float *y,long n) {
         acc+=expand16(_mm_loadu_si32(x+i/2))*_mm512_maskz_loadu_ps(0xff,y+i);
     return _mm512_reduce_add_ps(acc);
 }
+
+// Four independent rows share every query load. The caller supplies
+// complete blocks and handles any remaining rows separately.
+// gocc: packedBatchWide(out unsafe.Pointer, rows unsafe.Pointer, query unsafe.Pointer, n int)
+void packedBatchWide(float *out,const uint8_t **rows,const float *query,long n) {
+    #pragma clang fp contract(off)
+    __m512 a=_mm512_setzero_ps(),b=a,c=a,d=a;
+    for (long i=0;i<n;i+=16) {
+        __m512 q=_mm512_loadu_ps(query+i);
+        a+=q*expand16(_mm_loadl_epi64((const __m128i *)(rows[0]+i/2)));
+        b+=q*expand16(_mm_loadl_epi64((const __m128i *)(rows[1]+i/2)));
+        c+=q*expand16(_mm_loadl_epi64((const __m128i *)(rows[2]+i/2)));
+        d+=q*expand16(_mm_loadl_epi64((const __m128i *)(rows[3]+i/2)));
+    }
+    out[0]=_mm512_reduce_add_ps(a);
+    out[1]=_mm512_reduce_add_ps(b);
+    out[2]=_mm512_reduce_add_ps(c);
+    out[3]=_mm512_reduce_add_ps(d);
+}
+
+// Accumulate three products from the same magnitudes. Transfer the
+// left sign to the right nibble only for the cross product.
+INLINE void cosineBytes(__m512i x,__m512i y,__m512i *xy,__m512i *xx,__m512i *yy) {
+    __m512i mag=_mm512_broadcast_i32x4((__m128i)magnitudes);
+    __m512i val=_mm512_broadcast_i32x4((__m128i)signedUnits);
+    __m512i a=_mm512_shuffle_epi8(mag,x),b=_mm512_shuffle_epi8(mag,y);
+    __m512i signedB=_mm512_shuffle_epi8(val,y^(x&_mm512_set1_epi8(8)));
+    *xy=_mm512_dpbusd_epi32(*xy,a,signedB);
+    *xx=_mm512_dpbusd_epi32(*xx,a,a);
+    *yy=_mm512_dpbusd_epi32(*yy,b,b);
+}
+
+// gocc: packedCosineWide(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, n int)
+void packedCosineWide(double *out,const uint8_t *x,const uint8_t *y,long n) {
+    __m512i mask=_mm512_set1_epi8(15);
+    __m512i xy=_mm512_setzero_si512(),xx=xy,yy=xy;
+    for (long i=0;i<n;i+=128) {
+        __m512i a=_mm512_loadu_si512(x+i/2),b=_mm512_loadu_si512(y+i/2);
+        cosineBytes(a&mask,b&mask,&xy,&xx,&yy);
+        cosineBytes(_mm512_srli_epi16(a,4)&mask,_mm512_srli_epi16(b,4)&mask,&xy,&xx,&yy);
+    }
+    // The caller caps each reduction at 2^23 elements.
+    out[0]=_mm512_reduce_add_epi32(xy)*0.25;
+    out[1]=_mm512_reduce_add_epi32(xx)*0.25;
+    out[2]=_mm512_reduce_add_epi32(yy)*0.25;
+}
+
+// Expand E4M3FN at 1/256 scale. Track NaNs once per reduction instead
+// of forming a binary16 NaN for every occurrence in the hot loop.
+INLINE __m512 widen8(__m128i raw,__m128i *peak) {
+    *peak=_mm_max_epu8(*peak, _mm_and_si128(raw,_mm_set1_epi8(127)));
+    __m256i v=_mm256_cvtepi8_epi16(raw);
+    return _mm512_cvtph_ps(_mm256_and_si256(_mm256_slli_epi16(v,7),_mm256_set1_epi16(0xbfff)));
+}
+
+INLINE __m512 expandFlat(const uint8_t *p,int w,int tail,__m128i *peak) {
+    if (w==8) {
+        __m128i raw=tail ? _mm_loadl_epi64((const __m128i*)p) : _mm_loadu_si128((const __m128i*)p);
+        return widen8(raw,peak);
+    }
+    __m256i raw=tail ? _mm256_zextsi128_si256(_mm_loadu_si128((const __m128i*)p))
+                     : _mm256_loadu_si256((const __m256i*)p);
+    return _mm512_cvtph_ps(raw);
+}
+
+INLINE __m512 flatProduct(__m512 acc,const uint8_t *x,const uint8_t *y,int w,int query,int tail,__m128i *peak) {
+    #pragma clang fp contract(off)
+    __m512 a=expandFlat(x,w,tail,peak);
+    if (query) {
+        // Restore the full E4M3FN exponent before multiplying to avoid
+        // underflow on subnormal queries.
+        __m512 b=tail ? _mm512_maskz_loadu_ps(0xff,y) : _mm512_loadu_ps(y);
+        return acc+(w==8 ? a*256 : a)*b;
+    }
+    // Both formats have short significands, so every finite
+    // product is exact in float32, so fusion keeps its value.
+    return _mm512_fmadd_ps(a,expandFlat(y,w,tail,peak),acc);
+}
+
+// Match the AVX2 horizontal order to keep cancellation and overflow
+// behavior unchanged for float32 queries.
+INLINE float reduceFlat(__m512 sum) {
+    __m256 v=_mm256_add_ps(_mm512_castps512_ps256(sum),
+                          _mm256_castpd_ps(_mm512_extractf64x4_pd(_mm512_castps_pd(sum),1)));
+    __m128 s=_mm_add_ps(_mm256_castps256_ps128(v),_mm256_extractf128_ps(v,1));
+    s=_mm_hadd_ps(s,s);
+    return _mm_cvtss_f32(_mm_hadd_ps(s,s));
+}
+
+INLINE float flatDot(const uint8_t *x,const uint8_t *y,long n,int w,int query) {
+    __m128i peak=_mm_setzero_si128();
+    __m512 sum=_mm512_setzero_ps();
+    long stride=query ? 4 : w/8;
+    long i=0;
+    // Independent sums for encoded vectors. Keep the mixed path at
+    // 16 lanes to match the AVX2 order for full-range float32 inputs.
+    if (!query) {
+        __m512 hi=sum;
+        for (;i+32<=n;i+=32) {
+            sum=flatProduct(sum,x+i*(w/8),y+i*stride,w,0,0,&peak);
+            hi=flatProduct(hi,x+(i+16)*(w/8),y+(i+16)*stride,w,0,0,&peak);
+        }
+        sum+=hi;
+    }
+    for (;i+16<=n;i+=16)
+        sum=flatProduct(sum,x+i*(w/8),y+i*stride,w,query,0,&peak);
+    // Go dispatches multiples of eight. Load only the remaining half-vector.
+    if (i<n) sum=flatProduct(sum,x+i*(w/8),y+i*stride,w,query,1,&peak);
+    if (_mm_movemask_epi8(_mm_cmpeq_epi8(peak,_mm_set1_epi8(127)))) return asFloat(0x7fc00000);
+    float v=reduceFlat(sum);
+    return w==8 && !query ? v*65536 : v;
+}
+
+// gocc: flatDotWide(x unsafe.Pointer, y unsafe.Pointer, n int, w int, query int) float32
+float flatDotWide(const uint8_t *x,const uint8_t *y,long n,long w,long query) {
+    if (w==8) {
+        if (query) return flatDot(x,y,n,8,1);
+        return flatDot(x,y,n,8,0);
+    }
+    if (query) return flatDot(x,y,n,16,1);
+    return flatDot(x,y,n,16,0);
+}
+
+INLINE void batch512(float *out,const uint8_t **rows,const float *query,long n,int w) {
+    __m512 sums[4]={0};
+    __m128i peak[4]={0};
+    for (long i=0;i<n;i+=16) {
+        #pragma clang loop unroll(full)
+        for (int j=0;j<4;j++)
+            sums[j]=flatProduct(sums[j],rows[j]+i*(w/8),(const uint8_t*)(query+i),w,1,0,&peak[j]);
+    }
+    for (int j=0;j<4;j++) {
+        float v=reduceFlat(sums[j]);
+        if (_mm_movemask_epi8(_mm_cmpeq_epi8(peak[j],_mm_set1_epi8(127)))) v=asFloat(0x7fc00000);
+        out[j]=v;
+    }
+}
+
+// gocc: flatBatchWide(out unsafe.Pointer, rows unsafe.Pointer, query unsafe.Pointer, n int, w int)
+void flatBatchWide(float *out,const uint8_t **rows,const float *query,long n,long w) {
+    if (w==8) batch512(out,rows,query,n,8);
+    else batch512(out,rows,query,n,16);
+}
+
+// gocc: mxBatchWide(out unsafe.Pointer, rows unsafe.Pointer, scales unsafe.Pointer, query unsafe.Pointer, blocks int, w int)
+void mxBatchWide(float *out,const uint8_t **rows,const uint8_t **scales,const float *query,long blocks,long w) {
+    if (w==4) scoreMixed(out,rows,scales,query,blocks,4);
+    else scoreMixed(out,rows,scales,query,blocks,8);
+}

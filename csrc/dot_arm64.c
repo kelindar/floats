@@ -38,3 +38,18 @@ double mxDotProd(const uint8_t *x,const uint8_t *sx,const uint8_t *y,const uint8
     }
     return sum;
 }
+
+// gocc: packedCosineProd(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, n int)
+void packedCosineProd(double *out,const uint8_t *x,const uint8_t *y,long n) {
+    int32x4_t xy=vdupq_n_s32(0),xx=xy,yy=xy;
+    for (long i=0;i<n;i+=32) {
+        bytes16 a=vld1q_u8(x+i/2),b=vld1q_u8(y+i/2);
+        signed16 u=units(a&15),v=units(b&15),s=units(a>>4),t=units(b>>4);
+        xy=vdotq_s32(vdotq_s32(xy,u,v),s,t);
+        xx=vdotq_s32(vdotq_s32(xx,u,u),s,s);
+        yy=vdotq_s32(vdotq_s32(yy,v,v),t,t);
+    }
+    out[0]=vaddvq_s32(xy)*0.25;
+    out[1]=vaddvq_s32(xx)*0.25;
+    out[2]=vaddvq_s32(yy)*0.25;
+}

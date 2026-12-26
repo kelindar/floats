@@ -44,6 +44,7 @@ func guarded(t *testing.T, fill byte) []byte {
 func TestGuardedDots(t *testing.T) {
 	left, right := guarded(t, 0x22), guarded(t, 0xaa)
 	scale, query := guarded(t, 127), guarded(t, 0)
+	dst, half := make([]float32, limit), floats.NewFP16(limit)
 	for _, end := range []bool{false, true} {
 		// Place each slice flush against the left or right guard.
 		take := func(data []byte, n int) []byte {
@@ -59,6 +60,15 @@ func TestGuardedDots(t *testing.T) {
 			if x.Dot(y) != -float32(n) || x.Dot(x) != float32(n) || x.Dot32(q) != 0 {
 				t.Fatalf("FP4 length %d end=%t", n, end)
 			}
+			if n <= 257 || n%128 == 0 || n >= limit-1 {
+				checkKernels(t, x, q, dst[:n], half[:n])
+				checkKernels(t, floats.WrapFP8(take(left, n)), q, dst[:n], half[:n])
+				words := unsafe.Slice((*uint16)(unsafe.Pointer(&take(left, 2*n)[0])), n)
+				checkKernels(t, floats.WrapFP16(words), q, dst[:n], half[:n])
+				if x.Cosine(y) != -1 {
+					t.Fatalf("cosine at length %d", n)
+				}
+			}
 			if n%floats.MXBlockSize != 0 {
 				continue
 			}
@@ -69,10 +79,26 @@ func TestGuardedDots(t *testing.T) {
 				t.Fatalf("MXFP4 length %d end=%t", n, end)
 			}
 			m, o := floats.WrapMXFP8(take(left, n), scales), floats.WrapMXFP8(take(right, n), scales)
+			checkKernels(t, u, q, dst[:n], half[:n])
+			checkKernels(t, m, q, dst[:n], half[:n])
 			want := float32(n) * floats.Float8(0x22).Float32() * floats.Float8(0xaa).Float32()
 			if m.Dot(o) != want || m.Dot32(q) != 0 {
 				t.Fatalf("MXFP8 length %d end=%t", n, end)
 			}
 		}
+	}
+}
+
+func checkKernels[V interface {
+	floats.Vector
+	Equal(V) bool
+	Dot(V) float32
+}](t *testing.T, x V, q, dst []float32, half floats.FP16) {
+	var scores [4]float32
+	floats.DotBatch(scores[:], []V{x, x, x, x}, q)
+	x.Axpy(dst, 1)
+	floats.Convert(half, x)
+	if scores != [4]float32{} || !x.Equal(x) || x.Dot(x) < 0 {
+		t.Fatalf("%T length %d", x, len(q))
 	}
 }

@@ -3,6 +3,7 @@
 package floats
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -20,6 +21,8 @@ func TestPortableDispatch(t *testing.T) {
 	src[0], src[31] = 1, 2
 	x := NewMXFP4(32)
 	x.Encode(src[:])
+	assert.True(t, x.Equal(x))
+	assert.False(t, x.Equal(NewMXFP4(32)))
 	x.Decode(dst[:])
 	assert.Equal(t, src, dst)
 	assert.Equal(t, float32(5), x.Dot(x))
@@ -50,10 +53,64 @@ func TestBaselineDots(t *testing.T) {
 	dotProd = false
 	t.Cleanup(func() { dotProd = previous })
 	t.Run("packed", TestPackedDots)
+	t.Run("flat", TestFlatDots)
+	t.Run("flat-special", TestFlatSpecial)
 	t.Run("chunks", TestPackedDotChunks)
 	t.Run("scaled", TestMXDots)
 	t.Run("lanes", TestMXDotLanes)
 	t.Run("order", TestMXDotOrder)
 	t.Run("overflow", TestPackedDot32Overflow)
 	t.Run("special", TestMXSpecial)
+}
+
+// Include every tail and use unaligned sub-slices to exercise both SIMD widths.
+func TestFlatDots(t *testing.T) {
+	for n := range 130 {
+		a, b := NewFP8(n + 1)[1:], NewFP8(n + 1)[1:]
+		x, y := NewFP16(n + 1)[1:], NewFP16(n + 1)[1:]
+		q := make([]float32, n+1)[1:]
+		var want float32
+		for i := range n {
+			v := float32(i%11-5) * .5
+			q[i] = float32(i%17 - 8)
+			a.Set(i, v)
+			b.Set(i, q[i])
+			x.Set(i, v)
+			y.Set(i, q[i])
+			want += v * q[i]
+		}
+		assert.Equal(t, want, a.Dot(b))
+		assert.Equal(t, want, x.Dot(y))
+		assert.Equal(t, want, a.Dot32(q))
+		assert.Equal(t, want, x.Dot32(q))
+	}
+}
+
+func TestFlatSpecial(t *testing.T) {
+	const n = 56
+	a, b := NewFP8(n), NewFP8(n)
+	x, y := NewFP16(n), NewFP16(n)
+	q := make([]float32, n)
+	for i := range n {
+		b[i] = New8(1)
+		y[i] = New16(1)
+		a[i] = Float8(0x7f | ((i & 1) << 7))
+		x[i] = Float16(0x7c01)
+		assert.True(t, math.IsNaN(float64(a.Dot(b))))
+		assert.True(t, math.IsNaN(float64(b.Dot(a))))
+		assert.True(t, math.IsNaN(float64(a.Dot32(q))))
+		assert.True(t, math.IsNaN(float64(x.Dot(y))))
+		assert.True(t, math.IsNaN(float64(x.Dot32(q))))
+		x[i] = Float16(0xfc00)
+		assert.True(t, math.IsInf(float64(x.Dot(y)), -1))
+		assert.True(t, math.IsNaN(float64(x.Dot32(q))))
+		a[i], x[i] = 0, 0
+	}
+	q[n-1] = math.SmallestNonzeroFloat32
+	assert.Equal(t, q[n-1], b.Dot32(q))
+	assert.Equal(t, q[n-1], y.Dot32(q))
+	q[0] = math.MaxFloat32
+	q[16] = -math.MaxFloat32
+	assert.Equal(t, q[n-1], b.Dot32(q))
+	assert.Equal(t, q[n-1], y.Dot32(q))
 }

@@ -20,3 +20,25 @@ func mxDot32Native(x, sx, y unsafe.Pointer, blocks, w int) float32 {
 func packedDot32Native(x, y unsafe.Pointer, n int) float32 {
 	return packedDot32SIMD(x, y, n)
 }
+
+func packedBatchNative(out, rows, query unsafe.Pointer, n int) {
+	packedBatchSIMD(out, rows, query, n)
+}
+
+func packedCosineNative(out, x, y unsafe.Pointer, n int) {
+	if dotProd {
+		packedCosineProd(out, x, y, n)
+		return
+	}
+	packedCosineSIMD(out, x, y, n)
+}
+
+func flatWide(x, y unsafe.Pointer, n, w, query int) (float32, bool) { return 0, false }
+
+func mxBatchNative(out, rows, scales, query unsafe.Pointer, n, w int) {
+	mxBatchSIMD(out, rows, scales, query, n, w)
+}
+
+func flatBatchNative(out, rows, query unsafe.Pointer, n, w int) {
+	flatBatchSIMD(out, rows, query, n, w)
+}

@@ -10,19 +10,21 @@ case "$("$cc" "$@" -dumpmachine)" in
     aarch64*|arm64*) dot=(-march=armv8-a+dotprod) ;;
     *) echo "Expected amd64 or arm64" >&2; exit 1 ;;
 esac
-for unit in MX SIMD DOT; do
+for unit in MX SIMD DOT EQUAL; do
     opts=()
     src=kernels
     if [[ "$unit" == DOT ]]; then
         opts=("${dot[@]}")
         src=dot
+    elif [[ "$unit" == EQUAL ]]; then
+        src=equal
     fi
     "$cc" "$@" "${opts[@]}" -O1 -fprofile-instr-generate -fcoverage-mapping -fcoverage-mcdc \
         -D"$unit" -UNDEBUG "testdata/coverage/$src.c" -o "$tmp/$unit"
     LLVM_PROFILE_FILE="$tmp/$unit.raw" ${RUNNER:+"$RUNNER"} "$tmp/$unit"
 done
 "${LLVM_PROFDATA:-llvm-profdata}" merge -sparse "$tmp/"*.raw -o "$tmp/all.profdata"
-args=("$tmp/MX" -object "$tmp/SIMD" -object "$tmp/DOT" -instr-profile="$tmp/all.profdata")
+args=("$tmp/MX" -object "$tmp/SIMD" -object "$tmp/DOT" -object "$tmp/EQUAL" -instr-profile="$tmp/all.profdata")
 "${LLVM_COV:-llvm-cov}" report "${args[@]}" -show-mcdc-summary csrc | tee "$tmp/report"
 # Check exact missed counts. Rounded percentages can hide a missed path.
 awk '$1=="TOTAL" && NF==16 {

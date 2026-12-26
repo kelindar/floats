@@ -178,7 +178,10 @@ void mxQuantizeSIMD(uint8_t *dst,uint8_t *scales,const float *src,long blocks,lo
 INLINE void dequantize(float *dst,const uint8_t *x,const uint8_t *scales,long blocks,int w) {
     for (long b=0;b<blocks;b++) {
         float s = scale(scales[b]);
-        if (w==8) {
+        // A reserved scale overrides the payload, even a negative NaN.
+        if (scales[b]==255) {
+            for (int i=0;i<32;i++) dst[i]=s;
+        } else if (w==8) {
             for (int i=0;i<32;i+=16) {
                 halves16 h=expand8x16(x+i);
                 // Applying 256 to the scale itself can overflow.
@@ -488,4 +491,166 @@ void mxCosine4SIMD(double *out,const uint8_t *x,const uint8_t *sx,
 void mxCosine8SIMD(double *out,const uint8_t *x,const uint8_t *sx,
                    const uint8_t *y,const uint8_t *sy,long blocks) {
     cosineBlocks(out,x,sx,y,sy,blocks,8);
+}
+
+// Match Go's explicit float32 rounding of the product, including overflow.
+INLINE void addScaled(float *dst,floats8 v,float alpha) {
+    #pragma clang fp contract(off)
+    floats8 result=read8(dst)+v*alpha;
+    __builtin_memcpy(dst,&result,sizeof(result));
+}
+
+INLINE void axpyLoop(float *dst,const uint8_t *x,const uint8_t *scales,long n,int w,float alpha) {
+    long i=0;
+    for (;i+32<=n;i+=32) {
+        floats8 a,b,c,d;
+        if (w==4) {
+            expandBlock4(x+i/2,&a,&b,&c,&d);
+        } else {
+            halves16 lo=expand8x16(x+i),hi=expand8x16(x+i+16);
+            a=__builtin_convertvector(lo.lo,floats8)*256;
+            b=__builtin_convertvector(lo.hi,floats8)*256;
+            c=__builtin_convertvector(hi.lo,floats8)*256;
+            d=__builtin_convertvector(hi.hi,floats8)*256;
+        }
+        // Apply the MX scale before alpha to reproduce At(i), even for
+        // scales that overflow or underflow when combined with alpha.
+        if (scales) {
+            float s=scale(scales[i/32]);
+            a*=s; b*=s; c*=s; d*=s;
+        }
+        addScaled(dst+i,a,alpha);
+        addScaled(dst+i+8,b,alpha);
+        addScaled(dst+i+16,c,alpha);
+        addScaled(dst+i+24,d,alpha);
+    }
+    // Only unscaled vectors can have a partial block.
+    for (;i<n;i+=8) addScaled(dst+i,elements(x+i*w/8,w),alpha);
+}
+
+// gocc: axpySIMD(dst unsafe.Pointer, x unsafe.Pointer, scales unsafe.Pointer, n int, w int, alpha float32)
+void axpySIMD(float *dst,const uint8_t *x,const uint8_t *scales,long n,long w,float alpha) {
+    if (w==16) {
+        for (long i=0;i<n;i+=8) {
+            half8 h;
+            __builtin_memcpy(&h,x+2*i,sizeof(h));
+            addScaled(dst+i,__builtin_convertvector(h,floats8),alpha);
+        }
+    } else if (w==8) axpyLoop(dst,x,scales,n,8,alpha);
+    else axpyLoop(dst,x,scales,n,4,alpha);
+}
+
+// gocc: packedBatchSIMD(out unsafe.Pointer, rows unsafe.Pointer, query unsafe.Pointer, n int)
+void packedBatchSIMD(float *out,const uint8_t **rows,const float *query,long n) {
+    floats8 lo[4]={0},hi[4]={0};
+    for (long i=0;i<n;i+=32) {
+        floats8 u=read8(query+i),v=read8(query+i+8);
+        floats8 s=read8(query+i+16),t=read8(query+i+24);
+        #pragma clang loop unroll(full)
+        for (int j=0;j<4;j++) {
+            floats8 a,b,c,d;
+            expandBlock4(rows[j]+i/2,&a,&b,&c,&d);
+            lo[j]+=a*u;
+            hi[j]+=b*v;
+            lo[j]+=c*s;
+            hi[j]+=d*t;
+        }
+    }
+    for (int j=0;j<4;j++) out[j]=total8(lo[j]+hi[j]);
+}
+
+INLINE int sumShorts(shorts v) {
+    return __builtin_reduce_add(__builtin_convertvector(v.lo,lanes)
+                               +__builtin_convertvector(v.hi,lanes));
+}
+
+// Accumulate exact quarter-units in bounded chunks as in packedDot.
+// gocc: packedCosineSIMD(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, n int)
+void packedCosineSIMD(double *out,const uint8_t *x,const uint8_t *y,long n) {
+    int64_t xy=0,xx=0,yy=0;
+    for (long start=0;start<n;start+=2048) {
+        long end=start+2048<n ? start+2048 : n;
+        shorts cross=0,left=0,right=0;
+        for (long i=start;i<end;i+=32) {
+            bytes16 a,b;
+            __builtin_memcpy(&a,x+i/2,16);
+            __builtin_memcpy(&b,y+i/2,16);
+            shorts u=wideUnits(a&15),v=wideUnits(b&15);
+            shorts s=wideUnits(a>>4),t=wideUnits(b>>4);
+            cross+=u*v+s*t;
+            left+=u*u+s*s;
+            right+=v*v+t*t;
+        }
+        xy+=sumShorts(cross);
+        xx+=sumShorts(left);
+        yy+=sumShorts(right);
+    }
+    out[0]=xy*0.25;
+    out[1]=xx*0.25;
+    out[2]=yy*0.25;
+}
+
+// gocc: mxBatchSIMD(out unsafe.Pointer, rows unsafe.Pointer, scales unsafe.Pointer, query unsafe.Pointer, blocks int, w int)
+void mxBatchSIMD(float *out,const uint8_t **rows,const uint8_t **scales,const float *query,long blocks,long w) {
+    if (w==4) scoreMixed(out,rows,scales,query,blocks,4);
+    else scoreMixed(out,rows,scales,query,blocks,8);
+}
+
+// Compare binary16 magnitudes to the seven exact E2M1 midpoints.
+// Each true lane is -1. Alternating > and >= rounds ties to even.
+INLINE void halfToPacked(uint8_t *dst,const uint8_t *src,long blocks) {
+    for (long i=0;i<blocks*32;i+=16) {
+        shorts bits;
+        __builtin_memcpy(&bits,src+2*i,32);
+        shorts a=bits&0x7fff;
+        shorts code=-((a>0x3400)+(a>=0x3a00)+(a>0x3d00)+(a>=0x3f00)
+                     +(a>0x4100)+(a>=0x4300)+(a>0x4500));
+        // Infinity saturates. NaNs map to a zero with the original sign.
+        code=(code&(a<=0x7c00))|((bits>>12)&8);
+        bytes16 q=__builtin_convertvector(code,bytes16);
+        bytes8 packed=q.even|(q.odd<<4);
+        __builtin_memcpy(dst+i/2,&packed,8);
+    }
+}
+
+// A single float32 block keeps MX scale selection and rounding identical
+// to Decode followed by Encode. Nil scale arrays denote unscaled storage.
+// gocc: convertSIMD(dst unsafe.Pointer, ds unsafe.Pointer, src unsafe.Pointer, ss unsafe.Pointer, blocks int, widths int)
+void convertSIMD(uint8_t *dst,uint8_t *ds,const uint8_t *src,const uint8_t *ss,long blocks,long widths) {
+    if (widths==((4<<8)|16) && !ds) {
+        halfToPacked(dst,src,blocks);
+        return;
+    }
+    int dw=widths>>8, sw=widths&255;
+    for (long b=0;b<blocks;b++,src+=4*sw,dst+=4*dw) {
+        float v[32];
+        if (ss) {
+            dequantize(v,src,ss+b,1,sw);
+        } else {
+            for (int i=0;i<4;i++) {
+                floats8 a;
+                if (sw==16) {
+                    half8 h;
+                    __builtin_memcpy(&h,src+16*i,16);
+                    a=__builtin_convertvector(h,floats8);
+                } else a=elements(src+i*sw,sw);
+                __builtin_memcpy(v+8*i,&a,32);
+            }
+        }
+        if (ds) quantize(dst,ds+b,v,1,dw);
+        else if (dw==4) {
+            for (int i=0;i<4;i++) {
+                bytes8 codes;
+                narrow((uint8_t*)&codes,v+8*i,8,4,1,126,7,0,0x1p22f);
+                __auto_type packed=codes.even|(codes.odd<<4);
+                __builtin_memcpy(dst+4*i,&packed,4);
+            }
+        } else if (dw==8) narrow(dst,v,32,8,3,120,126,127,0x1p14f);
+        else {
+            for (int i=0;i<4;i++) {
+                half8 h=__builtin_convertvector(read8(v+8*i),half8);
+                __builtin_memcpy(dst+16*i,&h,16);
+            }
+        }
+    }
 }

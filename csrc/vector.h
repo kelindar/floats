@@ -205,3 +205,21 @@ INLINE void scaleLoop(void *dst, const void *src, long n, float factor, int w, i
         }
     }
 }
+
+// Reuse each query load across four independent Dot32 reductions.
+INLINE void flatBatch(float *out,const uint8_t **rows,const float *query,long n,int w) {
+    floats8 lo[4]={0},hi[4]={0};
+    for (long i=0;i<n;i+=16) {
+        floats8 u,v;
+        __builtin_memcpy(&u,query+i,sizeof(u));
+        __builtin_memcpy(&v,query+i+8,sizeof(v));
+        #pragma clang loop unroll(full)
+        for (int j=0;j<4;j++) {
+            floats8 a,b;
+            loadPair(rows[j],i,w,&a,&b);
+            lo[j]+=a*u;
+            hi[j]+=b*v;
+        }
+    }
+    for (int j=0;j<4;j++) out[j]=total(lo[j]+hi[j]);
+}

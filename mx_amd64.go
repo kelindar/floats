@@ -53,3 +53,18 @@ func mxCosine4SIMD(out unsafe.Pointer, x unsafe.Pointer, sx unsafe.Pointer, y un
 
 //go:noescape
 func mxCosine8SIMD(out unsafe.Pointer, x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, sy unsafe.Pointer, blocks int)
+
+//go:noescape
+func axpySIMD(dst unsafe.Pointer, x unsafe.Pointer, scales unsafe.Pointer, n int, w int, alpha float32)
+
+//go:noescape
+func packedBatchSIMD(out unsafe.Pointer, rows unsafe.Pointer, query unsafe.Pointer, n int)
+
+//go:noescape
+func packedCosineSIMD(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, n int)
+
+//go:noescape
+func mxBatchSIMD(out unsafe.Pointer, rows unsafe.Pointer, scales unsafe.Pointer, query unsafe.Pointer, blocks int, w int)
+
+//go:noescape
+func convertSIMD(dst unsafe.Pointer, ds unsafe.Pointer, src unsafe.Pointer, ss unsafe.Pointer, blocks int, widths int)

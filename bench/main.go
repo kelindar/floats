@@ -17,10 +17,9 @@ import (
 )
 
 type vector[V any] interface {
-	Encode([]float32)
-	Decode([]float32)
+	floats.Vector
+	Equal(V) bool
 	Dot(V) float32
-	Dot32([]float32) float32
 	Cosine(V) float32
 	DistanceSquared(V) float32
 	Norm() float32
@@ -38,6 +37,7 @@ var (
 	file          = flag.String("file", "bench.gob", "saved measurements")
 	dry           = flag.Bool("n", false, "leave saved measurements unchanged")
 	result, other float32
+	matched       bool
 )
 
 func main() {
@@ -112,6 +112,47 @@ func measure[V vector[V]](b *bench.B, name string, newVector func(int) V, a, q [
 	b.Run("Decode/"+name, func(int) { x.Decode(out) }, dec)
 	b.Run("Dot/"+name, func(int) { result = x.Dot(y) })
 	b.Run("Dot32/"+name, func(int) { result = x.Dot32(q) })
+	if strings.HasPrefix("Equal/"+name, *prefix) {
+		other := newVector(size)
+		other.Encode(a)
+		b.Run("Equal/"+name, func(int) { matched = x.Equal(other) }, func(int) {
+			matched = true
+			for i := range size {
+				if x.At(i) != other.At(i) {
+					matched = false
+					break
+				}
+			}
+		})
+	}
+	scratch := make([]float32, size)
+	if strings.HasPrefix("Convert/"+name+"/toFP16", *prefix) || strings.HasPrefix("Convert/"+name+"/fromFP16", *prefix) {
+		half := floats.NewFP16(size)
+		half.Encode(a)
+		b.Run("Convert/"+name+"/toFP16", func(int) { floats.Convert(half, x) }, func(int) { x.Decode(scratch); half.Encode(scratch) })
+		b.Run("Convert/"+name+"/fromFP16", func(int) { floats.Convert(y, half) }, func(int) { half.Decode(scratch); y.Encode(scratch) })
+		y.Encode(q)
+	}
+	b.Run("Axpy/"+name, func(int) { x.Axpy(out, .125) }, func(int) {
+		x.Decode(scratch)
+		for i, v := range scratch {
+			out[i] += .125 * v
+		}
+	})
+	if strings.HasPrefix("DotBatch/"+name, *prefix) {
+		// Separate row storage and one query, with a bounded working set.
+		rows := make([]V, max(1, min(64, (1<<22)/size)))
+		scores := make([]float32, len(rows))
+		for i := range rows {
+			rows[i] = newVector(size)
+			rows[i].Encode(a)
+		}
+		b.Run("DotBatch/"+name, func(int) { floats.DotBatch(scores, rows, q) }, func(int) {
+			for i, row := range rows {
+				scores[i] = row.Dot32(q)
+			}
+		})
+	}
 	b.Run("Sum/"+name, func(int) { result = x.Sum() })
 	b.Run("Norm/"+name, func(int) { result = x.Norm() })
 	b.Run("Cosine/"+name, func(int) { result = x.Cosine(y) })

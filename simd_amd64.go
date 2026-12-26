@@ -56,3 +56,6 @@ func scaleSIMD(d unsafe.Pointer, x unsafe.Pointer, n int, f float32, w int)
 
 //go:noescape
 func normalizeSIMD(d unsafe.Pointer, x unsafe.Pointer, n int, f float32, w int)
+
+//go:noescape
+func flatBatchSIMD(out unsafe.Pointer, rows unsafe.Pointer, query unsafe.Pointer, n int, w int)

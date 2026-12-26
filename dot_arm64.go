@@ -11,3 +11,6 @@ func packedDotProd(x unsafe.Pointer, y unsafe.Pointer, n int) float64
 
 //go:noescape
 func mxDotProd(x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, sy unsafe.Pointer, blocks int) float64
+
+//go:noescape
+func packedCosineProd(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, n int)

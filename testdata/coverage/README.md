@@ -10,7 +10,7 @@ uncovered Go statement in either the native or the `noasm` build.
 bash testdata/coverage/go.sh
 go test -race ./...
 go test ./testdata/bounds  # Linux and macOS
-for target in Scalar Vectors VectorConversion MX PackedDot MXDot; do
+for target in Scalar Vectors VectorConversion MX PackedDot MXDot Binary Operations; do
     go test -run '^$' -fuzz "^Fuzz${target}$" -fuzztime=30s .
     go test -tags noasm -run '^$' -fuzz "^Fuzz${target}$" -fuzztime=30s .
 done
@@ -42,7 +42,7 @@ QEMU_LD_PREFIX=/usr/aarch64-linux-gnu RUNNER=qemu-aarch64 \
     bash testdata/coverage/kernels.sh --target=aarch64-linux-gnu
 ```
 
-This builds all three gocc C translation units for the selected architecture
+This builds all four gocc C translation units for the selected architecture
 with LLVM instrumentation and requires full region, function, line, branch
 and MC/DC coverage. LLVM counts compound decisions for MC/DC. The harness rotates inputs through
 vector lanes to verify mask selection. The Go tests exercise the generated

@@ -14,6 +14,11 @@ int main(void) {
     assert(packedDotProd(x,y,(1<<23)+128)==-36.0*((1<<23)+128));
     assert(packedDotProd(x,x,224)==36*224);
     assert(packedDotProd(x,y,32)==-36*32);
+#ifdef __aarch64__
+    double sums[3];
+    packedCosineProd(sums,x,y,128);
+    assert(sums[0]==-128*36 && sums[1]==128*36 && sums[2]==128*36);
+#endif
 
     uint8_t sx[7]={127,128,129,130,131,132,133};
     uint8_t sy[7]={127,126,125,124,123,122,121};
@@ -27,15 +32,55 @@ int main(void) {
         sy[i]=127-i;
     }
 #ifndef __aarch64__
-    float q[32];
+    // Exercise both full groups and the eight-element remainder.
+    uint8_t a8[64],b8[64];
+    uint16_t a16[64],b16[64];
+    float query[64];
+    for (int i=0;i<64;i++) {
+        a8[i]=0x38; b8[i]=0xc0;
+        a16[i]=0x3c00; b16[i]=0xc000;
+        query[i]=-2;
+    }
+    for (int n=8;n<=64;n+=8) {
+        assert(flatDotWide(a8,b8,n,8,0)==-2*n);
+        assert(flatDotWide(a8,(const uint8_t*)query,n,8,1)==-2*n);
+        assert(flatDotWide((const uint8_t*)a16,(const uint8_t*)b16,n,16,0)==-2*n);
+        assert(flatDotWide((const uint8_t*)a16,(const uint8_t*)query,n,16,1)==-2*n);
+    }
+    const uint8_t *flat[4]={a8,b8,(const uint8_t*)a16,(const uint8_t*)b16};
+    const uint8_t *flat16[4]={flat[2],flat[3],flat[2],flat[3]};
+    float batch[4];
+    flatBatchWide(batch,flat16,query,64,16);
+    assert(batch[0]==-128 && batch[1]==256);
+    b8[63]=0xff;
+    flatBatchWide(batch,flat,query,64,8);
+    assert(batch[0]==-128 && isnan(batch[1]));
+    assert(isnan(flatDotWide(a8,b8,64,8,0)));
+    a8[7]=0x7f;
+    assert(isnan(flatDotWide(a8,(const uint8_t*)query,8,8,1)));
+
+    double sums[3];
+    packedCosineWide(sums,x,y,128);
+    assert(sums[0]==-128*36 && sums[1]==128*36 && sums[2]==128*36);
+    const uint8_t *rows[4]={x,y,x,y};
+    float scores[4],q[32];
     for (int i=0;i<32;i++) q[i]=1;
+    packedBatchWide(scores,rows,q,32);
+    assert(scores[0]==192 && scores[1]==-192 && scores[2]==192 && scores[3]==-192);
     assert(packedDot32Wide(x,q,8)==48);
     assert(packedDot32Wide(x,q,24)==144);
     assert(packedDot32Wide(x,q,16)==96);
     assert(packedDot32Wide(x,q,32)==192);
     assert(mxDot32Wide(x,sx,q,1,4)==192);
     assert(mxDot32Wide(x,sx,q,1,8)==7680);
+    const uint8_t *factors[4]={sx,sx,sx,sx};
+    mxBatchWide(scores,rows,factors,q,1,4);
+    assert(scores[0]==192);
+    mxBatchWide(scores,rows,factors,q,1,8);
+    assert(scores[0]==7680);
     x[31]=0xff;
+    mxBatchWide(scores,rows,factors,q,1,8);
+    assert(isnan(scores[0]));
     assert(isnan(mxDot32Wide(x,sx,q,1,8)));
     sx[0]=255;
     assert(isnan(mxDot32Wide(x,sx,q,1,4)));

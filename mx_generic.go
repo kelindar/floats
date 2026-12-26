@@ -24,3 +24,9 @@ func (x compact) scaleVector(float32) int        { return 0 }
 func normalizeWideVector([]float32, float64) int { return 0 }
 
 func mxCosineDispatch(x, y mxBlocks, w int) float32 { return mxCosinePortable(x, y, w) }
+
+func axpyVector([]float32, []byte, []E8M0, int, float32) int { return 0 }
+
+func batchVector[V Vector]([]float32, []V, []float32) int { return 0 }
+func packedCosineVector(FP4, FP4) (int, [3]float64)       { return 0, [3]float64{} }
+func convertVector[D, S Vector](dst D, src S, n int) int  { return 0 }

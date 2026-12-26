@@ -9,6 +9,10 @@ cd bench  # from the repository root
 go run .                                 # save a local baseline in bench.gob
 go run . -bench Dot32                    # compare and update matching rows
 go run . -bench Dot -size 768 -n         # Dot and Dot32 at embedding length 768
+go run . -bench DotBatch -n              # score up to 64 rows per call
+go run . -bench Axpy -n                  # accumulate into float32
+go run . -bench Equal -n                 # compare distinct rows with equal values
+go run . -bench Convert -n               # convert to and from FP16
 go run . -bench ScanDot32 -n             # leave the baseline untouched
 go run . -bench Scalar/weights -n        # per-value conversion costs
 go run . -bench All -n                   # compare iteration with indexed reads
@@ -17,13 +21,51 @@ go run -tags noasm . -file portable.gob  # separate portable baseline
 
 Use `-samples` and `-duration` to control sampling. The default is 20 samples
 of 10 ms. The `vs prev` column compares with saved data. The `vs ref` column
-compares FP16 conversions with x448/float16 and `All` with `At`. A verdict
-of `uncertain` means the measurements do not establish a difference or
+compares FP16 conversions with x448/float16 and `All` with `At`. For `Axpy`, the
+reference decodes into reusable scratch and then updates the destination.
+`Convert` uses separate Decode and Encode calls as its reference. `DotBatch`
+uses a loop of SIMD Dot32 calls. `Equal` compares against an elementwise
+loop using `At`. A verdict of `uncertain` means the measurements do not
+establish a difference or
 equivalence. Scalar cases use 65,536 inputs. Vector length defaults to
 4,096. Use `-size` with a positive multiple of 32. Non-default lengths have
 separate benchmark names to keep the baselines comparable. By default
 `ScanDot32` streams 32,768 distinct rows of 4,096 values against one query
 and reports time per scan. Longer rows reduce the row count to limit memory.
+
+## SIMD operations
+
+At 4,096 elements on an AMD EPYC 9V74 (Linux amd64, Go 1.27.5), paired
+runs against `c5b3176` measured the following throughput changes. Each
+implementation ran 95 samples of 10 ms on one CPU with pre-encoded
+standard normal inputs. All rows reported zero allocations.
+
+| Operation | Time per call | Throughput change |
+| --- | ---: | ---: |
+| FP4 Cosine | 196 ns | +70% |
+| FP8 Dot | 529 ns | +44% |
+| FP8 Dot32 | 422 ns | +33% |
+| FP16 Dot | 300 ns | Inconclusive |
+| FP16 Dot32 | 281 ns | Inconclusive |
+| MXFP4 Dot32 | 803 ns | Inconclusive |
+| MXFP8 Dot32 | 1.0 µs | Inconclusive |
+
+On the same CPU, `Axpy` used zero allocations and beat a separate decode
+and update loop at 4,096 elements (50 samples of 8 ms, factor 0.125).
+
+| Format | Time per call | Throughput relative to two passes |
+| --- | ---: | ---: |
+| FP4 | 567 ns | 6.6× |
+| FP8 | 600 ns | 4.7× |
+| FP16 | 205 ns | 13× |
+| MXFP4 | 661 ns | 5.7× |
+| MXFP8 | 728 ns | 4.9× |
+
+Batch gains depend on format and row length. At 64 rows of 4,096 elements,
+40 samples of 8 ms showed 14% higher throughput for FP4 and 15% for MXFP8
+relative to calling `Dot32` per row. FP8, FP16 and MXFP4 were inconclusive.
+Run the same commands on your target CPU. ARM64 correctness was checked
+under emulation, which cannot predict Apple Silicon throughput.
 
 ## Packed and MX dot products
 

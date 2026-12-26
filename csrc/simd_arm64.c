@@ -177,3 +177,9 @@ void normalizeSIMD(void *d, const void *x, long n, float f, long w) {
     else if (w == 8) scaleLoop(d, x, n, f, 8, 1);
     else scaleLoop(d, x, n, f, 16, 1);
 }
+
+// gocc: flatBatchSIMD(out unsafe.Pointer, rows unsafe.Pointer, query unsafe.Pointer, n int, w int)
+void flatBatchSIMD(float *out,const uint8_t **rows,const float *query,long n,long w) {
+    if (w==8) flatBatch(out,rows,query,n,8);
+    else flatBatch(out,rows,query,n,16);
+}

@@ -17,3 +17,18 @@ func mxDot32Wide(x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, blocks i
 
 //go:noescape
 func packedDot32Wide(x unsafe.Pointer, y unsafe.Pointer, n int) float32
+
+//go:noescape
+func packedBatchWide(out unsafe.Pointer, rows unsafe.Pointer, query unsafe.Pointer, n int)
+
+//go:noescape
+func packedCosineWide(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, n int)
+
+//go:noescape
+func flatDotWide(x unsafe.Pointer, y unsafe.Pointer, n int, w int, query int) float32
+
+//go:noescape
+func flatBatchWide(out unsafe.Pointer, rows unsafe.Pointer, query unsafe.Pointer, n int, w int)
+
+//go:noescape
+func mxBatchWide(out unsafe.Pointer, rows unsafe.Pointer, scales unsafe.Pointer, query unsafe.Pointer, blocks int, w int)

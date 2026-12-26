@@ -2,7 +2,10 @@
 
 package floats
 
-import "unsafe"
+import (
+	"math"
+	"unsafe"
+)
 
 //go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/mx.c -s _amd64 -a amd64 -p floats -O3 -m avx2,f16c --compiler-option=-fno-fast-math
 //go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/mx.c -s _arm64 -a arm64 -p floats -O3 --compiler-option=-fno-fast-math
@@ -155,4 +158,109 @@ func mxCosineDispatch(x, y mxBlocks, w int) float32 {
 		mxCosine8SIMD(unsafe.Pointer(&sums), a, sa, b, sb, len(x.Scales))
 	}
 	return similarity(sums[0], sums[1], sums[2])
+}
+
+func axpyVector(dst []float32, data []byte, scales []E8M0, w int, alpha float32) int {
+	n := len(dst) &^ 7
+	if !vector || n == 0 {
+		return 0
+	}
+	axpySIMD(unsafe.Pointer(&dst[0]), unsafe.Pointer(&data[0]), unsafe.Pointer(unsafe.SliceData(scales)), n, w, alpha)
+	return n
+}
+
+// Score four rows per call, sharing query loads. Dot32 handles leftovers.
+func batchVector[V Vector](dst []float32, rows []V, query []float32) int {
+	n := len(query)
+	if !vector || n == 0 || n%32 != 0 {
+		return 0
+	}
+	q := unsafe.Pointer(&query[0])
+	i := 0
+	for ; i+4 <= len(rows); i += 4 {
+		var data, scales [4]unsafe.Pointer
+		out := unsafe.Pointer(&dst[i])
+		ptr := unsafe.Pointer(&data)
+		switch r := any(rows[i : i+4]).(type) {
+		case []FP4:
+			for j := range data {
+				data[j] = unsafe.Pointer(&r[j].data[0])
+			}
+			packedBatchNative(out, ptr, q, n)
+			for j := range data {
+				if math.Float32bits(dst[i+j])&0x7fffffff >= 0x7f800000 {
+					dst[i+j] = r[j].dot32Retry(query)
+				}
+			}
+		case []FP8:
+			for j := range data {
+				data[j] = unsafe.Pointer(&r[j][0])
+			}
+			flatBatchNative(out, ptr, q, n, 8)
+		case []FP16:
+			for j := range data {
+				data[j] = unsafe.Pointer(&r[j][0])
+			}
+			flatBatchNative(out, ptr, q, n, 16)
+		case []MXFP4:
+			for j := range data {
+				data[j], scales[j] = unsafe.Pointer(&r[j].Data[0]), unsafe.Pointer(&r[j].Scales[0])
+			}
+			mxBatchNative(out, ptr, unsafe.Pointer(&scales), q, n/32, 4)
+		case []MXFP8:
+			for j := range data {
+				data[j], scales[j] = unsafe.Pointer(&r[j].Data[0]), unsafe.Pointer(&r[j].Scales[0])
+			}
+			mxBatchNative(out, ptr, unsafe.Pointer(&scales), q, n/32, 8)
+		}
+	}
+	return i
+}
+
+func packedCosineVector(x, y FP4) (int, [3]float64) {
+	var sums [3]float64
+	if !vector {
+		return 0, sums
+	}
+
+	// Even at maximum magnitude the integer reductions fit in int32.
+	n := x.n &^ 31
+	for i := 0; i < n; {
+		count := min(1<<23, n-i)
+		var part [3]float64
+		packedCosineNative(unsafe.Pointer(&part), unsafe.Pointer(&x.data[i/2]), unsafe.Pointer(&y.data[i/2]), count)
+		for j := range sums {
+			sums[j] += part[j]
+		}
+		i += count
+	}
+	return n, sums
+}
+
+func vectorStorage[V Vector](v V) (data []byte, scales []E8M0, width int) {
+	switch x := any(v).(type) {
+	case FP4:
+		return x.data, nil, 4
+	case FP8:
+		return x.Bytes(), nil, 8
+	case FP16:
+		return x.Bytes(), nil, 16
+	case MXFP4:
+		return x.Data, x.Scales, 4
+	default:
+		y := any(v).(MXFP8)
+		return y.Data, y.Scales, 8
+	}
+}
+
+func convertVector[D, S Vector](dst D, src S, n int) int {
+	blocks := n / MXBlockSize
+	if !vector || blocks == 0 {
+		return 0
+	}
+	d, ds, dw := vectorStorage(dst)
+	s, ss, sw := vectorStorage(src)
+	// Pack the two widths to fit gocc's six-argument amd64 ABI.
+	convertSIMD(unsafe.Pointer(&d[0]), unsafe.Pointer(unsafe.SliceData(ds)), unsafe.Pointer(&s[0]), unsafe.Pointer(unsafe.SliceData(ss)), blocks, dw<<8|sw)
+	return blocks * MXBlockSize
 }

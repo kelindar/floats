@@ -94,24 +94,28 @@ INLINE double totalWide(const wide8 *v) {
     return two[0]+two[1];
 }
 
+// Queries span the full float32 range. Widen before multiplying so
+// a small block scale can bring large products back into range.
+INLINE void mixedInput(const uint8_t *x,bytes32 *peak,int w,wide8 *a,wide8 *b,wide8 *c,wide8 *d) {
+    if (w==4) {
+        loadMixed4(x,a,b,c,d);
+    } else {
+        halves16 first,last;
+        dotInput8(x,peak,&first,&last);
+        *a=__builtin_convertvector(first.lo,wide8);
+        *b=__builtin_convertvector(first.hi,wide8);
+        *c=__builtin_convertvector(last.lo,wide8);
+        *d=__builtin_convertvector(last.hi,wide8);
+    }
+}
+
 INLINE float mixedDot(const uint8_t *x,const uint8_t *sx,const float *y,long blocks,int w) {
     bytes32 peak=0;
     double sum=0;
     for (long i=0;i<blocks;i++) {
         if (sx[i]==255) return asFloat(0x7fc00000);
-        // Queries span the full float32 range. Widen before multiplying
-        // so a small block scale can bring large products back into range.
         wide8 a,b,c,d;
-        if (w==4) {
-            loadMixed4(x,&a,&b,&c,&d);
-        } else {
-            halves16 first,last;
-            dotInput8(x,&peak,&first,&last);
-            a=__builtin_convertvector(first.lo,wide8);
-            b=__builtin_convertvector(first.hi,wide8);
-            c=__builtin_convertvector(last.lo,wide8);
-            d=__builtin_convertvector(last.hi,wide8);
-        }
+        mixedInput(x,&peak,w,&a,&b,&c,&d);
         wide8 partial=a*__builtin_convertvector(read8(y),wide8);
         partial+=b*__builtin_convertvector(read8(y+8),wide8);
         partial+=c*__builtin_convertvector(read8(y+16),wide8);
@@ -123,4 +127,38 @@ INLINE float mixedDot(const uint8_t *x,const uint8_t *sx,const float *y,long blo
     }
     if (__builtin_reduce_max(peak)==127) return asFloat(0x7fc00000);
     return sum;
+}
+
+// Widen the query once per block, including when scoring multiple rows.
+INLINE double mixedBlock(const uint8_t *x,uint8_t scale,bytes32 *peak,int w,
+                         const wide8 *q) {
+    wide8 a,b,c,d;
+    mixedInput(x,peak,w,&a,&b,&c,&d);
+    wide8 partial=a*q[0];
+    partial+=b*q[1];
+    partial+=c*q[2];
+    partial+=d*q[3];
+    // FP4 units are doubled, FP8 halves are divided by 256.
+    return totalWide(&partial)*power(scale-(w==4 ? 128 : 119));
+}
+
+INLINE void scoreMixed(float *out,const uint8_t **rows,const uint8_t **scales,
+                       const float *y,long blocks,int w) {
+    bytes32 peak[4]={0};
+    double sum[4]={0};
+    for (long i=0;i<blocks;i++,y+=32) {
+        wide8 q[4];
+        for (int k=0;k<4;k++) q[k]=__builtin_convertvector(read8(y+8*k),wide8);
+        #pragma clang loop unroll(full)
+        for (int j=0;j<4;j++) {
+            uint8_t scale=scales[j][i];
+            // A reserved scale poisons only its own result.
+            if (scale==255) sum[j]=asFloat(0x7fc00000);
+            sum[j]+=mixedBlock(rows[j]+i*w*4,scale,&peak[j],w,q);
+        }
+    }
+    for (int j=0;j<4;j++) {
+        if (__builtin_reduce_max(peak[j])==127) sum[j]=asFloat(0x7fc00000);
+        out[j]=sum[j];
+    }
 }

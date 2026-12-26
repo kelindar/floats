@@ -48,6 +48,9 @@ func dotVector[T scalar](a, b []T) (int, float32) {
 		return 0, 0
 	}
 	x, y := unsafe.Pointer(&a[0]), unsafe.Pointer(&b[0])
+	if s, ok := flatWide(x, y, n, width[T](), 0); ok {
+		return n, s
+	}
 	switch any(a).(type) {
 	case []Float4:
 		return n, dot4(x, y, n)
@@ -83,7 +86,12 @@ func dot32Vector[T scalar](x []T, y []float32) (int, float32) {
 	if !vector || n == 0 {
 		return 0, 0
 	}
-	return n, dot32SIMD(unsafe.Pointer(&x[0]), unsafe.Pointer(&y[0]), n, width[T]())
+	a, b := unsafe.Pointer(&x[0]), unsafe.Pointer(&y[0])
+	w := width[T]()
+	if s, ok := flatWide(a, b, n, w, 1); ok {
+		return n, s
+	}
+	return n, dot32SIMD(a, b, n, w)
 }
 
 func distanceVector[T scalar](x, y []T) (int, float32) {
