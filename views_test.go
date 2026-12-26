@@ -180,32 +180,34 @@ func TestBorrowFP16Bytes(t *testing.T) {
 
 func TestStorageSizes(t *testing.T) {
 	t.Run("FP4", func(t *testing.T) {
-		checkStorage(t, floats.NewFP4, floats.SizeFP4, 65, 33)
+		checkStorage(t, floats.NewFP4, floats.NewFP4, floats.SizeFP4, 65, 33)
 		assert.Equal(t, math.MaxInt/2+1, floats.SizeFP4(math.MaxInt))
 	})
 	t.Run("FP8", func(t *testing.T) {
-		checkStorage(t, floats.NewFP8, floats.SizeFP8, 65, 65)
+		checkStorage(t, floats.NewFP8, floats.NewFP8, floats.SizeFP8, 65, 65)
 		assert.Equal(t, math.MaxInt, floats.SizeFP8(math.MaxInt))
 	})
 	t.Run("FP16", func(t *testing.T) {
-		checkStorage(t, floats.NewFP16, floats.SizeFP16, 65, 130)
+		checkStorage(t, floats.NewFP16, floats.NewFP16, floats.SizeFP16, 65, 130)
 		assert.Equal(t, math.MaxInt-1, floats.SizeFP16(math.MaxInt/2))
 		assert.Panics(t, func() { floats.SizeFP16(math.MaxInt/2 + 1) })
 	})
 	t.Run("Q4", func(t *testing.T) {
-		checkStorage(t, floats.NewQ4, floats.SizeQ4, 64, 36)
+		checkStorage(t, floats.NewQ4, floats.NewQ4, floats.SizeQ4, 64, 36)
 		assert.Equal(t, math.MaxInt/32*18, floats.SizeQ4(math.MaxInt/32*32))
 		assert.Panics(t, func() { floats.SizeQ4(33) })
+		assert.Panics(t, func() { floats.NewQ4(make([]float32, 33)) })
 	})
 	t.Run("Q8", func(t *testing.T) {
-		checkStorage(t, floats.NewQ8, floats.SizeQ8, 64, 68)
+		checkStorage(t, floats.NewQ8, floats.NewQ8, floats.SizeQ8, 64, 68)
 		assert.Equal(t, math.MaxInt/34*34, floats.SizeQ8(math.MaxInt/34*32))
 		assert.Panics(t, func() { floats.SizeQ8((math.MaxInt/34 + 1) * 32) })
 		assert.Panics(t, func() { floats.SizeQ8(31) })
+		assert.Panics(t, func() { floats.NewQ8(make([]float32, 31)) })
 	})
 }
 
-func checkStorage[V vectorView[V]](t *testing.T, newVector func(int, ...[]byte) V, size func(int) int, n, want int) {
+func checkStorage[V vectorView[V]](t *testing.T, newVector func(int, ...[]byte) V, fromValues func([]float32, ...[]byte) V, size func(int) int, n, want int) {
 	t.Helper()
 	require.Equal(t, want, size(n))
 	assert.Zero(t, size(0))
@@ -227,4 +229,33 @@ func checkStorage[V vectorView[V]](t *testing.T, newVector func(int, ...[]byte) 
 	assert.Equal(t, expected.Bytes(), buf[:want])
 	assert.Equal(t, byte(0x7f), buf[want])
 	assert.True(t, x.Equal(newVector(n)))
+
+	values := make([]float32, n)
+	for i := range values {
+		values[i] = float32(i%13-6) / 2
+	}
+	expected.Encode(values)
+	assert.Zero(t, fromValues(nil).Len())
+	assert.Equal(t, expected.Bytes(), fromValues(values).Bytes())
+	assert.Panics(t, func() { fromValues(values, buf[:want-1]) })
+	assert.Panics(t, func() { fromValues(values, buf, buf) })
+	assert.Equal(t, byte(0x7f), buf[want])
+	encoded := fromValues(values, buf)
+	require.Equal(t, n, encoded.Len())
+	assert.Equal(t, want, cap(encoded.Bytes()))
+	assert.Same(t, &buf[0], &encoded.Bytes()[0])
+	assert.Equal(t, expected.Bytes(), x.Bytes())
+	assert.Equal(t, byte(0x7f), buf[want])
+}
+
+func TestConstructorAllocs(t *testing.T) {
+	values := make([]float32, 768)
+	buf := make([]byte, floats.SizeFP16(len(values)))
+	require.Zero(t, testing.AllocsPerRun(100, func() {
+		floats.NewFP4(values, buf)
+		floats.NewFP8(values, buf)
+		floats.NewFP16(values, buf)
+		floats.NewQ4(values, buf)
+		floats.NewQ8(values, buf)
+	}))
 }

@@ -25,8 +25,8 @@ Install with Go 1.27 or later.
 go get github.com/kelindar/floats
 ```
 
-Start with a small vector in half precision. The constructor takes the number
-of elements. `Encode` writes into the same storage each time you call it.
+Pass a `[]float32` to any vector constructor to encode the values immediately.
+Pass an `int` instead to allocate a zero vector or borrow existing bytes.
 
 ```go
 package main
@@ -38,14 +38,24 @@ import (
 )
 
 func main() {
-    v := floats.NewFP16(3)
-    v.Encode([]float32{3, 4, 0})
+    v := floats.NewFP16([]float32{3, 4, 0})
 
     query := []float32{1, 0, 0}
     fmt.Println(len(v.Bytes()))  // 6 bytes
     fmt.Println(v.Dot(query))    // 3
     fmt.Println(v.Cosine(query)) // 0.6
 }
+```
+
+With a supplied buffer, the first argument determines whether the constructor
+writes to it. Use `Encode` to reuse the same vector for new values.
+
+```go
+buf := make([]byte, floats.SizeFP16(len(values)))
+v := floats.NewFP16(values, buf)         // Encode into buf.
+view := floats.NewFP16(len(values), buf) // Borrow buf without writing.
+v.Encode(other)                          // Overwrite the same storage.
+fmt.Println(view.At(0))                  // Reads the updated value.
 ```
 
 Use `v.At(i)` to read one value or `v.Decode(dst)` to fill a `[]float32`.
@@ -81,8 +91,7 @@ directly as long as their lengths match.
 
 ```go
 // input is a []float32 with 1,536 elements.
-row := floats.NewQ8(len(input))
-row.Encode(input)
+row := floats.NewQ8(input)
 
 compact := floats.NewQ4(row.Len())
 floats.Convert(compact, row)
@@ -99,8 +108,7 @@ per document.
 // documents is a [][]float32 with 768 values per document.
 rows := make([]floats.Q8, len(documents))
 for i, doc := range documents {
-    rows[i] = floats.NewQ8(len(doc))
-    rows[i].Encode(doc)
+    rows[i] = floats.NewQ8(doc)
 }
 scores := make([]float32, len(rows))
 ```

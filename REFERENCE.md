@@ -2,9 +2,27 @@
 
 ## Storage and ownership
 
-Every format has `NewX(n, src ...[]byte)` and `SizeX(n)`. Omit the buffer
-for newly allocated zero values. Supply one buffer to borrow its required
-prefix without copying or clearing it. Negative lengths, incomplete Q
+Every format has a generic constructor and a size helper. For example,
+`SizeFP16(n)` gives the required byte count for all four calls below.
+
+| Call | Storage | Initial contents |
+| --- | --- | --- |
+| `NewFP16(n)` | New | Zeros |
+| `NewFP16(n, buf)` | Borrowed | Existing bytes, unchanged |
+| `NewFP16(values)` | New | Encoded float32 values |
+| `NewFP16(values, buf)` | Borrowed | Overwritten with encoded values |
+
+The first argument is an `int` or a `[]float32`. For a slice, the length
+is inferred and encoding uses the same rounding as `v.Encode(values)`.
+The input values are never retained. Keep them disjoint from the output
+buffer. Only the required prefix of the buffer is used.
+
+For an empty input, pass `0` or `[]float32(nil)`. Untyped `nil` cannot
+determine the input type. When storing a constructor as a function without
+an expected signature, use `makeRow := floats.NewFP16[int]` or
+`encodeRow := floats.NewFP16[[]float32]`.
+
+Negative lengths, incomplete Q
 blocks, size overflow, short buffers and multiple buffers panic. Zero
 length is valid. To pad an input, explicitly append zeros to the next
 multiple of `floats.QBlockSize` (32) and pad every query the same way.

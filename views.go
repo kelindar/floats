@@ -9,6 +9,16 @@ import (
 	"unsafe"
 )
 
+// vectorInput distinguishes a length from values to encode. A nil
+// []float32 and a zero length both construct an empty vector.
+func vectorInput[T int | []float32](src T) (int, []float32) {
+	if n, ok := any(src).(int); ok {
+		return n, nil
+	}
+	values := any(src).([]float32)
+	return len(values), values
+}
+
 // storage isolates the vector from any trailing bytes in a shared buffer.
 func storage(size int, src [][]byte) []byte {
 	switch len(src) {

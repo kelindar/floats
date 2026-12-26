@@ -88,11 +88,17 @@ func SizeFP4(n int) int {
 	return n/2 + n%2
 }
 
-// NewFP4 allocates n zero elements or borrows the first SizeFP4(n)
-// bytes of one buffer without clearing it. Invalid lengths, a short
-// buffer or multiple buffers panic.
-func NewFP4(n int, src ...[]byte) FP4 {
-	return FP4{storage(SizeFP4(n), src), n}
+// NewFP4 accepts a length or float32 values. A length allocates a zero
+// vector or borrows the supplied buffer unchanged. Values are encoded
+// into new storage or the first SizeFP4(len(values)) bytes of the buffer.
+// Invalid lengths, short buffers and multiple buffers panic.
+func NewFP4[T int | []float32](src T, buf ...[]byte) FP4 {
+	n, values := vectorInput(src)
+	x := FP4{storage(SizeFP4(n), buf), n}
+	if values != nil {
+		x.Encode(values)
+	}
+	return x
 }
 
 // Len returns the number of elements, excluding any padding.
@@ -154,12 +160,18 @@ func SizeFP8(n int) int {
 	return n
 }
 
-// NewFP8 allocates n zero elements or borrows the first SizeFP8(n)
-// bytes of one buffer without clearing it. Invalid lengths, a short
-// buffer or multiple buffers panic.
-func NewFP8(n int, src ...[]byte) FP8 {
-	data := storage(SizeFP8(n), src)
-	return unsafe.Slice((*Float8)(unsafe.Pointer(unsafe.SliceData(data))), n)
+// NewFP8 accepts a length or float32 values. A length allocates a zero
+// vector or borrows the supplied buffer unchanged. Values are encoded
+// into new storage or the first SizeFP8(len(values)) bytes of the buffer.
+// Invalid lengths, short buffers and multiple buffers panic.
+func NewFP8[T int | []float32](src T, buf ...[]byte) FP8 {
+	n, values := vectorInput(src)
+	data := storage(SizeFP8(n), buf)
+	x := FP8(unsafe.Slice((*Float8)(unsafe.Pointer(unsafe.SliceData(data))), n))
+	if values != nil {
+		x.Encode(values)
+	}
+	return x
 }
 
 // Len returns the number of elements.
@@ -218,14 +230,20 @@ func SizeFP16(n int) int {
 	return 2 * n
 }
 
-// NewFP16 allocates n zero elements or borrows the first SizeFP16(n)
-// bytes of one buffer without clearing it. Invalid lengths, a short
-// buffer or multiple buffers panic.
+// NewFP16 accepts a length or float32 values. A length allocates a zero
+// vector or borrows the supplied buffer unchanged. Values are encoded
+// into new storage or the first SizeFP16(len(values)) bytes of the buffer.
+// Invalid lengths, short buffers and multiple buffers panic.
 // Words use native byte order. Any byte offset works on amd64 and arm64.
 // Elsewhere, supply two-byte aligned storage.
-func NewFP16(n int, src ...[]byte) FP16 {
-	data := storage(SizeFP16(n), src)
-	return unsafe.Slice((*Float16)(unsafe.Pointer(unsafe.SliceData(data))), n)
+func NewFP16[T int | []float32](src T, buf ...[]byte) FP16 {
+	n, values := vectorInput(src)
+	data := storage(SizeFP16(n), buf)
+	x := FP16(unsafe.Slice((*Float16)(unsafe.Pointer(unsafe.SliceData(data))), n))
+	if values != nil {
+		x.Encode(values)
+	}
+	return x
 }
 
 // Len returns the number of elements.

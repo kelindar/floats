@@ -87,10 +87,19 @@ func (x qBlocks) decode(dst []float32, w int) {
 // SizeQ4 returns the storage for n elements. Invalid lengths panic.
 func SizeQ4(n int) int { return qSize(n, 18) }
 
-// NewQ4 allocates n zero elements or borrows the first SizeQ4(n) bytes
-// of one buffer without clearing them. n must be a nonnegative multiple
-// of QBlockSize. Invalid lengths, short or multiple buffers panic.
-func NewQ4(n int, src ...[]byte) Q4 { return Q4{storage(SizeQ4(n), src)} }
+// NewQ4 accepts a length or float32 values. A length allocates a zero
+// vector or borrows the supplied buffer unchanged. Values are encoded
+// into new storage or the first SizeQ4(len(values)) bytes of the buffer.
+// Invalid lengths, short buffers and multiple buffers panic.
+// The length must be a multiple of QBlockSize.
+func NewQ4[T int | []float32](src T, buf ...[]byte) Q4 {
+	n, values := vectorInput(src)
+	x := Q4{storage(SizeQ4(n), buf)}
+	if values != nil {
+		x.Encode(values)
+	}
+	return x
+}
 
 // Len returns the number of elements.
 func (x Q4) Len() int { return qBlocks(x).blocks(4) * QBlockSize }
@@ -175,10 +184,19 @@ func (x Q4) Scale(factor float32) { qBlocks(x).scale(factor, 4) }
 // SizeQ8 returns the storage for n elements. Invalid lengths panic.
 func SizeQ8(n int) int { return qSize(n, 34) }
 
-// NewQ8 allocates n zero elements or borrows the first SizeQ8(n) bytes
-// of one buffer without clearing them. n must be a nonnegative multiple
-// of QBlockSize. Invalid lengths, short or multiple buffers panic.
-func NewQ8(n int, src ...[]byte) Q8 { return Q8{storage(SizeQ8(n), src)} }
+// NewQ8 accepts a length or float32 values. A length allocates a zero
+// vector or borrows the supplied buffer unchanged. Values are encoded
+// into new storage or the first SizeQ8(len(values)) bytes of the buffer.
+// Invalid lengths, short buffers and multiple buffers panic.
+// The length must be a multiple of QBlockSize.
+func NewQ8[T int | []float32](src T, buf ...[]byte) Q8 {
+	n, values := vectorInput(src)
+	x := Q8{storage(SizeQ8(n), buf)}
+	if values != nil {
+		x.Encode(values)
+	}
+	return x
+}
 
 // Len returns the number of elements.
 func (x Q8) Len() int { return qBlocks(x).blocks(8) * QBlockSize }
