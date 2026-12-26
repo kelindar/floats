@@ -5,30 +5,40 @@ import (
 	"math"
 	"slices"
 	"testing"
-
-	"github.com/kelindar/floats"
 )
 
-// Compare the independent scalar simulation with the public encoders.
-func TestThreshold(t *testing.T) {
-	x := dataset("heavy", 1536, 4, 42)
-	for _, width := range []int{4, 8} {
-		data := make([]byte, len(x)*width/8)
-		scales := make([]floats.E8M0, len(x)/block)
-		encode(data, scales, x, width, "threshold")
-		if width == 4 {
-			v := floats.NewMXFP4(len(x))
-			v.Encode(x)
-			if !slices.Equal(v.Data, data) || !slices.Equal(v.Scales, scales) {
-				t.Fatal("MXFP4 differs")
-			}
+func TestPaddedInput(t *testing.T) {
+	const n = 100
+	raw := make([]byte, 101*n*4)
+	for i := range 101 {
+		binary.LittleEndian.PutUint32(raw[4*(i*n+n-1):], math.Float32bits(float32(i+1)))
+	}
+	x, q, err := split(raw, n, 1)
+	if err != nil || len(x) != 12800 || len(q) != 128 || q[99] != 101 {
+		t.Fatalf("invalid padded split %d, %d, %v", len(x), len(q), err)
+	}
+	for i := range 101 {
+		row := x
+		if i == 100 {
+			row = q
 		} else {
-			v := floats.NewMXFP8(len(x))
-			v.Encode(x)
-			if !slices.Equal(v.Data, data) || !slices.Equal(v.Scales, scales) {
-				t.Fatal("MXFP8 differs")
-			}
+			row = x[i*128:][:128]
 		}
+		if row[n-1] != float32(i+1) || !slices.Equal(row[n:], make([]float32, 28)) {
+			t.Fatalf("invalid row %d", i)
+		}
+	}
+}
+
+func TestReferences(t *testing.T) {
+	for _, name := range []string{"INT8", "ScaledFP4", "ScaledFP8"} {
+		t.Run(name, func(t *testing.T) {
+			out := make([]float32, 4)
+			reference([]float32{1, 0, -2, 0}, out, 2, name)
+			if !slices.Equal(out, []float32{1, 0, -2, 0}) {
+				t.Fatalf("%s: %v", name, out)
+			}
+		})
 	}
 }
 
@@ -71,5 +81,12 @@ func TestInput(t *testing.T) {
 		if _, _, err := split(raw, block, 1); err == nil {
 			t.Fatalf("accepted row with value %g", v)
 		}
+	}
+}
+
+func TestTopTen(t *testing.T) {
+	scores := []float32{1, float32(math.NaN()), -1, 4, 2, 1, 3, -3, 1, -7, 9, 12, 11}
+	if got := topTen(scores); got != [10]int{11, 12, 10, 3, 6, 4, 0, 5, 8, 1} {
+		t.Fatalf("unstable ranking %v", got)
 	}
 }

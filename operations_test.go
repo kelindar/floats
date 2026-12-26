@@ -64,21 +64,11 @@ func TestAxpy(t *testing.T) {
 			checkRows(t, NewFP8, n)
 			checkRows(t, NewFP16, n)
 			if n%32 == 0 {
-				checkRows(t, NewMXFP4, n)
-				checkRows(t, NewMXFP8, n)
+				checkRows(t, NewQ4, n)
+				checkRows(t, NewQ8, n)
 			}
 		})
 	}
-	x := NewMXFP8(96)
-	copy(x.Scales, []E8M0{0, 254, 255})
-	for i := range x.Data {
-		x.Data[i] = 0x7e
-	}
-	dst := make([]float32, 96)
-	x.Axpy(dst, .25)
-	assert.Equal(t, x.At(0)*.25, dst[0])
-	assert.True(t, math.IsInf(float64(dst[32]), 1))
-	assert.True(t, math.IsNaN(float64(dst[64])))
 }
 
 func TestDotBatch(t *testing.T) {
@@ -105,18 +95,18 @@ func TestBatchSpecial(t *testing.T) {
 	for i := range q {
 		q[i] = 1
 	}
-	rows := make([]MXFP8, 4)
+	rows := make([]Q8, 4)
 	for i := range rows {
-		rows[i] = NewMXFP8(len(q))
+		rows[i] = NewQ8(len(q))
 		rows[i].Encode(q)
 	}
-	rows[1].Scales[0] = 255
-	rows[3].Data[63] = 0xff
+	rows[1].data[1] = 0x7e
+	rows[3].data[35] = 0x7e
 	var out [4]float32
 	DotBatch(out[:], rows, q)
-	assert.Equal(t, float32(64), out[0])
+	assert.Equal(t, rows[0].Dot32(q), out[0])
 	assert.True(t, math.IsNaN(float64(out[1])))
-	assert.Equal(t, float32(64), out[2])
+	assert.Equal(t, rows[0].Dot32(q), out[2])
 	assert.True(t, math.IsNaN(float64(out[3])))
 }
 
@@ -127,7 +117,11 @@ func checkFormat[D interface {
 	dst, want := makeDst(src.Len()), makeDst(src.Len())
 	buf := make([]float32, src.Len())
 	src.Decode(buf)
-	want.Encode(buf)
+	if s, ok := any(src).(D); ok {
+		want = s
+	} else {
+		want.Encode(buf)
+	}
 	Convert(dst, src)
 	assert.True(t, dst.EqualBits(want), "%T from %T", dst, src)
 	assert.Zero(t, testing.AllocsPerRun(10, func() { Convert(dst, src) }))
@@ -142,15 +136,9 @@ func checkSource[S Vector](t *testing.T, src S) {
 	checkFormat(t, NewFP4, src)
 	checkFormat(t, NewFP8, src)
 	checkFormat(t, NewFP16, src)
-	if _, ok := any(src).(LMFP4); !ok {
-		checkFormat(t, NewLMFP4, src)
-	}
-	if _, ok := any(src).(LMFP8); !ok {
-		checkFormat(t, NewLMFP8, src)
-	}
 	if src.Len()%32 == 0 {
-		checkFormat(t, NewMXFP4, src)
-		checkFormat(t, NewMXFP8, src)
+		checkFormat(t, NewQ4, src)
+		checkFormat(t, NewQ8, src)
 	}
 }
 
@@ -159,11 +147,9 @@ func TestConvert(t *testing.T) {
 		checkSource(t, NewFP4(n))
 		checkSource(t, NewFP8(n))
 		checkSource(t, NewFP16(n))
-		checkSource(t, NewLMFP4(n))
-		checkSource(t, NewLMFP8(n))
 		if n%32 == 0 {
-			checkSource(t, NewMXFP4(n))
-			checkSource(t, NewMXFP8(n))
+			checkSource(t, NewQ4(n))
+			checkSource(t, NewQ8(n))
 		}
 	}
 	src := FP16{0x7c01, 0x8000}
@@ -205,14 +191,12 @@ func FuzzOperations(f *testing.F) {
 			return
 		}
 		const n = 64
-		a, b, c, d, e := NewFP4(n), NewFP8(n), NewFP16(n), NewMXFP4(n), NewMXFP8(n)
-		for _, buf := range [][]byte{a.Bytes(), b.Bytes(), c.Bytes(), d.Data, e.Data} {
+		a, b, c, d, e := NewFP4(n), NewFP8(n), NewFP16(n), NewQ4(n), NewQ8(n)
+		for _, buf := range [][]byte{a.Bytes(), b.Bytes(), c.Bytes(), d.Bytes(), e.Bytes()} {
 			for i := range buf {
 				buf[i] = data[i%len(data)]
 			}
 		}
-		d.Scales[0], d.Scales[1] = E8M0(data[0]), E8M0(data[len(data)-1])
-		copy(e.Scales, d.Scales)
 		alpha := math.Float32frombits(bits)
 		fuzzRow(t, a, alpha)
 		fuzzRow(t, b, alpha)
@@ -248,8 +232,8 @@ func fuzzRow[V Vector](t *testing.T, x V, alpha float32) {
 	fuzzConvert(t, x, NewFP4(n), q)
 	fuzzConvert(t, x, NewFP8(n), q)
 	fuzzConvert(t, x, NewFP16(n), q)
-	fuzzConvert(t, x, NewMXFP4(n), q)
-	fuzzConvert(t, x, NewMXFP8(n), q)
+	fuzzConvert(t, x, NewQ4(n), q)
+	fuzzConvert(t, x, NewQ8(n), q)
 }
 
 func fuzzConvert[S Vector, D interface {

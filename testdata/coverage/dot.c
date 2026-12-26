@@ -21,33 +21,8 @@ int main(void) {
     assert(sums[0]==-128*36 && sums[1]==128*36 && sums[2]==128*36);
 #endif
 
-    uint8_t sx[7]={127,128,129,130,131,132,133};
-    uint8_t sy[7]={127,126,125,124,123,122,121};
-    assert(mxDotProd(x,sx,y,sy,7)==-36*224);
-    for (int i=0;i<7;i++) {
-        sx[i]=255;
-        assert(isnan(mxDotProd(x,sx,y,sy,7)));
-        sx[i]=127+i;
-        sy[i]=255;
-        assert(isnan(mxDotProd(x,sx,y,sy,7)));
-        sy[i]=127-i;
-    }
 #ifndef __aarch64__
     checkSearch();
-    for (int w=4;w<=8;w+=4) {
-        float src[128]={0}, dst[128];
-        uint8_t data[128], scales[4];
-        src[32]=1; src[64]=__FLT_MAX__; src[96]=INFINITY;
-        mxQuantizeWide(data,scales,src,4,w);
-        assert(scales[0]==0 && scales[1]==(w==4?125:119));
-        assert(scales[2]==(w==4?252:246) && scales[3]==255);
-        mxDecodeWide(dst,data,scales,4,w);
-        assert(dst[32]==1 && isfinite(dst[64]) && isnan(dst[96]));
-        assert(mxDistanceWide(data,scales,data,scales,3,w)==0);
-        scales[1]=1; scales[2]=247;
-        mxDecodeWide(dst,data,scales,4,w);
-        assert(isnan(mxDistanceWide(data,scales,data,scales,4,w)));
-    }
     // Exercise both full groups and the eight-element remainder.
     uint8_t a8[64],b8[64];
     uint16_t a16[64],b16[64];
@@ -87,20 +62,6 @@ int main(void) {
     assert(packedDot32Wide(x,q,24)==144);
     assert(packedDot32Wide(x,q,16)==96);
     assert(packedDot32Wide(x,q,32)==192);
-    assert(mxDot32Wide(x,sx,q,1,4)==192);
-    assert(mxDot32Wide(x,sx,q,1,8)==7680);
-    const uint8_t *factors[4]={sx,sx,sx,sx};
-    mxBatchWide(scores,rows,factors,q,1,4);
-    assert(scores[0]==192);
-    mxBatchWide(scores,rows,factors,q,1,8);
-    assert(scores[0]==7680);
-    x[31]=0xff;
-    mxBatchWide(scores,rows,factors,q,1,8);
-    assert(isnan(scores[0]));
-    assert(isnan(mxDot32Wide(x,sx,q,1,8)));
-    sx[0]=255;
-    assert(isnan(mxDot32Wide(x,sx,q,1,4)));
-    assert(isnan(mxDot32Wide(x,sx,q,1,8)));
 #endif
     return 0;
 }

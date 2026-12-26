@@ -16,8 +16,8 @@ func TestBinary(t *testing.T) {
 		checkBinary(t, FP4{}, make([]byte, 8))
 		checkBinary(t, FP8{}, nil)
 		checkBinary(t, FP16{}, nil)
-		checkBinary(t, MXFP4{}, nil)
-		checkBinary(t, MXFP8{}, nil)
+		checkBinary(t, Q4{}, nil)
+		checkBinary(t, Q8{}, nil)
 	})
 	t.Run("FP4", func(t *testing.T) {
 		for _, n := range []int{3, 4} {
@@ -31,17 +31,15 @@ func TestBinary(t *testing.T) {
 	t.Run("FP16", func(t *testing.T) {
 		checkBinary(t, FP16{0x8000, 0x7c01, 0xfe34, 0x3c00}, []byte{0, 0x80, 1, 0x7c, 0x34, 0xfe, 0, 0x3c})
 	})
-	t.Run("MX", func(t *testing.T) {
-		// Distinct scales and blocks catch accidental interleaving.
-		data := make([]byte, 64)
+	t.Run("Q", func(t *testing.T) {
+		data := make([]byte, 68)
 		for i := range data {
 			data[i] = byte(i)
 		}
-		scales := []E8M0{0, 255}
-		checkBinary(t, MXFP4{Data: data[:32], Scales: scales}, append(bytes.Clone(data[:32]), 0, 255))
-		checkBinary(t, MXFP8{Data: data, Scales: scales}, append(bytes.Clone(data), 0, 255))
-		for _, v := range []encoding.BinaryUnmarshaler{&MXFP4{}, &MXFP8{}} {
-			buf := make([]byte, 17*33)
+		checkBinary(t, NewQ4(64, data), data[:36])
+		checkBinary(t, NewQ8(64, data), data)
+		for _, v := range []encoding.BinaryUnmarshaler{&Q4{}, &Q8{}} {
+			buf := make([]byte, 18*34)
 			assert.Equal(t, 1.0, testing.AllocsPerRun(100, func() {
 				_ = v.UnmarshalBinary(buf)
 			}))
@@ -105,26 +103,13 @@ func TestBinaryErrors(t *testing.T) {
 		assert.Error(t, x.UnmarshalBinary([]byte{0, 1, 2}))
 		assert.Equal(t, FP16{0x1234}, x)
 	})
-	t.Run("MX", func(t *testing.T) {
-		x, y := NewMXFP4(32), NewMXFP8(32)
+	t.Run("Q", func(t *testing.T) {
+		x, y := NewQ4(32), NewQ8(32)
 		assert.Error(t, x.UnmarshalBinary(make([]byte, 16)))
-		assert.Error(t, y.UnmarshalBinary(make([]byte, 34)))
-		assert.Equal(t, NewMXFP4(32), x)
-		assert.Equal(t, NewMXFP8(32), y)
+		assert.Error(t, y.UnmarshalBinary(make([]byte, 33)))
+		assert.Equal(t, NewQ4(32), x)
+		assert.Equal(t, NewQ8(32), y)
 
-		// Validate the 32-bit length limit without a gigabyte allocation.
-		_, ok := mxBinaryLen(17*(math.MaxInt/MXBlockSize+1), 4)
-		assert.False(t, ok)
-
-		x.Data = x.Data[:15]
-		y.Scales = nil
-		for _, bad := range []encoding.BinaryAppender{x, y} {
-			dst := []byte{1, 2, 3}
-			got, err := bad.AppendBinary(dst[:1])
-			assert.Error(t, err)
-			assert.Equal(t, []byte{1}, got)
-			assert.Equal(t, []byte{1, 2, 3}, dst)
-		}
 	})
 }
 
@@ -137,8 +122,8 @@ func FuzzBinary(f *testing.F) {
 		var a FP4
 		var b FP8
 		var c FP16
-		var d MXFP4
-		var e MXFP8
+		var d Q4
+		var e Q8
 		for _, v := range []interface {
 			encoding.BinaryUnmarshaler
 			encoding.BinaryMarshaler
@@ -154,10 +139,10 @@ func FuzzBinary(f *testing.F) {
 				if binary.NativeEndian.Uint16([]byte{1, 0}) == 1 {
 					assert.True(t, v.EqualBits(NewFP16(v.Len(), got)))
 				}
-			case *MXFP4:
-				assert.True(t, v.EqualBits(NewMXFP4(v.Len(), src)))
-			case *MXFP8:
-				assert.True(t, v.EqualBits(NewMXFP8(v.Len(), src)))
+			case *Q4:
+				assert.True(t, v.EqualBits(NewQ4(v.Len(), src)))
+			case *Q8:
+				assert.True(t, v.EqualBits(NewQ8(v.Len(), src)))
 			}
 		}
 	})

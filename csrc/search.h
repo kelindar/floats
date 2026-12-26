@@ -1,10 +1,7 @@
 #include "mixed.h"
 
-// Reuse the same expansion as MX Dot32. E2M1 lanes hold half-units,
-// E4M3 lanes hold values divided by 256, binary16 lanes are unscaled.
-// Float64 products cover even the largest finite MX value and query.
 // Reduce horizontally once per row instead of once per block.
-INLINE void searchLoop(double *out,const uint8_t *x,const uint8_t *sx,
+INLINE void searchLoop(double *out,const uint8_t *x,
                        const float *y,long blocks,int w,int cosine) {
     bytes32 peak=0;
     wide8 xy=0,xx=0,yy=0;
@@ -28,18 +25,8 @@ INLINE void searchLoop(double *out,const uint8_t *x,const uint8_t *sx,
             squares+=v[j]*v[j];
             if (cosine) query+=q*q;
         }
-        if (w!=16 && sx) {
-            if (__builtin_expect(sx[i]==255,0)) {
-                out[0]=out[1]=out[2]=asFloat(0x7fc00000);
-                return;
-            }
-            double scale=power(sx[i]-127);
-            xy+=dot*scale;
-            xx+=squares*(scale*scale);
-        } else {
-            xy+=dot;
-            xx+=squares;
-        }
+        xy+=dot;
+        xx+=squares;
         if (cosine) yy+=query;
     }
     double unit=w==4 ? 0.5 : (w==8 ? 256 : 1);
@@ -47,11 +34,4 @@ INLINE void searchLoop(double *out,const uint8_t *x,const uint8_t *sx,
     out[0]=totalWide(&xy)*unit;
     out[1]=totalWide(&xx)*(unit*unit);
     out[2]=totalWide(&yy);
-}
-
-INLINE void search(double *out,const uint8_t *x,const uint8_t *sx,
-                   const float *y,long blocks,long w,int cosine) {
-    if (w==4) searchLoop(out,x,sx,y,blocks,4,cosine);
-    else if (w==8) searchLoop(out,x,sx,y,blocks,8,cosine);
-    else searchLoop(out,x,sx,y,blocks,16,cosine);
 }

@@ -3,8 +3,8 @@
 #include <assert.h>
 #include <math.h>
 #include <stddef.h>
-#ifdef MX
-#include "../../csrc/mx.c"
+#ifdef PACKED
+#include "../../csrc/packed.c"
 #include "search.h"
 #else
 #ifdef __aarch64__
@@ -18,8 +18,7 @@ int main(void) {
     float x[64], dst[64];
     uint8_t q[128];
     for (int i=0;i<64;i++) x[i]=1;
-#ifdef MX
-    uint8_t s[2], t[2];
+#ifdef PACKED
     checkSearch();
     packedEncodeSIMD(q,x,56);
     packedDecodeSIMD(dst,q,56);
@@ -35,45 +34,27 @@ int main(void) {
     float scores[4];
     packedBatchSIMD(scores,rows,x,64);
     for(int j=0;j<4;j++) assert(scores[j]==64);
-    axpySIMD(dst,q,NULL,56,4,-2);
+    axpySIMD(dst,q,56,4,-2);
     assert(dst[0]==-1 && dst[55]==-1 && dst[56]==1);
     uint8_t eight[64];
     __builtin_memset(eight,0x38,64);
-    axpySIMD(dst,eight,NULL,56,8,2);
+    axpySIMD(dst,eight,56,8,2);
     assert(dst[55]==1);
     _Float16 halves[64];
     for(int i=0;i<64;i++) halves[i]=1;
-    axpySIMD(dst,(const uint8_t*)halves,NULL,64,16,2);
+    axpySIMD(dst,(const uint8_t*)halves,64,16,2);
     assert(dst[63]==3);
-    uint8_t scales[2]={126,127};
-    const uint8_t *factors[4]={scales,scales,scales,scales};
-    mxBatchSIMD(scores,rows,factors,x,2,4);
-    assert(scores[0]==48);
-    const uint8_t *octets[4]={eight,eight,eight,eight};
-    mxBatchSIMD(scores,octets,factors,x,2,8);
-    assert(scores[3]==48);
-    scales[1]=255;
-    mxBatchSIMD(scores,rows,factors,x,2,4);
-    assert(isnan(scores[0]));
-    scales[1]=127;
-    eight[63]=0xff;
-    mxBatchSIMD(scores,octets,factors,x,2,8);
-    assert(isnan(scores[3]));
-    eight[63]=0x38;
-    uint8_t tmp[128], ts[2];
-    convertSIMD(tmp,NULL,q,NULL,2,(8<<8)|4);
+    uint8_t tmp[128];
+    convertSIMD(tmp,(const uint8_t*)halves,2,(8<<8)|16);
     assert(tmp[63]==0x38);
-    convertSIMD(tmp,NULL,eight,NULL,2,(4<<8)|8);
+    convertSIMD(tmp,q,2,(8<<8)|4);
+    assert(tmp[63]==0x38);
+    convertSIMD(tmp,eight,2,(4<<8)|8);
     assert(tmp[31]==0x22);
-    convertSIMD(tmp,NULL,q,scales,2,(16<<8)|4);
+    convertSIMD(tmp,q,2,(16<<8)|4);
     assert(tmp[127]==0x3c);
-    convertSIMD(tmp,ts,(const uint8_t*)halves,NULL,2,(4<<8)|16);
-    assert(ts[1]==125);
-    convertSIMD(tmp,NULL,(const uint8_t*)halves,NULL,2,(4<<8)|16);
+    convertSIMD(tmp,(const uint8_t*)halves,2,(4<<8)|16);
     assert(tmp[0]==0x22 && tmp[31]==0x22);
-    axpySIMD(dst,q,scales,64,4,2);
-    axpySIMD(dst,eight,scales,64,8,-2);
-    assert(dst[0]==3 && dst[63]==3);
     packedDecodeSIMD(dst,q,64);
     // Cross a signed 16-bit accumulator flush with a full-magnitude tail.
     uint8_t pos[1040], neg6[1040];
@@ -84,103 +65,23 @@ int main(void) {
     double cos4[3];
     packedCosineSIMD(cos4,pos,neg6,2080);
     assert(cos4[0]==-2080*36 && cos4[1]==2080*36 && cos4[2]==2080*36);
-    assert(compactSumSIMD(q,NULL,5,4)==40);
-    compactMinMaxSIMD(dst,q,NULL,1,4);
+    assert(compactSumSIMD(q,5)==40);
+    compactMinMaxSIMD(dst,q,1);
     assert(dst[0]==1 && dst[1]==1);
-    compactMinMaxSIMD(dst,q,NULL,5,4);
+    compactMinMaxSIMD(dst,q,5);
     assert(dst[0]==1 && dst[1]==1);
-    assert(compactDistanceSIMD(q,NULL,q,NULL,5,4)==0);
+    assert(compactDistanceSIMD(q,q,5)==0);
     // Cross the packed distance accumulator flush, then take both tails.
     static uint8_t plus[131124],minus[131124];
     __builtin_memset(plus,0x77,sizeof(plus));
     __builtin_memset(minus,0xff,sizeof(minus));
-    assert(compactDistanceSIMD(plus,NULL,minus,NULL,32781,4)==32781*8*144);
-    uint8_t large[2]={246,247};
-    mxDequantizeSIMD(dst,eight,large,2,8);
-    assert(dst[0]==0x1p119f && dst[63]==0x1p120f);
+    assert(compactDistanceSIMD(plus,minus,32781)==32781*8*144);
     uint8_t neg[16];
     for (int i=0;i<16;i++) neg[i]=i^8;
     packedScaleSIMD(q,neg,2);
     assert(packedDot32SIMD(q,x,64)==-64);
-    compactNormalizeSIMD(dst,q,NULL,8,4,0.5);
+    compactNormalizeSIMD(dst,q,8,0.5);
     assert(dst[0]==-0.5f && dst[63]==-0.5f);
-    s[0]=254;
-    compactNormalizeSIMD(dst,q,s,4,4,0x1p-127);
-    assert(dst[31]==-1);
-    compactNormalizeSIMD(dst,eight,s,4,8,0x1p-127);
-    assert(dst[31]==1);
-    // E4M3 lane selection, including signed NaNs in the same vector.
-    uint8_t raw[32]={0x7f,0xff,0x38,0xb8,1,0x80,0x7e,0xfe};
-    s[0]=127;
-    for (int i=0;i<8;i++) {
-        mxDequantizeSIMD(dst,raw,s,1,8);
-        assert(isnan(mxDotSIMD(raw,s,raw,s,1,8)));
-        assert(isnan(mxDot32SIMD(raw,s,x,1,8)));
-        assert(isnan(dst[i]) && isnan(dst[(i+1)%8]));
-        assert(dst[(i+2)%8]==1 && dst[(i+3)%8]==-1);
-        assert(dst[(i+4)%8]==0x1p-9f && signbit(dst[(i+5)%8]));
-        assert(dst[(i+6)%8]==448 && dst[(i+7)%8]==-448);
-        uint8_t last=raw[7];
-        for (int j=7;j>0;j--) raw[j]=raw[j-1];
-        raw[0]=last;
-    }
-    for (int w=4;w<=8;w+=4) {
-        x[0]=__FLT_MAX__;
-        mxQuantizeSIMD(q,s,x,2,w);
-        assert(s[0]==(w==4?252:246));
-        x[0]=1;
-        mxQuantizeSIMD(q,s,x,2,w);
-        assert(s[0]==(w==4 ? 125 : 119));
-        mxDequantizeSIMD(dst,q,s,2,w);
-        assert(dst[0]==1 && dst[63]==1);
-        t[0]=s[0]; t[1]=s[1];
-        uint8_t other[64];
-        __builtin_memcpy(other,q,w*8);
-        assert(mxDotSIMD(q,s,other,t,2,w)==64);
-        assert(mxDotSIMD(q,s,other,t,1,w)==32);
-        // Independently invalidate each of the first pair's four scales.
-        t[0]=255;
-        assert(isnan(mxDotSIMD(q,s,other,t,2,w)));
-        t[0]=s[0]; s[0]=255;
-        assert(isnan(mxDotSIMD(q,s,other,t,2,w)));
-        s[0]=t[0];
-        assert(mxDotSIMD(q,s,q,t,2,w)==64);
-        assert(mxDot32SIMD(q,s,x,2,w)==64);
-        double sums[3];
-        __auto_type cosine = w==4 ? mxCosine4SIMD : mxCosine8SIMD;
-        cosine(sums,q,s,q,t,2);
-        assert(sums[0]==64 && sums[1]==64 && sums[2]==64);
-        float extrema[2];
-        assert(compactSumSIMD(q,s,8,w)==64);
-        assert(compactDistanceSIMD(q,s,q,s,8,w)==0);
-        compactMinMaxSIMD(extrema,q,s,8,w);
-        assert(extrema[0]==1 && extrema[1]==1);
-        if (w==4) assert(compactSumSIMD(q,NULL,8,w)==256);
-
-        mxScaleSIMD(q,s,2,-2,w);
-        mxDequantizeSIMD(dst,q,s,2,w);
-        assert(dst[0]==-2 && dst[63]==-2);
-        mxQuantizeSIMD(q,s,x,2,w);
-        // Three short-circuit vectors for the invalid-scale decision.
-        t[1]=255;
-        assert(isnan(mxDotSIMD(q,s,q,t,2,w)));
-        assert(isnan(mxDotSIMD(q,s,other,t,2,w)));
-        cosine(sums,q,s,q,t,2);
-        assert(isnan(sums[0]));
-        t[1]=s[1]; s[1]=255;
-        assert(isnan(mxDotSIMD(q,s,q,t,2,w)));
-        assert(isnan(mxDotSIMD(q,s,other,t,2,w)));
-        cosine(sums,q,s,q,t,2);
-        assert(isnan(sums[0]));
-        assert(isnan(mxDot32SIMD(q,s,x,2,w)));
-        for(int i=0;i<32;i++) x[i]=0;
-        x[32]=INFINITY;
-        mxQuantizeSIMD(q,s,x,2,w);
-        assert(s[0]==0 && s[1]==255);
-        mxDequantizeSIMD(dst,q,s,2,w);
-        assert(dst[0]==0 && isnan(dst[32]));
-        for(int i=0;i<64;i++) x[i]=1;
-    }
 #else
     // Check both outcomes of all narrow.h lane masks at every position.
     for (int i=0;i<8;i++) {

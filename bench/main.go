@@ -43,8 +43,8 @@ var (
 
 func main() {
 	flag.Parse()
-	if *length <= 0 || *length%floats.MXBlockSize != 0 {
-		fmt.Fprintln(os.Stderr, "-size must be a positive multiple of", floats.MXBlockSize)
+	if *length <= 0 || *length%floats.QBlockSize != 0 {
+		fmt.Fprintln(os.Stderr, "-size must be a positive multiple of", floats.QBlockSize)
 		os.Exit(2)
 	}
 	opts := []bench.Option{
@@ -62,8 +62,8 @@ func main() {
 		measure(b, "FP4", floats.NewFP4, x, q)
 		measure(b, "FP8", floats.NewFP8, x, q)
 		measure(b, "FP16", floats.NewFP16, x, q)
-		measure(b, "MXFP4", floats.NewMXFP4, x, q)
-		measure(b, "MXFP8", floats.NewMXFP8, x, q)
+		measure(b, "Q4", floats.NewQ4, x, q)
+		measure(b, "Q8", floats.NewQ8, x, q)
 		iterate(b, x)
 	}, opts...)
 }
@@ -106,8 +106,8 @@ func borrow(b *bench.B, n int) {
 	run("FP4", func() { runtime.KeepAlive(floats.NewFP4(n, buf)) })
 	run("FP8", func() { runtime.KeepAlive(floats.NewFP8(n, buf)) })
 	run("FP16", func() { runtime.KeepAlive(floats.NewFP16(n, buf)) })
-	run("MXFP4", func() { runtime.KeepAlive(floats.NewMXFP4(n, buf)) })
-	run("MXFP8", func() { runtime.KeepAlive(floats.NewMXFP8(n, buf)) })
+	run("Q4", func() { runtime.KeepAlive(floats.NewQ4(n, buf)) })
+	run("Q8", func() { runtime.KeepAlive(floats.NewQ8(n, buf)) })
 }
 
 func measure[V vector[V]](b *bench.B, name string, newVector func(int, ...[]byte) V, a, q []float32) {
@@ -191,6 +191,7 @@ func measure[V vector[V]](b *bench.B, name string, newVector func(int, ...[]byte
 	}
 	b.Run("Sum/"+name, func(int) { result = x.Sum() })
 	b.Run("Norm/"+name, func(int) { result = x.Norm() })
+	b.Run("Cosine32/"+name, func(int) { result = x.Cosine32(q) })
 	b.Run("Cosine/"+name, func(int) { result = x.Cosine(y) })
 	b.Run("DistanceSquared/"+name, func(int) { result = x.DistanceSquared(y) })
 	b.Run("MinMax/"+name, func(int) { result, other = x.MinMax() })
@@ -367,9 +368,9 @@ func iterate(b *bench.B, a []float32) {
 			})
 	}
 	{
-		x := floats.NewMXFP4(size)
+		x := floats.NewQ4(size)
 		x.Encode(a)
-		b.Run(label("All/MXFP4", size), func(int) {
+		b.Run(label("All/Q4", size), func(int) {
 			var s float32
 			for _, v := range x.All() {
 				s += v
@@ -385,9 +386,9 @@ func iterate(b *bench.B, a []float32) {
 			})
 	}
 	{
-		x := floats.NewMXFP8(size)
+		x := floats.NewQ8(size)
 		x.Encode(a)
-		b.Run(label("All/MXFP8", size), func(int) {
+		b.Run(label("All/Q8", size), func(int) {
 			var s float32
 			for _, v := range x.All() {
 				s += v

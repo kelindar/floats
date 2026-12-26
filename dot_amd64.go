@@ -10,12 +10,6 @@ import "unsafe"
 func packedDotProd(x unsafe.Pointer, y unsafe.Pointer, n int) float64
 
 //go:noescape
-func mxDotProd(x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, sy unsafe.Pointer, blocks int) float64
-
-//go:noescape
-func mxDot32Wide(x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, blocks int, w int) float32
-
-//go:noescape
 func packedDot32Wide(x unsafe.Pointer, y unsafe.Pointer, n int) float32
 
 //go:noescape
@@ -31,19 +25,7 @@ func flatDotWide(x unsafe.Pointer, y unsafe.Pointer, n int, w int, query int) fl
 func flatBatchWide(out unsafe.Pointer, rows unsafe.Pointer, query unsafe.Pointer, n int, w int)
 
 //go:noescape
-func mxBatchWide(out unsafe.Pointer, rows unsafe.Pointer, scales unsafe.Pointer, query unsafe.Pointer, blocks int, w int)
+func dotNormWide(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, blocks int, w int)
 
 //go:noescape
-func dotNormWide(out unsafe.Pointer, x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, blocks int, w int)
-
-//go:noescape
-func cosine32Wide(out unsafe.Pointer, x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, blocks int, w int)
-
-//go:noescape
-func mxQuantizeWide(dst unsafe.Pointer, scales unsafe.Pointer, src unsafe.Pointer, blocks int, w int)
-
-//go:noescape
-func mxDecodeWide(dst unsafe.Pointer, x unsafe.Pointer, sx unsafe.Pointer, blocks int, w int)
-
-//go:noescape
-func mxDistanceWide(x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, sy unsafe.Pointer, blocks int, w int) float64
+func cosine32Wide(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, blocks int, w int)

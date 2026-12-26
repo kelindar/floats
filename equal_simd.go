@@ -15,10 +15,3 @@ func equalVector(x, y []byte, n, w int) (int, bool) {
 	}
 	return n, equalSIMD(unsafe.Pointer(&x[0]), unsafe.Pointer(&y[0]), n/8*w, w) != 0
 }
-
-func mxEqualDispatch(x, y mxBlocks, w int) bool {
-	if !vector || len(x.Scales) == 0 {
-		return x.equalPortable(y, w)
-	}
-	return mxEqualSIMD(unsafe.Pointer(&x.Data[0]), unsafe.Pointer(&x.Scales[0]), unsafe.Pointer(&y.Data[0]), unsafe.Pointer(&y.Scales[0]), len(x.Scales), w) != 0
-}

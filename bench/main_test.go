@@ -13,7 +13,7 @@ func TestInputs(t *testing.T) {
 	const size = defaultSize
 	x, q := inputs(size)
 	a, b := inputs(size)
-	if len(x) != size || len(q) != size || size%floats.MXBlockSize != 0 {
+	if len(x) != size || len(q) != size || size%floats.QBlockSize != 0 {
 		t.Fatal("incomplete benchmark vectors")
 	}
 	if !slices.Equal(x, a) || !slices.Equal(q, b) || slices.Equal(x, q) {

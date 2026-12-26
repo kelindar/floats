@@ -7,10 +7,8 @@
 #include "lanes.h"
 
 #define INLINE static inline __attribute__((always_inline))
-typedef uint8_t bytes16 __attribute__((ext_vector_type(16)));
 typedef int8_t signed16 __attribute__((ext_vector_type(16)));
 typedef int16_t shorts __attribute__((ext_vector_type(16)));
-typedef uint16_t words __attribute__((ext_vector_type(8)));
 typedef _Float16 half8 __attribute__((ext_vector_type(8)));
 
 INLINE bytes16 lookup(bytes16 table, bytes16 ix) {
@@ -34,23 +32,4 @@ INLINE float asFloat(uint32_t bits) {
     float f;
     __builtin_memcpy(&f,&bits,4);
     return f;
-}
-
-// All E8M0 powers and their products fit in a normal double, including
-// code zero. Convert the biased exponent directly to avoid float overflow.
-INLINE double power(int exponent) {
-    uint64_t bits = (uint64_t)(exponent+1023)<<52;
-    double v;
-    __builtin_memcpy(&v,&bits,8);
-    return v;
-}
-
-// A significand strictly above 1.8125 carries into the exponent. This
-// corresponds to 7.25 in E2M1 or 464 in E4M3FN units. Never raise the
-// largest finite float32 binade, where the new peak could round to 2^128.
-INLINE int mxExponent(uint32_t bits,int w) {
-    int exp=(bits+0x17ffff)>>23;
-    if (exp>254) exp=254;
-    int e=exp-(w==4 ? 2 : 8);
-    return e<0 ? 0 : e;
 }

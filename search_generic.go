@@ -2,6 +2,6 @@
 
 package floats
 
-func searchVector([]byte, []E8M0, []float32, int, bool) (int, float64, float64, float64) {
+func searchVector([]byte, []float32, int, bool) (int, float64, float64, float64) {
 	return 0, 0, 0, 0
 }

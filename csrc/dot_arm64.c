@@ -26,19 +26,6 @@ double packedDotProd(const uint8_t *x,const uint8_t *y,long n) {
     return sum*0.25;
 }
 
-// gocc: mxDotProd(x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, sy unsafe.Pointer, blocks int) float64
-double mxDotProd(const uint8_t *x,const uint8_t *sx,const uint8_t *y,const uint8_t *sy,long blocks) {
-    double sum=0;
-    for (long i=0;i<blocks;i++) {
-        if (sx[i]==255 || sy[i]==255) return asFloat(0x7fc00000);
-        // One block per scale, so both halves can feed the same sum.
-        int32x4_t acc=vdupq_n_s32(0);
-        dot32Units(x+16*i,y+16*i,&acc,&acc);
-        sum+=vaddvq_s32(acc)*power(sx[i]+sy[i]-256);
-    }
-    return sum;
-}
-
 // gocc: packedCosineProd(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, n int)
 void packedCosineProd(double *out,const uint8_t *x,const uint8_t *y,long n) {
     int32x4_t xy=vdupq_n_s32(0),xx=xy,yy=xy;

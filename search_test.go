@@ -16,8 +16,8 @@ func TestSearch(t *testing.T) {
 		checkSearch(t, NewFP8(n))
 		checkSearch(t, NewFP16(n))
 		if n%32 == 0 {
-			checkSearch(t, NewMXFP4(n))
-			checkSearch(t, NewMXFP8(n))
+			checkSearch(t, NewQ4(n))
+			checkSearch(t, NewQ8(n))
 		}
 	}
 }
@@ -77,24 +77,15 @@ func TestSearchExtremes(t *testing.T) {
 		checkQueries(t, NewFP4(n))
 		checkQueries(t, NewFP8(n))
 		checkQueries(t, NewFP16(n))
-		checkQueries(t, NewMXFP4(n))
-		checkQueries(t, NewMXFP8(n))
+		checkQueries(t, NewQ4(n))
+		checkQueries(t, NewQ8(n))
 	}
 	var q [64]float32
 	q[31] = 1
-	a, b := NewMXFP4(64), NewMXFP8(64)
-	a.Data[15], b.Data[31] = 0x70, 126
-	for _, s := range []E8M0{0, 254, 255} {
-		a.Scales[0], b.Scales[0] = s, s
-		checkScaledSearch(t, a, q[:], 6, s)
-		checkScaledSearch(t, b, q[:], 448, s)
-	}
 	x, y := NewFP8(64), NewFP16(64)
 	x[63], y[63] = 0xff, 0x7c01
 	checkNaNSearch(t, x, q[:])
 	checkNaNSearch(t, y, q[:])
-	b.Scales[0], b.Data[31] = 127, 127
-	checkNaNSearch(t, b, q[:])
 	y[63] = 0x7c00
 	q[63] = 1
 	d, s := y.DotNorm32(q[:])
@@ -111,11 +102,11 @@ func checkQueries[V Vector](t *testing.T, x V) {
 		q[i] = v
 		d, s := x.DotNorm32(q)
 		c := x.Cosine32(q)
-		require.Equal(t, float32(1), s)
+		require.Equal(t, x.At(i)*x.At(i), s)
 		if math.IsNaN(float64(v)) {
 			require.True(t, math.IsNaN(float64(d)))
 		} else {
-			require.Equal(t, v, d)
+			require.Equal(t, x.At(i)*v, d)
 		}
 		if v == 0 || math.IsInf(float64(v), 0) || math.IsNaN(float64(v)) {
 			require.True(t, math.IsNaN(float64(c)))
@@ -132,26 +123,14 @@ func checkNaNSearch[V Vector](t *testing.T, x V, q []float32) {
 	assert.True(t, math.IsNaN(float64(x.Cosine32(q))))
 }
 
-func checkScaledSearch[V Vector](t *testing.T, x V, q []float32, v float64, e E8M0) {
-	if e == 255 {
-		checkNaNSearch(t, x, q)
-		return
-	}
-	a := math.Ldexp(v, int(e)-127)
-	d, s := x.DotNorm32(q)
-	assert.Equal(t, float32(a), d)
-	assert.Equal(t, float32(a*a), s)
-	assert.Equal(t, float32(1), x.Cosine32(q))
-}
-
 func TestSearchUnaligned(t *testing.T) {
 	checkSearch(t, NewFP4(65, make([]byte, 34)[1:]))
 	checkSearch(t, NewFP8(65, make([]byte, 66)[1:]))
 	if runtime.GOARCH == "amd64" || runtime.GOARCH == "arm64" {
 		checkSearch(t, NewFP16(65, make([]byte, 131)[1:]))
 	}
-	checkSearch(t, NewMXFP4(64, make([]byte, 35)[1:]))
-	checkSearch(t, NewMXFP8(64, make([]byte, 67)[1:]))
+	checkSearch(t, NewQ4(64, make([]byte, 37)[1:]))
+	checkSearch(t, NewQ8(64, make([]byte, 69)[1:]))
 }
 
 func FuzzSearch(f *testing.F) {
@@ -172,9 +151,9 @@ func FuzzSearch(f *testing.F) {
 		fuzzSearch(t, NewFP4(n), src, q)
 		fuzzSearch(t, NewFP8(n), src, q)
 		fuzzSearch(t, NewFP16(n), src, q)
-		n -= n % MXBlockSize
-		fuzzSearch(t, NewMXFP4(n), src[:n], q[:n])
-		fuzzSearch(t, NewMXFP8(n), src[:n], q[:n])
+		n -= n % QBlockSize
+		fuzzSearch(t, NewQ4(n), src[:n], q[:n])
+		fuzzSearch(t, NewQ8(n), src[:n], q[:n])
 	})
 }
 
@@ -197,19 +176,6 @@ func fuzzSearch[V Vector](t *testing.T, x V, src, q []float32) {
 		return
 	}
 	require.InDelta(t, xy/length, c, 2e-6)
-}
-
-// Each pair cancels exactly in wide lanes. A rounded first product
-// followed by a float32 FMA would leave a large residual after scaling.
-func TestSearchCancellation(t *testing.T) {
-	x := NewMXFP4(64)
-	x.Scales[0], x.Scales[1] = 240, 127
-	x.Data[0], x.Data[8], x.Data[16] = 7, 7, 2
-	var q [64]float32
-	q[0], q[16], q[32] = 1.1, -1.1, 1
-	d, n := x.DotNorm32(q[:])
-	require.Equal(t, float32(1), d)
-	require.True(t, math.IsInf(float64(n), 1))
 }
 
 func TestSearchUnits(t *testing.T) {

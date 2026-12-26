@@ -1,0 +1,45 @@
+#include <assert.h>
+#include <math.h>
+#include "../../csrc/qkernel.c"
+#ifdef __ARM_FEATURE_DOTPROD
+#include "../../csrc/qkernel_dot_arm64.c"
+#endif
+
+int main(void) {
+    for (int w=4;w<=8;w+=4) {
+        int stride=2+4*w;
+        uint8_t data[103],*x=data+1;
+        float src[96]={0},dst[96],scores[2];
+        const row rows[]={{x,3*stride,3*stride},{x,3*stride,3*stride}};
+        src[32]=-1;
+        src[48]=1;
+        src[80]=0x1p-130f;
+        assert(qEncodeSIMD(x,src,3,w));
+        qDecodeSIMD(dst,x,3,w);
+        assert(dst[0]==0 && dst[80]==0);
+        assert(dst[32]<-0.99f && dst[48]>0.86f);
+        assert(qBatchSIMD(scores,rows,src,3,2,w));
+        assert(qBatchSIMD(scores,rows,src,3,1,w));
+        assert(scores[0]==scores[1] && scores[0]>1.86f);
+        for (int op=0;op<=6;op++) {
+            double result[3]={0};
+            qReduceSIMD(result,x,op<3?(const void *)src:x,3,w,op);
+            if (op<3) assert((float)result[0]==scores[0]);
+            if (op==2) assert(result[2]==2);
+            if (op==3 || op==4) assert(result[0]>1.75);
+            if (op==4 || op==5) assert(result[1]>1.75);
+            if (op==6) assert(result[0]==0);
+#ifdef __ARM_FEATURE_DOTPROD
+            if (op>=3) {
+                double other[3]={0};
+                qReduceProd(other,x,x,3,w,op);
+                for (int i=0;i<3;i++) assert(other[i]==result[i]);
+            }
+#endif
+        }
+        src[33]=INFINITY;
+        assert(!qEncodeSIMD(x,src,3,w));
+        assert(!qBatchSIMD(scores,rows,src,3,2,w));
+        assert(!qBatchSIMD(scores,rows,src,3,1,w));
+    }
+}

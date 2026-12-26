@@ -5,6 +5,7 @@ import (
 	"iter"
 	"math"
 	"math/rand/v2"
+	"slices"
 	"testing"
 
 	"github.com/kelindar/floats"
@@ -35,8 +36,8 @@ func TestVectors(t *testing.T) {
 	t.Run("FP4", func(t *testing.T) { checkVector(t, floats.NewFP4) })
 	t.Run("FP8", func(t *testing.T) { checkVector(t, floats.NewFP8) })
 	t.Run("FP16", func(t *testing.T) { checkVector(t, floats.NewFP16) })
-	t.Run("MXFP4", func(t *testing.T) { checkVector(t, floats.NewMXFP4) })
-	t.Run("MXFP8", func(t *testing.T) { checkVector(t, floats.NewMXFP8) })
+	t.Run("Q4", func(t *testing.T) { checkVector(t, floats.NewQ4) })
+	t.Run("Q8", func(t *testing.T) { checkVector(t, floats.NewQ8) })
 }
 
 func checkVector[V vector[V]](t *testing.T, newVector func(int, ...[]byte) V) {
@@ -52,6 +53,11 @@ func checkVector[V vector[V]](t *testing.T, newVector func(int, ...[]byte) V) {
 	}
 	x.Encode(a)
 	y.Encode(b)
+	switch any(x).(type) {
+	case floats.Q4, floats.Q8:
+		x.Decode(a)
+		y.Decode(b)
+	}
 	out := make([]float32, n+1)
 	out[n] = 42
 	x.Decode(out)
@@ -90,8 +96,8 @@ func checkVector[V vector[V]](t *testing.T, newVector func(int, ...[]byte) V) {
 	assert.InDelta(t, math.Sqrt(xx), x.Norm(), 1e-6)
 	assert.InDelta(t, xy/math.Sqrt(xx*yy), x.Cosine(y), 1e-6)
 	lo, hi := x.MinMax()
-	assert.Equal(t, float32(-3), lo)
-	assert.Equal(t, float32(3), hi)
+	assert.Equal(t, slices.Min(a), lo)
+	assert.Equal(t, slices.Max(a), hi)
 	x.Normalize(out)
 	for i, v := range a {
 		assert.InDelta(t, float64(v)/math.Sqrt(xx), out[i], 1e-6)
@@ -161,33 +167,17 @@ func TestBorrowedStorage(t *testing.T) {
 	binary.NativeEndian.PutUint16(words, 0xc000)
 	assert.Equal(t, float32(-2), c.At(0))
 	var buf [32]byte
-	var buf8 [33]byte
-	scales := []floats.E8M0{128}
-	mx4 := floats.MXFP4{Data: buf[:16], Scales: scales}
-	mx8 := floats.MXFP8{Data: buf[:], Scales: scales}
-	buf[0] = 2
-	assert.Equal(t, float32(2), mx4.At(0))
-	buf[0] = 0x38
-	scales[0] = 126
-	assert.Equal(t, float32(.5), mx8.At(0))
-	var src [32]float32
-	src[0] = 8
-	mx4.Encode(src[:])
-	assert.Equal(t, byte(6), buf[0])
-	assert.Equal(t, floats.E8M0(128), scales[0])
-	mx8.Encode(src[:])
-	assert.Equal(t, byte(0x78), buf[0])
-	assert.Equal(t, floats.E8M0(122), scales[0])
-	assert.Panics(t, func() { floats.NewMXFP4(31) })
-	assert.Panics(t, func() { floats.NewMXFP8(33) })
-	assert.Panics(t, func() { floats.NewMXFP4(64, buf[:]) })
-	assert.Panics(t, func() { floats.NewMXFP8(32, buf[:16]) })
+	var buf8 [34]byte
+	assert.Panics(t, func() { floats.NewQ4(31) })
+	assert.Panics(t, func() { floats.NewQ8(33) })
+	assert.Panics(t, func() { floats.NewQ4(64, buf[:]) })
+	assert.Panics(t, func() { floats.NewQ8(32, buf[:16]) })
 	assert.Zero(t, testing.AllocsPerRun(100, func() {
 		floats.NewFP4(3, data).Set(0, 1)
 		floats.NewFP8(len(data), data).Set(0, 1)
 		floats.NewFP16(1, words).Set(0, 1)
-		floats.NewMXFP4(32, buf[:]).At(0)
-		floats.NewMXFP8(32, buf8[:]).At(0)
+		floats.NewQ4(32, buf[:]).At(0)
+		floats.NewQ8(32, buf8[:]).At(0)
 	}))
 }
 
@@ -215,24 +205,8 @@ func TestPackedConversion(t *testing.T) {
 }
 
 func TestVectorExtremes(t *testing.T) {
-	for _, f := range []float32{0x1p-100, 0x1p100} {
-		var input, out [32]float32
-		input[0] = f
-		x := floats.NewMXFP4(32)
-		y := floats.NewMXFP8(32)
-		x.Encode(input[:])
-		y.Encode(input[:])
-		assert.Equal(t, f, x.Norm())
-		assert.Equal(t, f, y.Norm())
-		assert.Equal(t, float32(1), x.Cosine(x))
-		assert.Equal(t, float32(1), y.Cosine(y))
-		x.Normalize(out[:])
-		assert.Equal(t, float32(1), out[0])
-		y.Normalize(out[:])
-		assert.Equal(t, float32(1), out[0])
-	}
-	x := floats.NewMXFP8(32)
-	x.Scales[0] = 255
+	x := floats.NewQ8(32)
+	x.Bytes()[1] = 0x7e
 	lo, hi := x.MinMax()
 	assert.True(t, math.IsNaN(float64(lo)) && math.IsNaN(float64(hi)))
 	assert.True(t, math.IsNaN(float64(x.Sum())))
@@ -268,21 +242,16 @@ func TestAll(t *testing.T) {
 		got = append(got, math.Float32bits(v))
 	}
 	assert.Equal(t, []uint32{1 << 31, math.Float32bits(2), math.Float32bits(-1)}, got)
-	y := floats.NewMXFP8(64)
-	y.Scales[0], y.Scales[1] = 0, 255
-	for i := range y.Data {
-		y.Data[i] = 0x38
-	}
+	y := floats.NewQ8(64)
+	y.Bytes()[35] = 0x7e
 	for i, v := range y.All() {
 		if i < 32 {
-			require.Equal(t, float32(0x1p-127), v)
+			require.Equal(t, float32(0), v)
 		} else {
 			require.True(t, math.IsNaN(float64(v)))
 		}
 	}
-	assert.Panics(t, func() { floats.MXFP4{Data: []byte{1}}.All() })
-	assert.Panics(t, func() { floats.MXFP8{Data: []byte{1}}.All() })
-	a, b, c := floats.NewFP8(32), floats.NewFP16(32), floats.NewMXFP4(32)
+	a, b, c := floats.NewFP8(32), floats.NewFP16(32), floats.NewQ4(32)
 	var s float32
 	assert.Zero(t, testing.AllocsPerRun(100, func() {
 		for _, v := range x.All() {
@@ -359,49 +328,5 @@ func TestHalfExtrema(t *testing.T) {
 			lo, hi = x[:n].MinMax()
 			require.True(t, math.IsNaN(float64(lo)) && math.IsNaN(float64(hi)))
 		}
-	}
-}
-
-func TestMXNormalization(t *testing.T) {
-	a, b := floats.NewMXFP4(64), floats.NewMXFP8(64)
-	for _, tc := range []struct {
-		name               string
-		data               []byte
-		scales             []floats.E8M0
-		normalize          func([]float32)
-		positive, negative byte
-	}{
-		{"MXFP4", a.Data, a.Scales, a.Normalize, 7, 15},
-		{"MXFP8", b.Data, b.Scales, b.Normalize, 126, 254},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			data, scales, normalize := tc.data, tc.scales, tc.normalize
-			var dst [65]float32
-			dst[64] = 42
-			data[0] = tc.positive
-			scales[0] = 254
-			normalize(dst[:])
-			assert.Equal(t, float32(1), dst[0])
-			assert.Zero(t, dst[1])
-			data[len(data)/2] = tc.negative
-			scales[1] = 253
-			normalize(dst[:])
-			assert.InDelta(t, 2/math.Sqrt(5), dst[0], 1e-7)
-			assert.InDelta(t, -1/math.Sqrt(5), dst[32], 1e-7)
-			assert.Equal(t, float32(42), dst[64])
-			before := dst
-			assert.Panics(t, func() { normalize(dst[:63]) })
-			assert.Equal(t, before, dst)
-			// A float32 inverse would overflow for this subnormal block.
-			data[0], data[len(data)/2] = 1, 0
-			scales[0] = 0
-			normalize(dst[:])
-			assert.Equal(t, float32(1), dst[0])
-			scales[0] = 255
-			normalize(dst[:])
-			for _, v := range dst[:64] {
-				require.True(t, math.IsNaN(float64(v)))
-			}
-		})
 	}
 }

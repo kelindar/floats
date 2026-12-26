@@ -8,6 +8,3 @@ import "unsafe"
 
 //go:noescape
 func equalSIMD(x unsafe.Pointer, y unsafe.Pointer, bytes int, w int) int
-
-//go:noescape
-func mxEqualSIMD(x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, sy unsafe.Pointer, blocks int, w int) int

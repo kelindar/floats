@@ -1,5 +1,10 @@
-// Package floats implements OCP E2M1 and E4M3 and IEEE 754 binary16.
-// Conversions round to nearest, ties to even. The OCP types saturate on overflow.
+// Package floats implements OCP E2M1 and E4M3FN, IEEE 754 binary16,
+// and GGML Q4_0 and Q8_0 block vectors. Scalar conversions round to
+// nearest, ties to even. The OCP types saturate on overflow.
+//
+// Q4 and Q8 use 32-element blocks and GGML reference rounding.
+// NewQ4 and NewQ8 can borrow raw little-endian tensor storage without
+// copying. Keep borrowed buffers valid for the lifetime of all views.
 package floats
 
 import (

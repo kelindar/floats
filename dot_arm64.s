@@ -74,90 +74,24 @@ DATA LCPI1_0<>+0x00(SB)/8, $0x0c08060403020100
 DATA LCPI1_0<>+0x08(SB)/8, $0xf4f8fafcfdfeff00
 GLOBL LCPI1_0<>(SB), (RODATA|NOPTR), $16
 
-TEXT ·mxDotProd(SB), NOSPLIT, $0-48
-	MOVD  x+0(FP), R0
-	MOVD  sx+8(FP), R1
-	MOVD  y+16(FP), R2
-	MOVD  sy+24(FP), R3
-	MOVD  blocks+32(FP), R4
-	CMP   $1, R4                   // <--                                  // cmp	x4, #1
-	BLT   LBB1_7                   // <--                                  // b.lt	.LBB1_7
-	NOP                            // (skipped)                            // stp	x29, x30, [sp, #-16]!
-	WORD  $0x2f00e400              // VMOVI $0, V0                         // movi	d0, #0000000000000000
-	VMOVI $15, V1.B16              // <--                                  // movi	v1.16b, #15
-	MOVD  $LCPI1_0<>(SB), R8       // <--                                  // adrp	x8, .LCPI1_0
-	FMOVQ (R8), F2                 // <--                                  // ldr	q2, [x8, :lo12:.LCPI1_0]
-	MOVD  $3454260914193170432, R8 // <--                                  // mov	x8, #3454260914193170432
-	NOP                            // (skipped)                            // mov	x29, sp
-
-LBB1_2:
-	MOVBU.P 1(R1), R9                // <--                                  // ldrb	w9, [x1], #1
-	CMP     $255, R9                 // <--                                  // cmp	x9, #255
-	BEQ     LBB1_6                   // <--                                  // b.eq	.LBB1_6
-	MOVBU   (R3), R10                // <--                                  // ldrb	w10, [x3]
-	CMP     $255, R10                // <--                                  // cmp	x10, #255
-	BEQ     LBB1_6                   // <--                                  // b.eq	.LBB1_6
-	FMOVQ.P 16(R0), F3               // <--                                  // ldr	q3, [x0], #16
-	WORD    $0x6f00e407              // VMOVI $0, V7.D2                      // movi	v7.2d, #0000000000000000
-	FMOVQ.P 16(R2), F4               // <--                                  // ldr	q4, [x2], #16
-	ADDW    R9, R10, R9              // <--                                  // add	w9, w10, w9
-	VAND    V1.B16, V3.B16, V5.B16   // <--                                  // and	v5.16b, v3.16b, v1.16b
-	VUSHR   $4, V3.B16, V3.B16       // <--                                  // ushr	v3.16b, v3.16b, #4
-	ADD     R9<<52, R8, R9           // <--                                  // add	x9, x8, x9, lsl #52
-	VAND    V1.B16, V4.B16, V6.B16   // <--                                  // and	v6.16b, v4.16b, v1.16b
-	VUSHR   $4, V4.B16, V4.B16       // <--                                  // ushr	v4.16b, v4.16b, #4
-	SUBS    $1, R4, R4               // <--                                  // subs	x4, x4, #1
-	ADD     $1, R3, R3               // <--                                  // add	x3, x3, #1
-	VTBL    V5.B16, [V2.B16], V5.B16 // <--                                  // tbl	v5.16b, { v2.16b }, v5.16b
-	VTBL    V3.B16, [V2.B16], V3.B16 // <--                                  // tbl	v3.16b, { v2.16b }, v3.16b
-	VTBL    V6.B16, [V2.B16], V6.B16 // <--                                  // tbl	v6.16b, { v2.16b }, v6.16b
-	VTBL    V4.B16, [V2.B16], V4.B16 // <--                                  // tbl	v4.16b, { v2.16b }, v4.16b
-	WORD    $0x4e8694a7              // ?                                    // sdot	v7.4s, v5.16b, v6.16b
-	WORD    $0x4e849467              // ?                                    // sdot	v7.4s, v3.16b, v4.16b
-	FMOVD   R9, F4                   // <--                                  // fmov	d4, x9
-	VADDV   V7.S4, V3                // <--                                  // addv	s3, v7.4s
-	FMOVS   F3, R11                  // <--                                  // fmov	w11, s3
-	SCVTFWD R11, F3                  // <--                                  // scvtf	d3, w11
-	FMADDD  F4, F0, F3, F0           // <--                                  // fmadd	d0, d3, d4, d0
-	BNE     LBB1_2                   // <--                                  // b.ne	.LBB1_2
-	NOP                              // (skipped)                            // ldp	x29, x30, [sp], #16
-	FMOVD   F0, ret+40(FP)           // <--
-	RET                              // <--                                  // ret
-
-LBB1_6:
-	MOVD  $9221120237041090560, R8 // <--                                  // mov	x8, #9221120237041090560
-	FMOVD R8, F0                   // <--                                  // fmov	d0, x8
-	NOP                            // (skipped)                            // ldp	x29, x30, [sp], #16
-	FMOVD F0, ret+40(FP)           // <--
-	RET                            // <--                                  // ret
-
-LBB1_7:
-	WORD  $0x2f00e400    // VMOVI $0, V0                         // movi	d0, #0000000000000000
-	FMOVD F0, ret+40(FP) // <--
-	RET                  // <--                                  // ret
-
-DATA LCPI2_0<>+0x00(SB)/8, $0x0c08060403020100
-DATA LCPI2_0<>+0x08(SB)/8, $0xf4f8fafcfdfeff00
-GLOBL LCPI2_0<>(SB), (RODATA|NOPTR), $16
-
 TEXT ·packedCosineProd(SB), NOSPLIT, $0-32
 	MOVD  out+0(FP), R0
 	MOVD  x+8(FP), R1
 	MOVD  y+16(FP), R2
 	MOVD  n+24(FP), R3
 	CMP   $1, R3             // <--                                  // cmp	x3, #1
-	BLT   LBB2_4             // <--                                  // b.lt	.LBB2_4
+	BLT   LBB1_4             // <--                                  // b.lt	.LBB1_4
 	NOP                      // (skipped)                            // stp	x29, x30, [sp, #-16]!
 	WORD  $0x6f00e401        // VMOVI $0, V1.D2                      // movi	v1.2d, #0000000000000000
 	VMOVI $15, V3.B16        // <--                                  // movi	v3.16b, #15
-	MOVD  $LCPI2_0<>(SB), R8 // <--                                  // adrp	x8, .LCPI2_0
+	MOVD  $LCPI1_0<>(SB), R8 // <--                                  // adrp	x8, .LCPI1_0
 	WORD  $0x6f00e402        // VMOVI $0, V2.D2                      // movi	v2.2d, #0000000000000000
 	WORD  $0x6f00e400        // VMOVI $0, V0.D2                      // movi	v0.2d, #0000000000000000
-	FMOVQ (R8), F4           // <--                                  // ldr	q4, [x8, :lo12:.LCPI2_0]
+	FMOVQ (R8), F4           // <--                                  // ldr	q4, [x8, :lo12:.LCPI1_0]
 	MOVD  ZR, R8             // <--                                  // mov	x8, xzr
 	NOP                      // (skipped)                            // mov	x29, sp
 
-LBB2_2:
+LBB1_2:
 	FMOVQ.P 16(R1), F5                 // <--                                  // ldr	q5, [x1], #16
 	ADD     $32, R8, R8                // <--                                  // add	x8, x8, #32
 	FMOVQ.P 16(R2), F6                 // <--                                  // ldr	q6, [x2], #16
@@ -176,16 +110,16 @@ LBB2_2:
 	WORD    $0x4e8594a2                // ?                                    // sdot	v2.4s, v5.16b, v5.16b
 	WORD    $0x4e8694a1                // ?                                    // sdot	v1.4s, v5.16b, v6.16b
 	WORD    $0x4e8694c0                // ?                                    // sdot	v0.4s, v6.16b, v6.16b
-	BLT     LBB2_2                     // <--                                  // b.lt	.LBB2_2
+	BLT     LBB1_2                     // <--                                  // b.lt	.LBB1_2
 	NOP                                // (skipped)                            // ldp	x29, x30, [sp], #16
-	JMP     LBB2_5                     // <--                                  // b	.LBB2_5
+	JMP     LBB1_5                     // <--                                  // b	.LBB1_5
 
-LBB2_4:
+LBB1_4:
 	WORD $0x6f00e400 // VMOVI $0, V0.D2                      // movi	v0.2d, #0000000000000000
 	WORD $0x6f00e402 // VMOVI $0, V2.D2                      // movi	v2.2d, #0000000000000000
 	WORD $0x6f00e401 // VMOVI $0, V1.D2                      // movi	v1.2d, #0000000000000000
 
-LBB2_5:
+LBB1_5:
 	VADDV V1.S4, V1      // <--                                  // addv	s1, v1.4s
 	VADDV V2.S4, V2      // <--                                  // addv	s2, v2.4s
 	VADDV V0.S4, V0      // <--                                  // addv	s0, v0.4s
