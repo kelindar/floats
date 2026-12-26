@@ -26,6 +26,7 @@ for unit in "${units[@]}"; do
     if [[ "$unit" == DOT || "$unit" == *_WIDE ]]; then
         opts=("${dot[@]}")
     fi
+    if [[ "$unit" == DOT ]]; then opts+=(-fno-math-errno); fi
     if [[ "$unit" == Q* ]]; then opts+=(-fno-math-errno -ffp-contract=off -Wno-psabi); fi
     "$cc" "$@" "${opts[@]}" -O1 -fprofile-instr-generate -fcoverage-mapping -fcoverage-mcdc \
         -D"$unit" -UNDEBUG "testdata/coverage/$src.c" -o "$tmp/$unit"

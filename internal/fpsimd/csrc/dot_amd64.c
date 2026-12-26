@@ -237,27 +237,32 @@ INLINE void unpack32(const uint8_t *x,__m512 *a,__m512 *b) {
     *b=_mm512_permutexvar_ps(_mm512_cvtepu8_epi32(_mm_unpackhi_epi8(bytes,high)),units);
 }
 
-INLINE void flatSearch(double *out,const uint8_t *x,const float *y,long blocks,int w,int cosine) {
+// Modes 0 and 1 compute DotNorm and cosine respectively.
+enum { PreparedHalf=2 };
+INLINE void flatSearch(double *out,const uint8_t *x,const float *y,long blocks,int w,int mode) {
     __m128i peak=_mm_setzero_si128();
-    // The smallest binary16 is 2^-24. E4M3FN is expanded at 1/256
-    // scale, so its smallest lane is 2^-17. Scale only the dot input
-    // to whole units to preserve subnormal queries. FP4 is already
-    // in half-units. Cosine needs the full exponent guard for q*q.
-    float boost=cosine || w==4 ? 1 : (w==16 ? 0x1p24f : 0x1p17f);
+    // Multiply in whole units to retain tiny query components. A prepared
+    // batch has already checked the query range and can skip this step.
+    float boost=1;
+    if (w==16 && mode!=PreparedHalf) boost=0x1p24f;
+    if (w==8 && mode==0) boost=0x1p17f;
+    const uint8_t *start=x;
+    const float *query=y;
+    long count=blocks;
     __m512 xx[2]={0},xy[2]={0},yy[2]={0};
     for (;blocks>0;blocks--,x+=4*w,y+=32) {
         __m512 q[2]={_mm512_loadu_ps(y),_mm512_loadu_ps(y+16)};
         __m512 v[2];
-        if (!cosine) {
+        if (mode==0) {
             if (hugeQuery(q[0])|hugeQuery(q[1])) break;
-        } else if (needsWide(q[0])|needsWide(q[1])) break;
+        } else if (w!=16 && (needsWide(q[0])|needsWide(q[1]))) break;
         if (w==4) unpack32(x,&v[0],&v[1]);
         #pragma clang loop unroll(full)
         for (int j=0;j<2;j++) {
             __m512 a=w==4 ? v[j] : expandFlat(x+j*w*2,w,0,&peak);
             xx[j]=_mm512_fmadd_ps(a,a,xx[j]);
             xy[j]=_mm512_fmadd_ps(a*boost,q[j],xy[j]);
-            if (cosine) yy[j]=_mm512_fmadd_ps(q[j],q[j],yy[j]);
+            if (mode==1) yy[j]=_mm512_fmadd_ps(q[j],q[j],yy[j]);
         }
     }
     double unit=w==4 ? 0.5 : (w==8 ? 256 : 1);
@@ -265,9 +270,16 @@ INLINE void flatSearch(double *out,const uint8_t *x,const float *y,long blocks,i
     out[0]=_mm512_reduce_add_ps(xy[0]+xy[1])*(unit/boost);
     out[1]=_mm512_reduce_add_ps(xx[0]+xx[1])*unit*unit;
     out[2]=_mm512_reduce_add_ps(yy[0]+yy[1]);
+    // For FP16 the squared query norm bounds every component. Check it
+    // once after the loop. Recompute in double if squaring could lose
+    // significant tiny terms, or the boosted dot could overflow.
+    if (w==16 && mode==1) {
+        if (!(out[2]>=0x1p-30 && out[2]<=0x1p60))
+            searchLoop(out,start,query,count,16,1);
+    }
     if (blocks) {
         double tail[3];
-        searchLoop(tail,x,y,blocks,w,cosine);
+        searchLoop(tail,x,y,blocks,w,mode);
         for (int i=0;i<3;i++) out[i]+=tail[i];
     }
 }
@@ -286,4 +298,33 @@ void DotNormWide(double *out,const uint8_t *x,const float *y,long blocks,long w)
 // gocc: Cosine32Wide(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, blocks int, w int)
 void Cosine32Wide(double *out,const uint8_t *x,const float *y,long blocks,long w) {
     wideSearch(out,x,y,blocks,w,1);
+}
+
+// gocc: Encode16Wide(dst unsafe.Pointer, src unsafe.Pointer, n int)
+void Encode16Wide(uint16_t *dst,const float *src,long n) {
+    #pragma clang loop unroll_count(4)
+    for (long i=0;i<n;i+=16)
+        _mm256_storeu_si256((__m256i*)(dst+i),_mm512_cvtps_ph(_mm512_loadu_ps(src+i),0));
+}
+
+typedef struct {const uint8_t *data; long len,cap;} halfRow;
+
+// gocc: CosineBatch16(out unsafe.Pointer, rows unsafe.Pointer, q unsafe.Pointer, count int, inv float64) int
+long CosineBatch16(float *out,const void *data,const float *q,long count,double inv) {
+    const halfRow *rows=data;
+    long blocks=rows[0].len/32;
+    // Return before writing so Go can use the full-range path.
+    for (long j=0;j<blocks*32;j+=16)
+        if (needsWide(_mm512_loadu_ps(q+j))) return 0;
+    for (long i=0;i<count;i++) {
+        if (i+1<count && rows[i+1].data!=rows[i].data+blocks*64) {
+            for (long j=0;j<blocks*64;j+=64)
+                __builtin_prefetch(rows[i+1].data+j);
+        }
+        double sums[3];
+        flatSearch(sums,rows[i].data,q,blocks,16,PreparedHalf);
+        double v=sums[0]*inv/__builtin_sqrt(sums[1]);
+        out[i]=v>1?1:(v< -1?-1:v);
+    }
+    return 1;
 }

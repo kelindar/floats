@@ -5,6 +5,8 @@ package main
 
 import (
 	"encoding/gob"
+	"fmt"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"strings"
@@ -54,5 +56,125 @@ func TestReport(t *testing.T) {
 	}
 	if err := report(&out, file, []measurement{{"Missing", 1, 40, 80}}); err == nil {
 		t.Fatal("missing benchmark accepted")
+	}
+}
+
+// BenchmarkScan uses testing.B so benchstat can compare two repository revisions.
+func BenchmarkScan(b *testing.B) {
+	for _, n := range []int{128, 384, 768, 1024, 1536, 3072} {
+		scanCases(b, n, "FP16", floats.NewFP16(n))
+		scanCases(b, n, "Q8", floats.NewQ8(n))
+		scanCases(b, n, "Q4", floats.NewQ4(n))
+	}
+}
+
+func view[V floats.Vector](n int, p []byte) V {
+	var x V
+	switch any(x).(type) {
+	case floats.FP16:
+		return any(floats.NewFP16(n, p)).(V)
+	case floats.Q8:
+		return any(floats.NewQ8(n, p)).(V)
+	default:
+		return any(floats.NewQ4(n, p)).(V)
+	}
+}
+
+func scanCases[V floats.Vector](b *testing.B, n int, name string, x V) {
+	r := rand.New(rand.NewPCG(42, 57))
+	q, src := make([]float32, n), make([]float32, n)
+	for i := range q {
+		q[i] = float32(r.NormFloat64())
+		src[i] = float32(r.NormFloat64())
+	}
+	x.Encode(src)
+	stride := len(x.Bytes())
+	report := func(b *testing.B, count int) {
+		ns := float64(b.Elapsed().Nanoseconds()) / float64(b.N) / float64(count)
+		b.ReportMetric(ns, "ns/vector")
+		b.ReportMetric(ns/float64(n), "ns/component")
+		b.ReportMetric(1e9/ns, "vectors/s")
+		b.ReportMetric(float64(stride)/ns, "GB/s")
+	}
+	for _, op := range []string{"Encode", "Decode", "Cosine"} {
+		b.Run(fmt.Sprintf("%s/%d/%s", name, n, op), func(b *testing.B) {
+			b.ReportAllocs()
+			switch op {
+			case "Encode":
+				for b.Loop() {
+					x.Encode(src)
+				}
+			case "Decode":
+				for b.Loop() {
+					x.Decode(src)
+				}
+			case "Cosine":
+				for b.Loop() {
+					sink = floats.Cosine(x, q)
+				}
+			}
+			report(b, 1)
+		})
+	}
+	for _, layout := range []string{"packed", "separate"} {
+		for _, count := range []int{1, 16, 64, 256, 1024, 16384, 0} {
+			stream := count == 0 || count > 1024
+			label := fmt.Sprintf("Batch%d", count)
+			if stream {
+				label = "Stream16K"
+				if count == 0 {
+					label = "Stream64MiB"
+					count = ((64<<20)/stride + 256) &^ 255
+				}
+			}
+			b.Run(fmt.Sprintf("%s/%d/%s/%s", name, n, label, layout), func(b *testing.B) {
+				r := rand.New(rand.NewPCG(7, 53))
+				data := make([][]byte, count)
+				if layout == "packed" {
+					raw := make([]byte, count*stride+1)[1:]
+					for i := range data {
+						data[i] = raw[i*stride:][:stride]
+					}
+				} else {
+					for i := range data {
+						data[i] = make([]byte, stride+1)[1:]
+					}
+					r.Shuffle(count, func(i, j int) { data[i], data[j] = data[j], data[i] })
+				}
+				batch := count
+				if stream {
+					batch = 256
+				}
+				rows := make([]V, batch)
+				scores := make([]float32, len(rows))
+				for i, p := range data {
+					if i < 256 {
+						for j := range src {
+							src[j] = float32(r.NormFloat64())
+						}
+						view[V](n, p).Encode(src)
+					} else {
+						copy(p, data[i%256])
+					}
+					if i < len(rows) {
+						rows[i] = view[V](n, p)
+					}
+				}
+				b.ReportAllocs()
+				for b.Loop() {
+					if !stream {
+						floats.CosineBatch(scores, rows, q)
+						continue
+					}
+					for i := 0; i < count; i += 256 {
+						for j, p := range data[i : i+256] {
+							rows[j] = view[V](n, p)
+						}
+						floats.CosineBatch(scores, rows[:256], q)
+					}
+				}
+				report(b, count)
+			})
+		}
 	}
 }

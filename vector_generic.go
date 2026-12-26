@@ -16,3 +16,5 @@ func minmaxVector[T scalar](x []T) (int, float32, float32)  { v := widen(x[0]); 
 func scaleVector[T scalar]([]T, float32) int                { return 0 }
 func normalizeVector[T scalar]([]float32, []T, float32) int { return 0 }
 func squaresVector[T scalar]([]T) (int, float32)            { return 0, 0 }
+
+func cosineHalf(dst []float32, rows []FP16, q []float32, inv float64) { cosineFlat(dst, rows, q, inv) }

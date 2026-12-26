@@ -26,6 +26,23 @@ int main(void) {
 
 #ifndef __aarch64__
     checkSearch();
+    uint16_t halves[64];
+    float src[64]={1},result[3];
+    src[32]=-1;
+    Encode16Wide(halves,src,64);
+    const uint8_t *h=(const uint8_t*)halves;
+    const halfRow views[]={{h,32,32},{h+64,32,32},{h,32,32}};
+    assert(CosineBatch16(result,views,src,3,2));
+    assert(result[0]==1 && result[1]==-1);
+    assert(CosineBatch16(result,views,src,1,0.5) && result[0]==0.5);
+    src[0]=0x1p31f;
+    assert(!CosineBatch16(result,views,src,1,1));
+    double norm[3];
+    Cosine32Wide(norm,h,src,1,16);
+    assert(norm[0]==0x1p31);
+    src[0]=0x1p-31f;
+    Cosine32Wide(norm,h,src,1,16);
+    assert(norm[0]==0x1p-31);
     // Exercise both full groups and the eight-element remainder.
     uint8_t a8[64],b8[64];
     uint16_t a16[64],b16[64];

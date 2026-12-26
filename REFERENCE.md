@@ -222,12 +222,17 @@ The Q kernels use AVX2 and F16C on amd64, wider lanes on supported
 AVX-512 processors, and NEON with optional signed dot products on arm64.
 Mixed search keeps queries in float32 and accumulates in float64.
 Compressed dot products use signed integer products with block scales.
-On amd64, Q4 and Q8 batches with at least 32 rows left to score and up
-to 4,096 dimensions widen the query once into an aligned stack buffer.
+On amd64, Q4 and Q8 widen queries of up to 4,096 dimensions once into
+an aligned stack buffer for at least 16 cosine rows or 32 dot rows.
 `CosineBatch` scores the first row separately to compute the query norm.
 From 128 dimensions, both prepared batch loops prefetch the next row
 when it isn't adjacent. The AVX-512 cosine loop processes four blocks per iteration.
 Smaller batches and longer queries widen query lanes as needed.
+On supported AVX-512 CPUs, FP16 encodes 16 floats per conversion.
+For whole groups of 32, FP16 cosine uses float32 FMA reductions with
+a float64 fallback for extreme inputs. Batch scoring checks the
+query range once for the remaining rows and prefetches nonadjacent rows.
+See [scan measurements](bench/search/README.md#comparison-with-v010).
 The portable Go path is available with `-tags noasm`.
 
 ```sh

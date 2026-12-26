@@ -209,3 +209,27 @@ func checkBatchLayout[V Vector](t *testing.T, newV func(int, ...[]byte) V, size 
 		require.Equal(t, scores, got)
 	}
 }
+
+// Exercise both sides of the FP16 query norm guard, including queries
+// whose only contribution to the dot product comes from a tiny lane.
+func TestHalfCosineRange(t *testing.T) {
+	for _, n := range []int{31, 32, 33, 63, 64, 65, 768, 3072} {
+		x := NewFP16(n, make([]byte, SizeFP16(n)+1)[1:])
+		x.Set(n-1, 0x1p-24)
+		rows := []FP16{x, x, x}
+		q := make([]float32, n)
+		var dst [3]float32
+		for _, v := range []float32{math.SmallestNonzeroFloat32, 0x1p-61, 0x1p-60, math.Nextafter32(0x1p-15, 0), 0x1p-15, 1, 0x1p30, math.Nextafter32(0x1p30, math.MaxFloat32), math.MaxFloat32} {
+			q[n-1] = -v
+			CosineBatch(dst[:], rows, q)
+			for _, score := range dst {
+				require.InDelta(t, -1, score, 2e-6)
+			}
+		}
+		q[0], q[n-1] = 1, math.SmallestNonzeroFloat32
+		CosineBatch(dst[:], rows, q)
+		for _, score := range dst {
+			require.Equal(t, q[n-1], score)
+		}
+	}
+}

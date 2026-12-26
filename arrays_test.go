@@ -32,7 +32,10 @@ func TestConversions(t *testing.T) {
 		}
 	}
 	checkConversion(t, src, New8, Float8.Float32)
-	checkConversion(t, src, func(x float32) Float16 { return Float16(reference.Fromfloat32(x)) }, Float16.Float32)
+	half := func(x float32) Float16 { return Float16(reference.Fromfloat32(x)) }
+	checkConversion(t, src, half, Float16.Float32)
+	// Also exercise the 16-lane encoder with whole vectors.
+	checkConversion(t, src[:len(src)&^15], half, Float16.Float32)
 }
 
 func checkConversion[T scalar](t *testing.T, src []float32, narrow func(float32) T, widen func(T) float32) {

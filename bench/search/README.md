@@ -34,6 +34,87 @@ timing variability. Use more samples for latency estimates.
 - Rates use decimal GB/s. Allocations are per operation, meaning one
   hot call or one complete scan. All reported medians were zero.
 
+## Comparison with v0.1.0
+
+[Full measurements](scan.csv) compare tag `v0.1.0` (`9f7bf01`) with the
+optimized build on AMD EPYC 9V74, Linux amd64, AVX-512 and Go 1.27.5.
+The two builds alternated on one logical CPU. The full matrix used six
+runs of 10 ms per case. The focused subset used ten runs of 45 ms for
+single rows and 35 ms for batches. Values below are focused medians
+in ns/vector. A dash means benchstat found no significant change at 5%.
+The shared host had substantial variance, especially on large scans.
+
+| 768 dimensions | v0.1.0 | Updated | Latency change |
+| --- | ---: | ---: | ---: |
+| FP16 Encode | 104.6 | 63.1 | −39.7% |
+| FP16 Decode | 43.7 | 46.0 | — |
+| FP16 Cosine | 120.6 | 99.3 | −17.7% |
+| FP16 CosineBatch, 256 packed rows | 97.4 | 54.8 | −43.7% |
+| FP16 streaming, 16,384 packed rows | 124.9 | 100.3 | −19.7% |
+| Q8 Encode | 192.9 | 181.2 | — |
+| Q8 Decode | 55.9 | 56.4 | — |
+| Q8 Cosine | 216.3 | 209.8 | — |
+| Q8 CosineBatch, 256 packed rows | 130.9 | 131.8 | — |
+| Q8 streaming, 16,384 packed rows | 150.6 | 150.5 | — |
+| Q4 streaming, 16,384 packed rows | 177.5 | 163.2 | −8.0% |
+
+The streaming cases construct borrowed views in groups of 256 and score
+them with CosineBatch. They exclude top-k selection, storage lookup and
+allocation of backing bytes. The benchmark cycles through 256 seeded
+Gaussian rows in distinct unaligned buffers. Packed rows are adjacent.
+Separate rows are individually allocated and shuffled. The CSV reports
+medians for each metric, counting only encoded row bytes for bandwidth.
+All timed cases used zero heap allocations.
+
+At 3,072 dimensions Q8 streaming fell from 752 to 678 ns/row and Q4
+from 690 to 627. Preparing the widened query from 16 cosine rows helped
+short Q8 batches at that dimension (638 to 545 ns/row). For 768-dimensional
+separate rows the six-run 16K scan fell from 499 to 284 ns/row for FP16
+and 476 to 224 for Q8. The latter includes prefetch changes already in
+`71fbfdd`. Packed Q8 at 768 remains a bottleneck. Q8 still uses float64
+reductions for the full-precision query. In trials against `71fbfdd`,
+two independent Q8 accumulators increased hot 768-dimensional batch
+latency from 124 to 183 ns/row. Prefetching every adjacent row also
+slowed 4,096-dimensional sequential Q8 by 21% in a paired trial.
+
+The [table implementation](https://github.com/kelindar/table/tree/3b74d9f/internal/simd/csrc)
+combined FP16 conversion with magnitude validation and used one scale
+per INT8 row. Q8 reads one half scale per 32 codes. FP16 here already
+used F16C. Wider conversions and moving query checks outside the inner
+batch loop saved time. Arm64 retains its native NEON half conversions.
+
+On 24,576 scores per format across the six dimensions, maximum absolute
+error against decoded float64 cosine was 3.37e-8 for FP16 and 1.36e-8
+for Q8 or less in both builds. The [accuracy commands](../accuracy/README.md)
+with `-compare` gave identical individual and batch top tens in each
+build. Recall@10 was unchanged across builds.
+
+| Dataset | Documents | Queries | FP16 | Q8 | Q4 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| GloVe padded to 128 | 60,000 | 128 | 100% | 99.38% | 91.17% |
+| OpenAI food reviews | 667 | 100 | 100% | 99.80% | 97.00% |
+| Fashion-MNIST padded to 800 | 60,000 | 128 | 100% | 99.53% | 93.59% |
+
+Run from the repository root with benchstat installed. Select an idle
+logical CPU in place of CPU 2. For the focused run use ten iterations
+and the filters `Scan/(FP16|Q8)/768/(Encode|Decode|Cosine)$` and
+`Scan/(FP16|Q8|Q4)/(768|3072)/(Batch16|Batch256|Stream16K)$/packed`.
+
+```sh
+work=$(mktemp -d)
+git archive 9f7bf01 | tar -x -C "$work"
+cp bench/search/main_test.go "$work/bench/search/"
+(cd "$work/bench" && go test -c -o "$work/tag" ./search)
+(cd bench && go test -c -o "$work/new" ./search)
+for i in 1 2 3 4 5 6; do
+    for f in tag new; do
+        GOMAXPROCS=1 taskset -c 2 "$work/$f" -test.run '^$' \
+            -test.bench 'Scan/(FP16|Q8)/' -test.benchtime 10ms >>"$work/$f.log"
+    done
+done
+benchstat -filter '.unit:ns/vector' "$work/tag.log" "$work/new.log"
+```
+
 ## Existing FP formats
 
 An independent paired check against `b0ad39a` linked both versions in
@@ -66,7 +147,7 @@ Times in ns per vector. The last two rows use 64 MiB sequential scans.
 
 The 64 MiB DotBatch scans scored 3.94 million Q4 and 5.24 million Q8
 rows/s. Both numbers include validation and writing one score per row.
-AVX2 and AVX-512 widen the query once for at least 32 rows of up to 4,096
+AVX2 and AVX-512 widen the query once for DotBatch with at least 32 rows of up to 4,096
 elements. Aligning the stack buffer to 64 bytes keeps each vector load
 within one cache line. For other sizes AVX-512 Q4 shares query registers across
 two rows and Q8 processes one row at a time.

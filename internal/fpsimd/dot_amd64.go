@@ -29,3 +29,9 @@ func DotNormWide(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, blocks 
 
 //go:noescape
 func Cosine32Wide(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, blocks int, w int)
+
+//go:noescape
+func Encode16Wide(dst unsafe.Pointer, src unsafe.Pointer, n int)
+
+//go:noescape
+func CosineBatch16(out unsafe.Pointer, rows unsafe.Pointer, q unsafe.Pointer, count int, inv float64) int

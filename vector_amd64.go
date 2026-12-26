@@ -65,3 +65,20 @@ func searchWide(out, x, y unsafe.Pointer, blocks, w int, cosine bool) bool {
 	}
 	return true
 }
+
+func encodeHalf(d, s unsafe.Pointer, n int) {
+	if dotProd && n%16 == 0 {
+		fpsimd.Encode16Wide(d, s, n)
+		return
+	}
+	fpsimd.Encode16(d, s, n)
+}
+
+func cosineHalf(dst []float32, rows []FP16, q []float32, inv float64) {
+	if vector && dotProd && len(q)%32 == 0 {
+		if fpsimd.CosineBatch16(unsafe.Pointer(&dst[0]), unsafe.Pointer(&rows[0]), unsafe.Pointer(&q[0]), len(rows), inv) != 0 {
+			return
+		}
+	}
+	cosineFlat(dst, rows, q, inv)
+}

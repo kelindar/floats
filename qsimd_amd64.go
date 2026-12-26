@@ -30,7 +30,9 @@ func qUseProd(op int) bool                               { return dotProd }
 func qReduceFast(out, x, y unsafe.Pointer, n, w, op int) { qsimd.ReduceWide(out, x, y, n, w, op) }
 
 func qBatchNative(dst, rows, q unsafe.Pointer, n, count, w int, inv float64) int {
-	if count >= 32 && n <= qBatchMax/QBlockSize {
+	// CosineBatch already scored one row to compute the query norm.
+	// Prepare the remaining rows starting at a batch size of 16.
+	if n <= qBatchMax/QBlockSize && (count >= 32 || (inv != 0 && count >= 15)) {
 		if n <= qBatchShort/QBlockSize {
 			return qBatchPrepared[[qBatchShort + 7]float64](dst, rows, q, count, w, inv)
 		}

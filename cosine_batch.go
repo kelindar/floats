@@ -58,7 +58,7 @@ func CosineBatch[V Vector](dst []float32, rows []V, query []float32) {
 	case []FP8:
 		cosineFlat(dst, r, query, inv)
 	case []FP16:
-		cosineFlat(dst, r, query, inv)
+		cosineHalf(dst, r, query, inv)
 	}
 }
 
