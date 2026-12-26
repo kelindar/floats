@@ -21,12 +21,12 @@ TEXT ·encode8(SB), NOSPLIT, $0-24
 	BLT   LBB0_4             // <--                                  // b.lt	.LBB0_4
 	NOP                      // (skipped)                            // stp	x29, x30, [sp, #-16]!
 	WORD  $0x6f03d7e3        // VMVNI $(127<<144), V3.S4             // mvni	v3.4s, #127, msl #16
+	MOVW  $1015021567, R8    // <--                                  // mov	w8, #1015021567
+	WORD  $0x4f000421        // VMOVI $1, V1.S4                      // movi	v1.4s, #1
+	VDUP  R8, V0.S4          // <--                                  // dup	v0.4s, w8
 	MOVW  $3288858623, R8    // <--                                  // mov	w8, #-1006108673
-	WORD  $0x4f000420        // VMOVI $1, V0.S4                      // movi	v0.4s, #1
-	VDUP  R8, V1.S4          // <--                                  // dup	v1.4s, w8
-	MOVW  $1182793728, R8    // <--                                  // mov	w8, #1182793728
 	WORD  $0x4f0307c2        // VMOVI $126, V2.S4                    // movi	v2.4s, #126
-	MOVW  $1015021567, R9    // <--                                  // mov	w9, #1015021567
+	MOVW  $1182793728, R9    // <--                                  // mov	w9, #1182793728
 	VDUP  R8, V4.S4          // <--                                  // dup	v4.4s, w8
 	MOVD  $LCPI0_0<>(SB), R8 // <--                                  // adrp	x8, .LCPI0_0
 	WORD  $0x6ea0f863        // FNEG V3.S4, V3.S4                    // fneg	v3.4s, v3.4s
@@ -45,28 +45,28 @@ LBB0_2:
 	VUSHR $24, V16.S4, V16.S4                // <--                                  // ushr	v16.4s, v16.4s, #24
 	WORD  $0x6f047411                        // VBIC $(128<<24), V17.S4              // bic	v17.4s, #128, lsl #24
 	WORD  $0x6f047413                        // VBIC $(128<<24), V19.S4              // bic	v19.4s, #128, lsl #24
-	VAND  V0.B16, V18.B16, V18.B16           // <--                                  // and	v18.16b, v18.16b, v0.16b
-	VAND  V0.B16, V20.B16, V20.B16           // <--                                  // and	v20.16b, v20.16b, v0.16b
+	VAND  V1.B16, V18.B16, V18.B16           // <--                                  // and	v18.16b, v18.16b, v1.16b
+	VAND  V1.B16, V20.B16, V20.B16           // <--                                  // and	v20.16b, v20.16b, v1.16b
 	WORD  $0x6f0317e7                        // VBIC $127, V7.S4                     // bic	v7.4s, #127
 	WORD  $0x6f0317f0                        // VBIC $127, V16.S4                    // bic	v16.4s, #127
-	VADD  V1.S4, V17.S4, V21.S4              // <--                                  // add	v21.4s, v17.4s, v1.4s
-	VADD  V1.S4, V19.S4, V22.S4              // <--                                  // add	v22.4s, v19.4s, v1.4s
-	VCMHI V5.S4, V17.S4, V23.S4              // <--                                  // cmhi	v23.4s, v17.4s, v5.4s
-	VCMHI V5.S4, V19.S4, V24.S4              // <--                                  // cmhi	v24.4s, v19.4s, v5.4s
+	VADD  V4.S4, V17.S4, V21.S4              // <--                                  // add	v21.4s, v17.4s, v4.4s
+	VADD  V4.S4, V19.S4, V22.S4              // <--                                  // add	v22.4s, v19.4s, v4.4s
+	WORD  $0x4e25d677                        // FADD V5.S4, V19.S4, V23.S4           // fadd	v23.4s, v19.4s, v5.4s
+	VCMHI V0.S4, V19.S4, V24.S4              // <--                                  // cmhi	v24.4s, v19.4s, v0.4s
+	VCMHI V3.S4, V19.S4, V19.S4              // <--                                  // cmhi	v19.4s, v19.4s, v3.4s
 	VADD  V18.S4, V21.S4, V18.S4             // <--                                  // add	v18.4s, v21.4s, v18.4s
 	VADD  V20.S4, V22.S4, V20.S4             // <--                                  // add	v20.4s, v22.4s, v20.4s
-	WORD  $0x4e24d635                        // FADD V4.S4, V17.S4, V21.S4           // fadd	v21.4s, v17.4s, v4.4s
-	WORD  $0x4e24d676                        // FADD V4.S4, V19.S4, V22.S4           // fadd	v22.4s, v19.4s, v4.4s
+	WORD  $0x4e25d635                        // FADD V5.S4, V17.S4, V21.S4           // fadd	v21.4s, v17.4s, v5.4s
+	VCMHI V0.S4, V17.S4, V22.S4              // <--                                  // cmhi	v22.4s, v17.4s, v0.4s
 	VCMHI V3.S4, V17.S4, V17.S4              // <--                                  // cmhi	v17.4s, v17.4s, v3.4s
-	VCMHI V3.S4, V19.S4, V19.S4              // <--                                  // cmhi	v19.4s, v19.4s, v3.4s
+	VAND  V1.B16, V19.B16, V19.B16           // <--                                  // and	v19.16b, v19.16b, v1.16b
 	VSSHR $20, V18.S4, V18.S4                // <--                                  // sshr	v18.4s, v18.4s, #20
 	VSSHR $20, V20.S4, V20.S4                // <--                                  // sshr	v20.4s, v20.4s, #20
-	VAND  V0.B16, V17.B16, V17.B16           // <--                                  // and	v17.16b, v17.16b, v0.16b
-	VAND  V0.B16, V19.B16, V19.B16           // <--                                  // and	v19.16b, v19.16b, v0.16b
+	VAND  V1.B16, V17.B16, V17.B16           // <--                                  // and	v17.16b, v17.16b, v1.16b
 	VSMIN V2.S4, V18.S4, V18.S4              // <--                                  // smin	v18.4s, v18.4s, v2.4s
 	VSMIN V2.S4, V20.S4, V20.S4              // <--                                  // smin	v20.4s, v20.4s, v2.4s
-	VBIF  V23.B16, V21.B16, V18.B16          // <--                                  // bif	v18.16b, v21.16b, v23.16b
-	VBIF  V24.B16, V22.B16, V20.B16          // <--                                  // bif	v20.16b, v22.16b, v24.16b
+	VBIF  V22.B16, V21.B16, V18.B16          // <--                                  // bif	v18.16b, v21.16b, v22.16b
+	VBIF  V24.B16, V23.B16, V20.B16          // <--                                  // bif	v20.16b, v23.16b, v24.16b
 	VEOR  V17.B16, V18.B16, V17.B16          // <--                                  // eor	v17.16b, v18.16b, v17.16b
 	VEOR  V19.B16, V20.B16, V18.B16          // <--                                  // eor	v18.16b, v20.16b, v19.16b
 	VORR  V7.B16, V17.B16, V20.B16           // <--                                  // orr	v20.16b, v17.16b, v7.16b
@@ -1381,14 +1381,14 @@ TEXT ·scaleSIMD(SB), NOSPLIT, $0-32
 	MOVW  $16768, R8          // <--                                  // mov	w8, #16768
 	MOVW  $1132462080, R9     // <--                                  // mov	w9, #1132462080
 	VDUP  R8, V2.H8           // <--                                  // dup	v2.8h, w8
-	MOVW  $3288858623, R8     // <--                                  // mov	w8, #-1006108673
+	MOVW  $1015021567, R8     // <--                                  // mov	w8, #1015021567
 	WORD  $0x4f0387e1         // VMOVI $127, V1.H8                    // movi	v1.8h, #127
 	VDUP  R9, V3.S4           // <--                                  // dup	v3.4s, w9
-	WORD  $0x4f000424         // VMOVI $1, V4.S4                      // movi	v4.4s, #1
-	VDUP  R8, V5.S4           // <--                                  // dup	v5.4s, w8
-	MOVW  $1182793728, R8     // <--                                  // mov	w8, #1182793728
+	VDUP  R8, V4.S4           // <--                                  // dup	v4.4s, w8
+	WORD  $0x4f000425         // VMOVI $1, V5.S4                      // movi	v5.4s, #1
+	MOVW  $3288858623, R8     // <--                                  // mov	w8, #-1006108673
 	WORD  $0x4f0307c6         // VMOVI $126, V6.S4                    // movi	v6.4s, #126
-	MOVW  $1015021567, R9     // <--                                  // mov	w9, #1015021567
+	MOVW  $1182793728, R9     // <--                                  // mov	w9, #1182793728
 	WORD  $0x6ea0f8e7         // FNEG V7.S4, V7.S4                    // fneg	v7.4s, v7.4s
 	VDUP  R8, V16.S4          // <--                                  // dup	v16.4s, w8
 	VDUP  R9, V17.S4          // <--                                  // dup	v17.4s, w9
@@ -1417,28 +1417,28 @@ LBB12_3:
 	VUSHR $20, V19.S4, V24.S4                  // <--                                  // ushr	v24.4s, v19.4s, #20
 	VUSHR $24, V20.S4, V20.S4                  // <--                                  // ushr	v20.4s, v20.4s, #24
 	VUSHR $24, V19.S4, V19.S4                  // <--                                  // ushr	v19.4s, v19.4s, #24
-	VAND  V4.B16, V23.B16, V23.B16             // <--                                  // and	v23.16b, v23.16b, v4.16b
-	VADD  V5.S4, V21.S4, V25.S4                // <--                                  // add	v25.4s, v21.4s, v5.4s
-	VAND  V4.B16, V24.B16, V24.B16             // <--                                  // and	v24.16b, v24.16b, v4.16b
-	VADD  V5.S4, V22.S4, V26.S4                // <--                                  // add	v26.4s, v22.4s, v5.4s
-	VCMHI V17.S4, V21.S4, V27.S4               // <--                                  // cmhi	v27.4s, v21.4s, v17.4s
-	VCMHI V17.S4, V22.S4, V28.S4               // <--                                  // cmhi	v28.4s, v22.4s, v17.4s
+	VAND  V5.B16, V23.B16, V23.B16             // <--                                  // and	v23.16b, v23.16b, v5.16b
+	VADD  V16.S4, V21.S4, V25.S4               // <--                                  // add	v25.4s, v21.4s, v16.4s
+	VAND  V5.B16, V24.B16, V24.B16             // <--                                  // and	v24.16b, v24.16b, v5.16b
+	VADD  V16.S4, V22.S4, V26.S4               // <--                                  // add	v26.4s, v22.4s, v16.4s
+	WORD  $0x4e31d6db                          // FADD V17.S4, V22.S4, V27.S4          // fadd	v27.4s, v22.4s, v17.4s
+	VCMHI V4.S4, V22.S4, V28.S4                // <--                                  // cmhi	v28.4s, v22.4s, v4.4s
+	VCMHI V7.S4, V22.S4, V22.S4                // <--                                  // cmhi	v22.4s, v22.4s, v7.4s
 	WORD  $0x6f0317f4                          // VBIC $127, V20.S4                    // bic	v20.4s, #127
 	WORD  $0x6f0317f3                          // VBIC $127, V19.S4                    // bic	v19.4s, #127
 	VADD  V23.S4, V25.S4, V23.S4               // <--                                  // add	v23.4s, v25.4s, v23.4s
 	VADD  V24.S4, V26.S4, V24.S4               // <--                                  // add	v24.4s, v26.4s, v24.4s
-	WORD  $0x4e30d6b9                          // FADD V16.S4, V21.S4, V25.S4          // fadd	v25.4s, v21.4s, v16.4s
-	WORD  $0x4e30d6da                          // FADD V16.S4, V22.S4, V26.S4          // fadd	v26.4s, v22.4s, v16.4s
+	WORD  $0x4e31d6b9                          // FADD V17.S4, V21.S4, V25.S4          // fadd	v25.4s, v21.4s, v17.4s
+	VCMHI V4.S4, V21.S4, V26.S4                // <--                                  // cmhi	v26.4s, v21.4s, v4.4s
 	VCMHI V7.S4, V21.S4, V21.S4                // <--                                  // cmhi	v21.4s, v21.4s, v7.4s
-	VCMHI V7.S4, V22.S4, V22.S4                // <--                                  // cmhi	v22.4s, v22.4s, v7.4s
+	VAND  V5.B16, V22.B16, V22.B16             // <--                                  // and	v22.16b, v22.16b, v5.16b
 	VSSHR $20, V23.S4, V23.S4                  // <--                                  // sshr	v23.4s, v23.4s, #20
 	VSSHR $20, V24.S4, V24.S4                  // <--                                  // sshr	v24.4s, v24.4s, #20
-	VAND  V4.B16, V21.B16, V21.B16             // <--                                  // and	v21.16b, v21.16b, v4.16b
-	VAND  V4.B16, V22.B16, V22.B16             // <--                                  // and	v22.16b, v22.16b, v4.16b
+	VAND  V5.B16, V21.B16, V21.B16             // <--                                  // and	v21.16b, v21.16b, v5.16b
 	VSMIN V6.S4, V23.S4, V23.S4                // <--                                  // smin	v23.4s, v23.4s, v6.4s
 	VSMIN V6.S4, V24.S4, V24.S4                // <--                                  // smin	v24.4s, v24.4s, v6.4s
-	VBIF  V27.B16, V25.B16, V23.B16            // <--                                  // bif	v23.16b, v25.16b, v27.16b
-	VBIF  V28.B16, V26.B16, V24.B16            // <--                                  // bif	v24.16b, v26.16b, v28.16b
+	VBIF  V26.B16, V25.B16, V23.B16            // <--                                  // bif	v23.16b, v25.16b, v26.16b
+	VBIF  V28.B16, V27.B16, V24.B16            // <--                                  // bif	v24.16b, v27.16b, v28.16b
 	VEOR  V21.B16, V23.B16, V21.B16            // <--                                  // eor	v21.16b, v23.16b, v21.16b
 	VEOR  V22.B16, V24.B16, V22.B16            // <--                                  // eor	v22.16b, v24.16b, v22.16b
 	VORR  V20.B16, V21.B16, V21.B16            // <--                                  // orr	v21.16b, v21.16b, v20.16b

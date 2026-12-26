@@ -135,9 +135,8 @@ func (x *mxBlocks) unmarshalBinary(src []byte, width int) error {
 		return errors.New("floats: invalid MX payload length")
 	}
 
-	out := newMX(n, width)
-	copy(out.Data, src)
-	copy(rawBytes(out.Scales), src[len(out.Data):])
-	*x = out
+	buf := make([]byte, len(src))
+	copy(buf, src)
+	*x = splitMXBytes(buf, n)
 	return nil
 }

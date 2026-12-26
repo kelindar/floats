@@ -2,6 +2,7 @@ package floats_test
 
 import (
 	"encoding/binary"
+	"runtime"
 	"testing"
 
 	"github.com/kelindar/floats"
@@ -187,4 +188,83 @@ func TestEqualScales(t *testing.T) {
 		}
 		x.Data[index/2], y.Data[index/2], a.Data[index], b.Data[index] = 0, 0, 0, 0
 	}
+}
+
+func TestWrapFP16Bytes(t *testing.T) {
+	assert.Nil(t, floats.WrapFP16Bytes(nil))
+	assert.Empty(t, floats.WrapFP16Bytes([]byte{}))
+	assert.Panics(t, func() { floats.WrapFP16Bytes(make([]byte, 3)) })
+
+	// Start with word-aligned storage, then exercise every SIMD alignment.
+	step := 2
+	if runtime.GOARCH == "amd64" || runtime.GOARCH == "arm64" {
+		step = 1
+	}
+	const n = 65
+	buf := floats.NewFP16(n + 33).Bytes()
+	src := make([]float32, n)
+	dst := make([]float32, n)
+	for i := range src {
+		src[i] = float32(i)
+	}
+	for offset := 0; offset < 64; offset += step {
+		data := buf[offset : offset+2*n]
+		x := floats.WrapFP16Bytes(data)
+		require.Len(t, x, n)
+		assert.Equal(t, n, cap(x))
+		assert.Same(t, &data[0], &x.Bytes()[0])
+		binary.NativeEndian.PutUint16(data, 0x7c01)
+		assert.Equal(t, floats.Float16(0x7c01), x[0])
+		x.Encode(src)
+		assert.Equal(t, x[n-1].Bits(), binary.NativeEndian.Uint16(data[2*n-2:]))
+		x.Decode(dst)
+		assert.Equal(t, src, dst)
+		assert.Equal(t, float32(89440), x.Dot(x))
+		assert.Equal(t, x.Dot(x), x.Dot32(src))
+	}
+	assert.Zero(t, testing.AllocsPerRun(100, func() {
+		floats.WrapFP16Bytes(buf)[0] = 1
+	}))
+}
+
+func TestWrapMXBytes(t *testing.T) {
+	t.Run("MXFP4", func(t *testing.T) {
+		checkMXBytes(t, 16, func(buf []byte) ([]byte, []floats.E8M0) {
+			v := floats.WrapMXFP4Bytes(buf)
+			return v.Data, v.Scales
+		})
+	})
+	t.Run("MXFP8", func(t *testing.T) {
+		checkMXBytes(t, 32, func(buf []byte) ([]byte, []floats.E8M0) {
+			v := floats.WrapMXFP8Bytes(buf)
+			return v.Data, v.Scales
+		})
+	})
+}
+
+func checkMXBytes(t *testing.T, stride int, wrap func([]byte) ([]byte, []floats.E8M0)) {
+	t.Helper()
+	data, scales := wrap(nil)
+	assert.Nil(t, data)
+	assert.Nil(t, scales)
+	for n := 1; n <= stride; n++ {
+		assert.Panics(t, func() { wrap(make([]byte, n)) })
+	}
+	size := 2 * stride
+	buf := make([]byte, size+4)[1 : size+3]
+	buf[size], buf[size+1] = 127, 255
+	data, scales = wrap(buf)
+	require.Len(t, data, size)
+	require.Len(t, scales, 2)
+	assert.Equal(t, size, cap(data))
+	assert.Equal(t, 2, cap(scales))
+	assert.Same(t, &buf[0], &data[0])
+	assert.Equal(t, []floats.E8M0{127, 255}, scales)
+	scales[0] = 128
+	assert.Equal(t, byte(128), buf[size])
+	buf[size+1] = 0
+	assert.Zero(t, scales[1])
+	assert.Zero(t, testing.AllocsPerRun(100, func() {
+		data, scales = wrap(buf)
+	}))
 }

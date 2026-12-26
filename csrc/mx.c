@@ -1,4 +1,4 @@
-#include "mixed.h"
+#include "search.h"
 #include "narrow.h"
 #include "expand.h"
 
@@ -141,28 +141,63 @@ INLINE float scale(uint8_t e) {
     return e==0 ? 0x1p-127f : asFloat((uint32_t)e<<23);
 }
 
+INLINE lanes rounded(floats8 x,int w,int shared) {
+    if (w==4) return narrowLanes((lanes)x,4,1,126,7,0,0x1p22f,shared);
+    return narrowLanes((lanes)x,8,3,120,126,127,0x1p14f,shared);
+}
+
+INLINE void storeBlock(uint8_t *dst,lanes a,lanes b,lanes c,lanes d,int w) {
+#ifdef __aarch64__
+    bytes32 codes;
+    codes.lo.lo=__builtin_convertvector(a,bytes8);
+    codes.lo.hi=__builtin_convertvector(b,bytes8);
+    codes.hi.lo=__builtin_convertvector(c,bytes8);
+    codes.hi.hi=__builtin_convertvector(d,bytes8);
+    if (w==4) {
+        bytes16 packed=codes.even|(codes.odd<<4);
+        __builtin_memcpy(dst,&packed,16);
+    } else __builtin_memcpy(dst,&codes,32);
+#else
+    // Pack lane-wise, then restore the input order across the AVX2 halves.
+    a&=255; b&=255; c&=255; d&=255;
+    __m256i ab=_mm256_packs_epi32((__m256i)a,(__m256i)b);
+    __m256i cd=_mm256_packs_epi32((__m256i)c,(__m256i)d);
+    __m256i codes=_mm256_packus_epi16(ab,cd);
+    codes=_mm256_permutevar8x32_epi32(codes,_mm256_setr_epi32(0,4,1,5,2,6,3,7));
+    if (w==4) {
+        // Multiply each adjacent pair by [1,16] and add into one byte.
+        __m256i pairs=_mm256_maddubs_epi16(codes,_mm256_set1_epi16(0x1001));
+        __m128i packed=_mm_packus_epi16(_mm256_castsi256_si128(pairs),_mm256_extracti128_si256(pairs,1));
+        _mm_storeu_si128((__m128i*)dst,packed);
+    } else _mm256_storeu_si256((__m256i*)dst,codes);
+#endif
+}
+
+INLINE void encodeBlock(uint8_t *dst,const float *src,float inv,int w,int shared) {
+    lanes a=rounded(read8(src)*inv,w,shared);
+    lanes b=rounded(read8(src+8)*inv,w,shared);
+    lanes c=rounded(read8(src+16)*inv,w,shared);
+    lanes d=rounded(read8(src+24)*inv,w,shared);
+    storeBlock(dst,a,b,c,d,w);
+}
+
 INLINE void quantize(uint8_t *dst,uint8_t *scales,const float *src,long blocks,int w) {
     for (long b=0;b<blocks;b++) {
         lanes peak = 0;
         for (int i=0;i<32;i+=8)
             peak = __builtin_elementwise_max(peak, (lanes)read8(src+i)&0x7fffffff);
         int exp = __builtin_reduce_max(peak)>>23;
-        int e = exp-(w==4 ? 2 : 8);
-        if (e<0) e=0;
-        scales[b] = exp==255 ? 255 : e;
-        float inv = asFloat((uint32_t)(254-e)<<23);
-        for (int i=0;i<32;i+=8) {
-            floats8 v = exp==255 ? (floats8)0 : read8(src+i)*inv;
-            float values[8];
-            __builtin_memcpy(values,&v,32);
-            if (w==4) {
-                bytes8 q;
-                narrow((uint8_t*)&q, values,8,4,1,126,7,0,0x1p22f);
-                __auto_type packed = q.even | (q.odd<<4);
-                __builtin_memcpy(dst+i/2,&packed,4);
-            } else {
-                narrow(dst+i,values,8,8,3,120,126,127,0x1p14f);
-            }
+        if (exp==255) {
+            scales[b]=255;
+            bytes16 zeros=0;
+            __builtin_memcpy(dst,&zeros,16);
+            if (w==8) __builtin_memcpy(dst+16,&zeros,16);
+        } else {
+            int e = exp-(w==4 ? 2 : 8);
+            if (e<0) e=0;
+            scales[b]=e;
+            float inv=asFloat((uint32_t)(254-e)<<23);
+            encodeBlock(dst,src,inv,w,1);
         }
         src+=32;
         dst+=w*4;
@@ -175,6 +210,26 @@ void mxQuantizeSIMD(uint8_t *dst,uint8_t *scales,const float *src,long blocks,lo
     else quantize(dst,scales,src,blocks,8);
 }
 
+INLINE void decodeBlock4(float *dst,const uint8_t *x,float scale) {
+    floats8 a,b,c,d;
+    expandBlock4(x,&a,&b,&c,&d);
+    a*=scale; b*=scale; c*=scale; d*=scale;
+    __builtin_memcpy(dst,&a,32);
+    __builtin_memcpy(dst+8,&b,32);
+    __builtin_memcpy(dst+16,&c,32);
+    __builtin_memcpy(dst+24,&d,32);
+}
+
+INLINE void decodeBlock8(float *dst,const uint8_t *x,float adjust,float s) {
+    for (int i=0;i<32;i+=16) {
+        halves16 h=expand8x16(x+i);
+        floats8 a=(__builtin_convertvector(h.lo,floats8)*adjust)*s;
+        floats8 b=(__builtin_convertvector(h.hi,floats8)*adjust)*s;
+        __builtin_memcpy(dst+i,&a,32);
+        __builtin_memcpy(dst+i+8,&b,32);
+    }
+}
+
 INLINE void dequantize(float *dst,const uint8_t *x,const uint8_t *scales,long blocks,int w) {
     for (long b=0;b<blocks;b++) {
         float s = scale(scales[b]);
@@ -182,19 +237,12 @@ INLINE void dequantize(float *dst,const uint8_t *x,const uint8_t *scales,long bl
         if (scales[b]==255) {
             for (int i=0;i<32;i++) dst[i]=s;
         } else if (w==8) {
-            for (int i=0;i<32;i+=16) {
-                halves16 h=expand8x16(x+i);
-                // Applying 256 to the scale itself can overflow.
-                floats8 a=(__builtin_convertvector(h.lo,floats8)*256)*s;
-                floats8 b=(__builtin_convertvector(h.hi,floats8)*256)*s;
-                __builtin_memcpy(dst+i,&a,32);
-                __builtin_memcpy(dst+i+8,&b,32);
-            }
+            // Fold the expansion factor into the block scale only
+            // when the adjusted exponent still fits in float32.
+            if (scales[b]<=246) decodeBlock8(dst,x,1,asFloat(((uint32_t)scales[b]+8)<<23));
+            else decodeBlock8(dst,x,256,s);
         } else {
-            for (int i=0;i<32;i+=8) {
-                floats8 v=elements(x+i/2,4)*s;
-                __builtin_memcpy(dst+i,&v,32);
-            }
+            decodeBlock4(dst,x,s);
         }
         dst+=32;
         x+=w*4;
@@ -283,7 +331,9 @@ float mxDot32SIMD(const uint8_t *x,const uint8_t *sx,const float *y,long blocks,
 
 // gocc: packedEncodeSIMD(dst unsafe.Pointer, src unsafe.Pointer, n int)
 void packedEncodeSIMD(uint8_t *dst, const float *src, long n) {
-    for (long i=0; i<n; i+=8) {
+    long i=0;
+    for (; i+32<=n; i+=32) encodeBlock(dst+i/2,src+i,1,4,0);
+    for (; i<n; i+=8) {
         bytes8 q;
         narrow((uint8_t*)&q, src+i, 8, 4, 1, 126, 7, 0, 0x1p22f);
         __auto_type packed = q.even | (q.odd<<4);
@@ -293,7 +343,9 @@ void packedEncodeSIMD(uint8_t *dst, const float *src, long n) {
 
 // gocc: packedDecodeSIMD(dst unsafe.Pointer, src unsafe.Pointer, n int)
 void packedDecodeSIMD(float *dst, const uint8_t *src, long n) {
-    for (long i=0; i<n; i+=8) {
+    long i=0;
+    for (; i+32<=n; i+=32) decodeBlock4(dst+i,src+i/2,1);
+    for (; i<n; i+=8) {
         floats8 v = elements(src+i/2,4);
         __builtin_memcpy(dst+i, &v, sizeof(v));
     }
@@ -336,35 +388,92 @@ double compactSumSIMD(const uint8_t *x, const uint8_t *sx, long groups, long w) 
     return totalWide(&sum);
 }
 
-// gocc: compactDistanceSIMD(x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, sy unsafe.Pointer, groups int, w int) float64
-double compactDistanceSIMD(const uint8_t *x,const uint8_t *sx,const uint8_t *y,const uint8_t *sy,long groups,long w) {
-    if (!sx) {
-        // At most 32 * (2 * 12)^2 = 18432 per packed block.
-        int64_t sum=0;
-        long i=0;
-        for (;i+4<=groups;i+=4) {
+#ifndef __aarch64__
+// Both operands of VPMADDUBSW can use the same absolute differences
+// because the maximum magnitude (24) fits in a signed byte.
+INLINE __m256i squaredPairs(__m256i a,__m256i b) {
+    __m256i table=_mm256_broadcastsi128_si256((__m128i)signedUnits);
+    __m256i x=_mm256_shuffle_epi8(table,a),y=_mm256_shuffle_epi8(table,b);
+    __m256i d=_mm256_abs_epi8(_mm256_sub_epi8(x,y));
+    return _mm256_maddubs_epi16(d,d);
+}
+#endif
+
+// Differences in half-units lie in [-24,24]. Accumulate squares in
+// 32-bit lanes and flush every 2^18 elements, before the sum can overflow.
+INLINE double packedDistance(const uint8_t *x,const uint8_t *y,long groups) {
+    int64_t sum=0;
+    long i=0;
+    while (i+4<=groups) {
+        long end=i+32768<groups ? i+32768 : groups;
+        lanes acc=0;
+#ifndef __aarch64__
+        const __m256i mask=_mm256_set1_epi8(15);
+        for (;i+8<=end;i+=8) {
+            __m256i a=_mm256_loadu_si256((const __m256i*)(x+i*4));
+            __m256i b=_mm256_loadu_si256((const __m256i*)(y+i*4));
+            __m256i lo=squaredPairs(a&mask,b&mask);
+            __m256i hi=squaredPairs(_mm256_srli_epi16(a,4)&mask,_mm256_srli_epi16(b,4)&mask);
+            __m256i sq=_mm256_add_epi16(lo,hi);
+            acc+=(lanes)_mm256_madd_epi16(sq,_mm256_set1_epi16(1));
+        }
+#endif
+        for (;i+4<=end;i+=4) {
             bytes16 a,b;
             __builtin_memcpy(&a,x+i*4,16);
             __builtin_memcpy(&b,y+i*4,16);
-            shorts lo=wideUnits(a&15)-wideUnits(b&15);
-            shorts hi=wideUnits(a>>4)-wideUnits(b>>4);
-            sum+=__builtin_reduce_add(lo*lo+hi*hi);
+            shorts lo=__builtin_convertvector(units(a&15)-units(b&15),shorts);
+            shorts hi=__builtin_convertvector(units(a>>4)-units(b>>4),shorts);
+            shorts sq=lo*lo+hi*hi;
+            acc+=__builtin_convertvector(sq.lo,lanes)+__builtin_convertvector(sq.hi,lanes);
         }
-        double result=sum*0.25;
-        for (;i<groups;i++) {
-            floats8 d=elements(x+i*4,4)-elements(y+i*4,4);
-            result+=total8(d*d);
-        }
-        return result;
+        sum+=__builtin_reduce_add(acc);
     }
-    wide8 sum = 0;
-    for (long i=0;i<groups;i++) {
-        wide8 a = __builtin_convertvector(scaled(x,sx,i,w),wide8);
-        wide8 b = __builtin_convertvector(scaled(y,sy,i,w),wide8);
-        wide8 d = a-b;
-        sum += d*d;
+    double result=sum*0.25;
+    for (;i<groups;i++) {
+        floats8 d=elements(x+i*4,4)-elements(y+i*4,4);
+        result+=total8(d*d);
+    }
+    return result;
+}
+
+INLINE void addDistance(wide8 *sum,floats8 a,float sa,floats8 b,float sb) {
+    wide8 d=__builtin_convertvector(a*sa,wide8)-__builtin_convertvector(b*sb,wide8);
+    *sum+=d*d;
+}
+
+// Expand both inputs at block granularity, preserving the float32
+// multiplication by the E8M0 scale before widening to double.
+INLINE double mxDistance(const uint8_t *x,const uint8_t *sx,const uint8_t *y,const uint8_t *sy,long groups,int w) {
+    wide8 sum=0;
+    for (long i=0;i<groups;i+=4) {
+        float sa=scale(sx[i/4]),sb=scale(sy[i/4]);
+        if (w==4) {
+            floats8 a,b,c,d,u,v,z,t;
+            expandBlock4(x+i*4,&a,&b,&c,&d);
+            expandBlock4(y+i*4,&u,&v,&z,&t);
+            addDistance(&sum,a,sa,u,sb);
+            addDistance(&sum,b,sa,v,sb);
+            addDistance(&sum,c,sa,z,sb);
+            addDistance(&sum,d,sa,t,sb);
+        } else {
+            for (int j=0;j<32;j+=16) {
+                halves16 a=expand8x16(x+i*8+j),b=expand8x16(y+i*8+j);
+                addDistance(&sum,__builtin_convertvector(a.lo,floats8)*256,sa,
+                                 __builtin_convertvector(b.lo,floats8)*256,sb);
+                addDistance(&sum,__builtin_convertvector(a.hi,floats8)*256,sa,
+                                 __builtin_convertvector(b.hi,floats8)*256,sb);
+            }
+        }
     }
     return totalWide(&sum);
+}
+
+// gocc: compactDistanceSIMD(x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, sy unsafe.Pointer, groups int, w int) float64
+double compactDistanceSIMD(const uint8_t *x,const uint8_t *sx,const uint8_t *y,const uint8_t *sy,long groups,long w) {
+    if (!sx) return packedDistance(x,y,groups);
+    if (w==4) return mxDistance(x,sx,y,sy,groups,4);
+    return mxDistance(x,sx,y,sy,groups,8);
 }
 
 // Order the 16 E2M1 codes as signed bytes. The two zeros have
@@ -655,4 +764,14 @@ void convertSIMD(uint8_t *dst,uint8_t *ds,const uint8_t *src,const uint8_t *ss,l
             }
         }
     }
+}
+
+// gocc: dotNormSIMD(out unsafe.Pointer, x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, blocks int, w int)
+void dotNormSIMD(double *out,const uint8_t *x,const uint8_t *sx,const float *y,long blocks,long w) {
+    search(out,x,sx,y,blocks,w,0);
+}
+
+// gocc: cosine32SIMD(out unsafe.Pointer, x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, blocks int, w int)
+void cosine32SIMD(double *out,const uint8_t *x,const uint8_t *sx,const float *y,long blocks,long w) {
+    search(out,x,sx,y,blocks,w,1);
 }

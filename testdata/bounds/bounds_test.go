@@ -5,6 +5,7 @@
 package bounds_test
 
 import (
+	"math"
 	"os"
 	"testing"
 	"unsafe"
@@ -91,6 +92,8 @@ func TestGuardedDots(t *testing.T) {
 
 func checkKernels[V interface {
 	floats.Vector
+	DotNorm32([]float32) (float32, float32)
+	Cosine32([]float32) float32
 	Equal(V) bool
 	Normalize([]float32)
 	Dot(V) float32
@@ -99,6 +102,10 @@ func checkKernels[V interface {
 	floats.DotBatch(scores[:], []V{x, x, x, x}, q)
 	x.Axpy(dst, 1)
 	x.Normalize(dst)
+	dot, norm := x.DotNorm32(q)
+	if dot != 0 || norm <= 0 || !math.IsNaN(float64(x.Cosine32(q))) {
+		t.Fatalf("%T search length %d", x, len(q))
+	}
 	floats.Convert(half, x)
 	if scores != [4]float32{} || !x.Equal(x) || x.Dot(x) < 0 {
 		t.Fatalf("%T length %d", x, len(q))

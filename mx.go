@@ -140,8 +140,16 @@ func (x mxBlocks) dotPortable(y mxBlocks, w int) float64 {
 	var sum float64
 	for b, e := range x.Scales {
 		var partial float32
-		for i := b * MXBlockSize; i < (b+1)*MXBlockSize; i++ {
-			partial += x.element(i, w) * y.element(i, w)
+		if w == 4 {
+			a, c := x.Data[b*16:][:16], y.Data[b*16:][:16]
+			for i, v := range a {
+				partial += table4[v&15]*table4[c[i]&15] + table4[v>>4]*table4[c[i]>>4]
+			}
+		} else {
+			a, c := x.Data[b*32:][:32], y.Data[b*32:][:32]
+			for i, v := range a {
+				partial += table8[v] * table8[c[i]]
+			}
 		}
 		sum += float64(partial) * float64(e.Float32()) * float64(y.Scales[b].Float32())
 	}
@@ -168,8 +176,16 @@ func (x mxBlocks) dot32Portable(y []float32, w int) float32 {
 	var sum float64
 	for b, e := range x.Scales {
 		var partial float64
-		for i := b * MXBlockSize; i < (b+1)*MXBlockSize; i++ {
-			partial += float64(x.element(i, w)) * float64(y[i])
+		q := y[b*MXBlockSize:][:MXBlockSize]
+		if w == 4 {
+			for i, v := range x.Data[b*16:][:16] {
+				partial += float64(table4[v&15]) * float64(q[2*i])
+				partial += float64(table4[v>>4]) * float64(q[2*i+1])
+			}
+		} else {
+			for i, v := range x.Data[b*32:][:32] {
+				partial += float64(table8[v]) * float64(q[i])
+			}
 		}
 		sum += partial * float64(e.Float32())
 	}

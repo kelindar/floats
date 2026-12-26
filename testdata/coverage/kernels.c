@@ -5,6 +5,7 @@
 #include <stddef.h>
 #ifdef MX
 #include "../../csrc/mx.c"
+#include "search.h"
 #else
 #ifdef __aarch64__
 #include "../../csrc/simd_arm64.c"
@@ -19,6 +20,10 @@ int main(void) {
     for (int i=0;i<64;i++) x[i]=1;
 #ifdef MX
     uint8_t s[2], t[2];
+    checkSearch();
+    packedEncodeSIMD(q,x,56);
+    packedDecodeSIMD(dst,q,56);
+    assert(dst[55]==1);
     packedEncodeSIMD(q,x,64);
     packedDecodeSIMD(dst,q,64);
     assert(dst[0]==1 && dst[63]==1);
@@ -85,6 +90,14 @@ int main(void) {
     compactMinMaxSIMD(dst,q,NULL,5,4);
     assert(dst[0]==1 && dst[1]==1);
     assert(compactDistanceSIMD(q,NULL,q,NULL,5,4)==0);
+    // Cross the packed distance accumulator flush, then take both tails.
+    static uint8_t plus[131124],minus[131124];
+    __builtin_memset(plus,0x77,sizeof(plus));
+    __builtin_memset(minus,0xff,sizeof(minus));
+    assert(compactDistanceSIMD(plus,NULL,minus,NULL,32781,4)==32781*8*144);
+    uint8_t large[2]={246,247};
+    mxDequantizeSIMD(dst,eight,large,2,8);
+    assert(dst[0]==0x1p119f && dst[63]==0x1p120f);
     uint8_t neg[16];
     for (int i=0;i<16;i++) neg[i]=i^8;
     packedScaleSIMD(q,neg,2);

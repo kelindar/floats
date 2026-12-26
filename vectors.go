@@ -32,8 +32,12 @@ func (x FP4) Dot(y FP4) float32 {
 		panic("floats: unequal lengths")
 	}
 	n, sum := packedDotVector(x.data, y.data, x.n)
-	for i := n; i < x.n; i++ {
-		sum += float64(nibble(x.data, i) * nibble(y.data, i))
+	for ; n+1 < x.n; n += 2 {
+		a, b := x.data[n/2], y.data[n/2]
+		sum += float64(table4[a&15]*table4[b&15] + table4[a>>4]*table4[b>>4])
+	}
+	if n < x.n {
+		sum += float64(nibble(x.data, n) * nibble(y.data, n))
 	}
 	return float32(sum)
 }
@@ -44,8 +48,13 @@ func (x FP4) Dot32(y []float32) float32 {
 		panic("floats: unequal lengths")
 	}
 	n, sum := packedDot32Vector(x.data, y)
-	for i := n; i < x.n; i++ {
-		sum += nibble(x.data, i) * y[i]
+	for ; n+1 < x.n; n += 2 {
+		v := x.data[n/2]
+		sum += table4[v&15] * y[n]
+		sum += table4[v>>4] * y[n+1]
+	}
+	if n < x.n {
+		sum += nibble(x.data, n) * y[n]
 	}
 	// A product or lane sum may overflow before an opposite term cancels
 	// it. Retry only nonfinite reductions, widening both operands first.

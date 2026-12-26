@@ -80,7 +80,8 @@ memory when you supply the buffers. Pairwise operations require equal lengths.
 | Encode | `v.Encode(src)` | Overwrites the vector from exactly `v.Len()` float32 values |
 | Decode | `v.Decode(dst)` | Writes the first `v.Len()` slots of a `[]float32` |
 | Dot product | `v.Dot(other)`, `v.Dot32(query)` | Inner product with the same vector type or a `[]float32` |
-| Similarity | `v.Cosine(other)` | Cosine similarity, or NaN if either norm is zero |
+| Dot and squared norm | `v.DotNorm32(query)` | Returns `v·query` and `v·v` in one pass |
+| Similarity | `v.Cosine(other)`, `v.Cosine32(query)` | Cosine similarity, or NaN if either norm is zero |
 | Distance | `v.DistanceSquared(other)` | Sum of squared differences |
 | Magnitude | `v.Norm()` | Euclidean length |
 | Summation | `v.Sum()` | Sum of all values |
@@ -89,6 +90,31 @@ memory when you supply the buffers. Pairwise operations require equal lengths.
 | Accumulate | `v.Axpy(dst, alpha)` | Adds `alpha * v.At(i)` to each entry of an equal-length `[]float32` |
 | Compare | `v.Equal(other)`, `v.EqualBits(other)` | Compare decoded values or exact storage of the same type |
 | Rescale | `v.Scale(factor)` | Multiplies in place and rounds to the storage format |
+
+### Search with a float32 query
+
+Use `row.Cosine32(query)` for a single comparison. For a scan, compute
+the query length once and reuse it for every row. This example takes
+equal-length rows and a preallocated `scores` slice.
+
+```go
+var q2 float64
+for _, v := range query {
+    q2 += float64(v) * float64(v)
+}
+qnorm := math.Sqrt(q2)
+for i, row := range rows {
+    dot, x2 := row.DotNorm32(query)
+    scores[i] = float32(float64(dot) / (math.Sqrt(float64(x2)) * qnorm))
+}
+```
+
+Both methods read compressed values directly. Unequal lengths panic.
+A zero norm gives NaN for cosine. The example assumes ordinary finite
+inputs. If a dot product or squared norm could overflow or underflow
+float32, use `Cosine32` to keep the intermediate range and clamp the
+result to [−1, 1]. Reduction order can change the last bits relative to
+`Dot32` and `Dot`. For unit vectors, use `Dot32` or `DotBatch` directly.
 
 ### Score and combine rows
 
@@ -165,6 +191,26 @@ fmt.Printf("% x\n", data) // ca 07
 - **MXFP4 and MXFP8** store `Data []byte` and `Scales []floats.E8M0` separately.
   Supply one scale per 16 bytes of MXFP4 data or 32 bytes of MXFP8 data.
 
+### Borrow a byte buffer
+
+| Format | Constructor | Buffer layout |
+| --- | --- | --- |
+| FP4 | `WrapFP4(buf, n)` | Packed payload for `n` elements. Skip the 8-byte count in serialized data. |
+| FP8 | `WrapFP8(buf)` | One byte per element |
+| FP16 | `WrapFP16Bytes(buf)` | Even length, native byte order |
+| MXFP4 | `WrapMXFP4Bytes(buf)` | All payload bytes, then all scales. Total length divisible by 17. |
+| MXFP8 | `WrapMXFP8Bytes(buf)` | All payload bytes, then all scales. Total length divisible by 33. |
+
+These views allocate nothing. The MX constructors accept the entire
+`MarshalBinary` output. FP16 can borrow serialized words directly on
+little-endian systems, including amd64 and arm64. These two architectures
+accept any byte offset. Elsewhere align FP16 to two bytes and use
+`UnmarshalBinary` on big-endian machines. Other formats require no alignment.
+
+Keep the buffer valid for the lifetime of every view. Finish using all
+views before unmapping memory or returning a buffer to a pool. Only use
+read operations on a read-only mapping. Invalid buffer lengths panic.
+
 Keep data, scales and float32 buffers disjoint. Concurrent reads are safe.
 Synchronize writes, including writes to adjacent FP4 elements that share a
 byte. Leave storage unchanged while iterating.
@@ -225,6 +271,16 @@ It falls back to portable Go on other CPUs or when you build with `-tags noasm`.
 of 32,768 rows. [Testing and coverage](testdata/coverage/README.md) explains how
 to run the fuzz tests and check Go and SIMD coverage.
 
+[Search benchmarks](bench/search/results.csv) compare SIMD and portable Go
+against `5f57a34` at 384, 768, 1536 and 3072 dimensions. The scan cases
+read at least 64 MiB of encoded data per pass. See the
+[benchmark guide](bench/README.md) for reproduction commands and timing caveats.
+
+Against float64 sums of decoded values in `TestSearch` on amd64 with AVX-512,
+the largest observed errors across these dimensions were 8.67e−8 for the dot
+divided by the product of lengths, 1.24e−7 relative for the squared norm
+and 1.09e−8 absolute for cosine. This measures arithmetic after quantization.
+
 <details>
 <summary>SIMD kernels and assembly generation</summary>
 
@@ -236,6 +292,18 @@ The [gocc](https://github.com/kelindar/gocc) kernels accelerate `Axpy`,
 For lengths divisible by 32, four rows share each query load. Remaining
 rows use `Dot32`. FP4 cosine computes the dot product and both sums of
 squares in one pass. FP16 to FP4 compares binary16 values directly with the seven rounding midpoints. Short tails and unsupported CPUs use Go fallbacks.
+
+The fused methods expand each block once and accumulate the dot and squares
+in SIMD lanes. On AVX-512, `DotNorm32` expresses FP4, FP8 and FP16 values
+as whole multiples of their smallest positive value. This preserves tiny
+query products and lets the kernel check only for large exponents before
+switching to float64. `Cosine32` also checks for tiny queries before squaring.
+
+MX applies the shared scale to the block dot and its square
+to the block sum of squares. MX `Dot32` still widens queries and reduces
+each block separately to preserve summation order. This extra work can
+outweigh bandwidth savings. On AVX-512, FP4's integer `Dot` is fast enough
+that separate `Dot32` and `Dot` calls can beat `DotNorm32` on hot rows.
 
 Packed and MX dot products operate directly on compressed storage. FP4 values are multiples of ½, so `Dot` can sum their products in integer quarter units. The SIMD kernels widen or flush their accumulators before they overflow. MX products apply the scales in float64. MX `Normalize` combines the block scale and inverse norm before rounding to float32, so even values that overflow during `Decode` can be normalized. If the first FP4 `Dot32` reduction produces a nonfinite result, it retries with compensated float64 summation so large products can cancel before rounding. Vector reductions return float32 and their last bits can depend on the order of summation.
 

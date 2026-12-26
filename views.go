@@ -6,6 +6,40 @@ import (
 	"unsafe"
 )
 
+// WrapFP16Bytes borrows native-endian binary16 words and panics on an odd
+// byte count. On amd64 and arm64 the words are little-endian and may start
+// at any byte. On other architectures provide two-byte aligned storage.
+// Use FP16.UnmarshalBinary for portable little-endian decoding.
+func WrapFP16Bytes(data []byte) FP16 {
+	if len(data)%2 != 0 {
+		panic("floats: incomplete binary16 word")
+	}
+	return unsafe.Slice((*Float16)(unsafe.Pointer(unsafe.SliceData(data))), len(data)/2)
+}
+
+// WrapMXFP4Bytes borrows all packed E2M1 bytes followed by all E8M0 scales,
+// as written by MXFP4.MarshalBinary. It panics on an invalid length.
+func WrapMXFP4Bytes(data []byte) MXFP4 { return MXFP4(wrapMXBytes(data, 4)) }
+
+// WrapMXFP8Bytes borrows all E4M3FN bytes followed by all E8M0 scales,
+// as written by MXFP8.MarshalBinary. It panics on an invalid length.
+func WrapMXFP8Bytes(data []byte) MXFP8 { return MXFP8(wrapMXBytes(data, 8)) }
+
+func wrapMXBytes(data []byte, width int) mxBlocks {
+	n, ok := mxBinaryLen(len(data), width)
+	if !ok {
+		panic("floats: invalid MX payload length")
+	}
+	return splitMXBytes(data, n)
+}
+
+func splitMXBytes(data []byte, n int) mxBlocks {
+	blocks := n / MXBlockSize
+	end := len(data) - blocks
+	scales := unsafe.Slice((*E8M0)(unsafe.Pointer(unsafe.SliceData(data[end:]))), blocks)
+	return mxBlocks{Data: data[:end:end], Scales: scales}
+}
+
 // rawBytes borrows the native representation of pointer-free elements.
 func rawBytes[T Float8 | Float16 | E8M0](x []T) []byte {
 	var zero T

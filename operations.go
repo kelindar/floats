@@ -9,6 +9,8 @@ type Vector interface {
 	Encode([]float32)
 	Decode([]float32)
 	Dot32([]float32) float32
+	DotNorm32([]float32) (dot, norm2 float32)
+	Cosine32([]float32) float32
 	Axpy([]float32, float32)
 }
 

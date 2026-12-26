@@ -112,6 +112,18 @@ func measure[V vector[V]](b *bench.B, name string, newVector func(int) V, a, q [
 	b.Run("Decode/"+name, func(int) { x.Decode(out) }, dec)
 	b.Run("Dot/"+name, func(int) { result = x.Dot(y) })
 	b.Run("Dot32/"+name, func(int) { result = x.Dot32(q) })
+	// Alternate the fused and separate reductions on the same encoded row.
+	b.RunN("DotNorm32/"+name, func(int) int {
+		for range 128 {
+			result, other = x.DotNorm32(q)
+		}
+		return 128
+	}, func(int) int {
+		for range 128 {
+			result, other = x.Dot32(q), x.Dot(x)
+		}
+		return 128
+	})
 	if strings.HasPrefix("Equal/"+name, *prefix) {
 		other := newVector(size)
 		other.Encode(a)
@@ -161,7 +173,8 @@ func measure[V vector[V]](b *bench.B, name string, newVector func(int) V, a, q [
 	b.Run("Normalize/"+name, func(int) { x.Normalize(out) })
 	b.Run("Scale/"+name, func(int) { x.Scale(-1) })
 	scan := "ScanDot32/" + name
-	if !strings.HasPrefix(scan, *prefix) {
+	scanNorm := "ScanDotNorm32/" + name
+	if !strings.HasPrefix(scan, *prefix) && !strings.HasPrefix(scanNorm, *prefix) {
 		return
 	}
 	// Stream up to 128 Mi elements with one hot query. Keep all row storage
@@ -183,6 +196,22 @@ func measure[V vector[V]](b *bench.B, name string, newVector func(int) V, a, q [
 			sum += row.Dot32(q)
 		}
 		result = sum
+	})
+	b.Run(scanNorm, func(int) {
+		var dot, norm float32
+		for _, row := range rows {
+			d, n := row.DotNorm32(q)
+			dot += d
+			norm += n
+		}
+		result, other = dot, norm
+	}, func(int) {
+		var dot, norm float32
+		for _, row := range rows {
+			dot += row.Dot32(q)
+			norm += row.Dot(row)
+		}
+		result, other = dot, norm
 	})
 }
 

@@ -64,3 +64,15 @@ func flatBatchNative(out, rows, query unsafe.Pointer, n, w int) {
 	}
 	flatBatchSIMD(out, rows, query, n, w)
 }
+
+func searchWide(out, x, sx, y unsafe.Pointer, blocks, w int, cosine bool) bool {
+	if !dotProd {
+		return false
+	}
+	if cosine {
+		cosine32Wide(out, x, sx, y, blocks, w)
+	} else {
+		dotNormWide(out, x, sx, y, blocks, w)
+	}
+	return true
+}

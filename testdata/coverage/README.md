@@ -10,7 +10,7 @@ uncovered Go statement in either the native or the `noasm` build.
 bash testdata/coverage/go.sh
 go test -race ./...
 go test ./testdata/bounds  # Linux and macOS
-for target in Scalar Vectors VectorConversion MX PackedDot MXDot Binary Operations; do
+for target in Scalar Vectors VectorConversion MX PackedDot MXDot Binary Operations Search; do
     go test -run '^$' -fuzz "^Fuzz${target}$" -fuzztime=30s .
     go test -tags noasm -run '^$' -fuzz "^Fuzz${target}$" -fuzztime=30s .
 done

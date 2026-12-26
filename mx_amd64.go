@@ -68,3 +68,9 @@ func mxBatchSIMD(out unsafe.Pointer, rows unsafe.Pointer, scales unsafe.Pointer,
 
 //go:noescape
 func convertSIMD(dst unsafe.Pointer, ds unsafe.Pointer, src unsafe.Pointer, ss unsafe.Pointer, blocks int, widths int)
+
+//go:noescape
+func dotNormSIMD(out unsafe.Pointer, x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, blocks int, w int)
+
+//go:noescape
+func cosine32SIMD(out unsafe.Pointer, x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, blocks int, w int)

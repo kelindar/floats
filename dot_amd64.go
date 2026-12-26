@@ -32,3 +32,9 @@ func flatBatchWide(out unsafe.Pointer, rows unsafe.Pointer, query unsafe.Pointer
 
 //go:noescape
 func mxBatchWide(out unsafe.Pointer, rows unsafe.Pointer, scales unsafe.Pointer, query unsafe.Pointer, blocks int, w int)
+
+//go:noescape
+func dotNormWide(out unsafe.Pointer, x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, blocks int, w int)
+
+//go:noescape
+func cosine32Wide(out unsafe.Pointer, x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, blocks int, w int)

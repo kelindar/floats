@@ -412,13 +412,44 @@ func TestCompactScale(t *testing.T) {
 }
 
 func TestPackedDistanceLimit(t *testing.T) {
-	x, y := NewFP4(1031), NewFP4(1031)
-	for i := range x.data {
-		x.data[i] = 0x77
-		y.data[i] = 0xff
+	// Cross the SIMD accumulator flush with maximum-magnitude differences.
+	for _, n := range []int{1031, 1<<18 - 1, 1 << 18, 1<<18 + 107} {
+		x, y := NewFP4(n), NewFP4(n)
+		for i := range x.data {
+			x.data[i] = 0x77
+			y.data[i] = 0xff
+		}
+		assert.Equal(t, float32(n*144), x.DistanceSquared(y))
+		assert.Equal(t, float32(n*6), x.Sum())
 	}
-	assert.Equal(t, float32(1031*144), x.DistanceSquared(y))
-	assert.Equal(t, float32(1031*6), x.Sum())
+}
+
+func TestMXDistanceBlocks(t *testing.T) {
+	for _, w := range []int{4, 8} {
+		x, y := newMX(96, w), newMX(96, w)
+		for i := range x.Data {
+			x.Data[i] = byte(i % 126)
+			y.Data[i] = byte(128 + (i*13)%126)
+		}
+		copy(x.Scales, []E8M0{125, 131, 128})
+		copy(y.Scales, []E8M0{129, 128, 124})
+		var want float64
+		for i := range 96 {
+			a := x.element(i, w) * x.Scales[i/32].Float32()
+			b := y.element(i, w) * y.Scales[i/32].Float32()
+			d := float64(a) - float64(b)
+			want += d * d
+		}
+		distance := func() float32 {
+			if w == 4 {
+				return MXFP4(x).DistanceSquared(MXFP4(y))
+			}
+			return MXFP8(x).DistanceSquared(MXFP8(y))
+		}
+		assert.Equal(t, float32(want), distance())
+		y.Scales[1] = 255
+		assert.True(t, math.IsNaN(float64(distance())))
+	}
 }
 
 func TestMXCosineBlocks(t *testing.T) {

@@ -4,6 +4,7 @@
 #include "../../csrc/dot_arm64.c"
 #else
 #include "../../csrc/dot_amd64.c"
+#include "search.h"
 #endif
 
 int main(void) {
@@ -32,6 +33,7 @@ int main(void) {
         sy[i]=127-i;
     }
 #ifndef __aarch64__
+    checkSearch();
     // Exercise both full groups and the eight-element remainder.
     uint8_t a8[64],b8[64];
     uint16_t a16[64],b16[64];

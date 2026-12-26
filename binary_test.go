@@ -40,6 +40,12 @@ func TestBinary(t *testing.T) {
 		scales := []E8M0{0, 255}
 		checkBinary(t, WrapMXFP4(data[:32], scales), append(bytes.Clone(data[:32]), 0, 255))
 		checkBinary(t, WrapMXFP8(data, scales), append(bytes.Clone(data), 0, 255))
+		for _, v := range []encoding.BinaryUnmarshaler{&MXFP4{}, &MXFP8{}} {
+			buf := make([]byte, 17*33)
+			assert.Equal(t, 1.0, testing.AllocsPerRun(100, func() {
+				_ = v.UnmarshalBinary(buf)
+			}))
+		}
 	})
 }
 
@@ -143,6 +149,16 @@ func FuzzBinary(f *testing.F) {
 			got, err := v.MarshalBinary()
 			require.NoError(t, err)
 			assert.True(t, bytes.Equal(src, got))
+			switch v := v.(type) {
+			case *FP16:
+				if binary.NativeEndian.Uint16([]byte{1, 0}) == 1 {
+					assert.True(t, v.EqualBits(WrapFP16Bytes(got)))
+				}
+			case *MXFP4:
+				assert.True(t, v.EqualBits(WrapMXFP4Bytes(src)))
+			case *MXFP8:
+				assert.True(t, v.EqualBits(WrapMXFP8Bytes(src)))
+			}
 		}
 	})
 }

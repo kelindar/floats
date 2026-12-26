@@ -1,4 +1,4 @@
-#include "mixed.h"
+#include "search.h"
 
 // VPDPBUSD multiplies unsigned magnitudes by signed half-units. Fold
 // both signs into the right operand before splitting the nibbles.
@@ -238,4 +238,86 @@ void flatBatchWide(float *out,const uint8_t **rows,const float *query,long n,lon
 void mxBatchWide(float *out,const uint8_t **rows,const uint8_t **scales,const float *query,long blocks,long w) {
     if (w==4) scoreMixed(out,rows,scales,query,blocks,4);
     else scoreMixed(out,rows,scales,query,blocks,8);
+}
+
+// Keep ordinary queries in 16 float32 lanes. Route extreme exponents
+// through the wide path before multiplying so tiny queries don't disappear
+// and large ones cannot overflow. Exact zeros are common in sparse queries.
+INLINE __mmask16 needsWide(__m512 q) {
+    __m512i bits=_mm512_and_si512(_mm512_castps_si512(q),_mm512_set1_epi32(0x7fffffff));
+    // Nonzero |q| in [2^-60,2^30] keeps q*q normal even at the low
+    // endpoint and its sum finite for any Go slice length.
+    __m512i lo=_mm512_set1_epi32((127-60)<<23);
+    return _mm512_mask_cmpgt_epu32_mask(_mm512_test_epi32_mask(bits,bits),
+            _mm512_sub_epi32(bits,lo),_mm512_set1_epi32(90<<23));
+}
+
+// DotNorm32 uses integer units, so only large queries need widening.
+// Discard the sign and test for a magnitude of at least 2^24.
+INLINE __mmask16 hugeQuery(__m512 q) {
+    __m512i bits=_mm512_castps_si512(q);
+    return _mm512_cmpge_epu32_mask(_mm512_add_epi32(bits,bits),_mm512_set1_epi32((uint32_t)(127+24)<<24));
+}
+
+// Expand both halves of a packed block with one load and shift.
+INLINE void unpack32(const uint8_t *x,__m512 *a,__m512 *b) {
+    __m128i bytes=_mm_loadu_si128((const __m128i*)x);
+    __m128i high=_mm_srli_epi16(bytes,4);
+    __m512 units=_mm512_setr_ps(0,1,2,3,4,6,8,12,-0.,-1,-2,-3,-4,-6,-8,-12);
+    *a=_mm512_permutexvar_ps(_mm512_cvtepu8_epi32(_mm_unpacklo_epi8(bytes,high)),units);
+    *b=_mm512_permutexvar_ps(_mm512_cvtepu8_epi32(_mm_unpackhi_epi8(bytes,high)),units);
+}
+
+INLINE void flatSearch(double *out,const uint8_t *x,const float *y,long blocks,int w,int cosine) {
+    __m128i peak=_mm_setzero_si128();
+    // The smallest binary16 is 2^-24. E4M3FN is expanded at 1/256
+    // scale, so its smallest lane is 2^-17. Scale only the dot input
+    // to whole units to preserve subnormal queries. FP4 is already
+    // in half-units. Cosine needs the full exponent guard for q*q.
+    float boost=cosine || w==4 ? 1 : (w==16 ? 0x1p24f : 0x1p17f);
+    __m512 xx[2]={0},xy[2]={0},yy[2]={0};
+    for (;blocks>0;blocks--,x+=4*w,y+=32) {
+        __m512 q[2]={_mm512_loadu_ps(y),_mm512_loadu_ps(y+16)};
+        __m512 v[2];
+        if (!cosine) {
+            if (hugeQuery(q[0])|hugeQuery(q[1])) break;
+        } else if (needsWide(q[0])|needsWide(q[1])) break;
+        if (w==4) unpack32(x,&v[0],&v[1]);
+        #pragma clang loop unroll(full)
+        for (int j=0;j<2;j++) {
+            __m512 a=w==4 ? v[j] : expandFlat(x+j*w*2,w,0,&peak);
+            xx[j]=_mm512_fmadd_ps(a,a,xx[j]);
+            xy[j]=_mm512_fmadd_ps(a*boost,q[j],xy[j]);
+            if (cosine) yy[j]=_mm512_fmadd_ps(q[j],q[j],yy[j]);
+        }
+    }
+    double unit=w==4 ? 0.5 : (w==8 ? 256 : 1);
+    if (_mm_movemask_epi8(_mm_cmpeq_epi8(peak,_mm_set1_epi8(127)))) unit=asFloat(0x7fc00000);
+    out[0]=_mm512_reduce_add_ps(xy[0]+xy[1])*(unit/boost);
+    out[1]=_mm512_reduce_add_ps(xx[0]+xx[1])*unit*unit;
+    out[2]=_mm512_reduce_add_ps(yy[0]+yy[1]);
+    if (blocks) {
+        double tail[3];
+        searchLoop(tail,x,(const uint8_t*)0,y,blocks,w,cosine);
+        for (int i=0;i<3;i++) out[i]+=tail[i];
+    }
+}
+
+INLINE void wideSearch(double *out,const uint8_t *x,const uint8_t *sx,const float *y,long blocks,long w,int cosine) {
+    if (sx) {
+        if (w==4) searchLoop(out,x,sx,y,blocks,4,cosine);
+        else searchLoop(out,x,sx,y,blocks,8,cosine);
+    } else if (w==4) flatSearch(out,x,y,blocks,4,cosine);
+    else if (w==8) flatSearch(out,x,y,blocks,8,cosine);
+    else flatSearch(out,x,y,blocks,16,cosine);
+}
+
+// gocc: dotNormWide(out unsafe.Pointer, x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, blocks int, w int)
+void dotNormWide(double *out,const uint8_t *x,const uint8_t *sx,const float *y,long blocks,long w) {
+    wideSearch(out,x,sx,y,blocks,w,0);
+}
+
+// gocc: cosine32Wide(out unsafe.Pointer, x unsafe.Pointer, sx unsafe.Pointer, y unsafe.Pointer, blocks int, w int)
+void cosine32Wide(double *out,const uint8_t *x,const uint8_t *sx,const float *y,long blocks,long w) {
+    wideSearch(out,x,sx,y,blocks,w,1);
 }

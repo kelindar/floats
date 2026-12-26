@@ -42,3 +42,5 @@ func mxBatchNative(out, rows, scales, query unsafe.Pointer, n, w int) {
 func flatBatchNative(out, rows, query unsafe.Pointer, n, w int) {
 	flatBatchSIMD(out, rows, query, n, w)
 }
+
+func searchWide(out, x, sx, y unsafe.Pointer, blocks, w int, cosine bool) bool { return false }
