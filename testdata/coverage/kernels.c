@@ -1,3 +1,6 @@
+// Copyright (c) Roman Atachiants and contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root
+
 // Compile once for each gocc translation unit. Exercise the same
 // block sizes as the Go dispatchers, with ordinary assertions enabled.
 #include <assert.h>

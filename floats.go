@@ -1,3 +1,6 @@
+// Copyright (c) Roman Atachiants and contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root
+
 // Package floats implements OCP E2M1 and E4M3FN, IEEE 754 binary16,
 // and GGML Q4_0 and Q8_0 block vectors. Scalar conversions round to
 // nearest, ties to even. The OCP types saturate on overflow.

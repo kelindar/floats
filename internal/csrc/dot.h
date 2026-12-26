@@ -1,3 +1,6 @@
+// Copyright (c) Roman Atachiants and contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root
+
 #include <stdint.h>
 #ifdef __aarch64__
 #include <arm_neon.h>

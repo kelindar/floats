@@ -1,3 +1,6 @@
+// Copyright (c) Roman Atachiants and contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root
+
 // Package ggml implements portable arithmetic on raw GGML Q4_0 and Q8_0
 // blocks. Callers validate lengths and supply the code width (4 or 8).
 package ggml

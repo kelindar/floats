@@ -1,3 +1,6 @@
+// Copyright (c) Roman Atachiants and contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root
+
 // Package fpsimd contains generated SIMD kernels for FP4, FP8 and FP16.
 // Callers must check CPU features, validate lengths and handle tails.
 // Pointers are borrowed for the duration of a call.

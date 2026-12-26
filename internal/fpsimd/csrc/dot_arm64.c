@@ -1,3 +1,6 @@
+// Copyright (c) Roman Atachiants and contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root
+
 #include "../../csrc/dot.h"
 
 // SDOT multiplies four pairs of signed bytes into each 32-bit lane.

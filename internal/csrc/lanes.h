@@ -1,3 +1,6 @@
+// Copyright (c) Roman Atachiants and contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root
+
 #pragma once
 
 typedef float floats8 __attribute__((ext_vector_type(8)));

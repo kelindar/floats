@@ -1,3 +1,6 @@
+// Copyright (c) Roman Atachiants and contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root
+
 // Package ocp implements E2M1 and E4M3FN conversions and E2M1 arithmetic.
 package ocp
 

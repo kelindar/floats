@@ -1,3 +1,6 @@
+// Copyright (c) Roman Atachiants and contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root
+
 #include "qblocks.h"
 
 // gocc: ReduceProd(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, n int, w int, op int)

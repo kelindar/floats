@@ -1,3 +1,6 @@
+// Copyright (c) Roman Atachiants and contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root
+
 // Command check_go measures short-circuit MC/DC in floats and its internal packages.
 // Run from the module root on amd64 with AVX2, F16C, FMA and AVX-512F/BW/VNNI.
 package main
