@@ -18,7 +18,7 @@ func encodeVector[T scalar](dst []T, src []float32) int {
 	}
 	d, s := unsafe.Pointer(&dst[0]), unsafe.Pointer(&src[0])
 	if width[T]() == 8 {
-		fpsimd.Encode8(d, s, n)
+		encodeByte(d, s, n)
 	} else {
 		encodeHalf(d, s, n)
 	}

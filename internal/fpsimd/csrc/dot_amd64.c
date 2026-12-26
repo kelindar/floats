@@ -328,3 +328,30 @@ long CosineBatch16(float *out,const void *data,const float *q,long count,double 
     }
     return 1;
 }
+
+#define NARROW_WIDE
+#include "narrow.h"
+
+INLINE __m128i codes16(const float *src,int w) {
+    narrowInts bits;
+    __builtin_memcpy(&bits,src,sizeof(bits));
+    narrowInts v=w==4 ? narrowLanes(bits,4,1,126,7,0,0x1p22f)
+                      : narrowLanes(bits,8,3,120,126,127,0x1p14f);
+    return _mm512_cvtepi32_epi8((__m512i)v);
+}
+
+// gocc: Encode8Wide(dst unsafe.Pointer, src unsafe.Pointer, n int)
+void Encode8Wide(uint8_t *dst,const float *src,long n) {
+    for (long i=0;i<n;i+=16)
+        _mm_storeu_si128((__m128i*)(dst+i),codes16(src+i,8));
+}
+
+// gocc: Encode4Wide(dst unsafe.Pointer, src unsafe.Pointer, n int)
+void Encode4Wide(uint8_t *dst,const float *src,long n) {
+    const __m128i weights=_mm_set1_epi16(0x1001);
+    for (long i=0;i<n;i+=32) {
+        __m128i a=_mm_maddubs_epi16(codes16(src+i,4),weights);
+        __m128i b=_mm_maddubs_epi16(codes16(src+i+16,4),weights);
+        _mm_storeu_si128((__m128i*)(dst+i/2),_mm_packus_epi16(a,b));
+    }
+}

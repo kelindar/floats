@@ -33,12 +33,15 @@ func checkBatch[V Vector](dst []float32, rows []V, query []float32) {
 	if len(dst) < len(rows) {
 		panic("floats: short destination")
 	}
-	// Validate block storage directly, avoiding a generic method call per row.
+	if len(rows) == 0 {
+		return
+	}
+	// Compute the expected block storage once for the entire batch.
 	switch r := any(rows).(type) {
 	case []Q4:
-		checkQRows(r, len(query), 4)
+		checkQRows(r, SizeQ4(len(query)))
 	case []Q8:
-		checkQRows(r, len(query), 8)
+		checkQRows(r, SizeQ8(len(query)))
 	default:
 		for _, row := range rows {
 			if row.Len() != len(query) {
@@ -48,9 +51,9 @@ func checkBatch[V Vector](dst []float32, rows []V, query []float32) {
 	}
 }
 
-func checkQRows[V Q4 | Q8](rows []V, n, w int) {
+func checkQRows[V Q4 | Q8](rows []V, want int) {
 	for i := range rows {
-		if qBlocks(rows[i]).blocks(w)*QBlockSize != n {
+		if len(qBlocks(rows[i]).data) != want {
 			panic("floats: unequal lengths")
 		}
 	}

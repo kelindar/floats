@@ -92,7 +92,7 @@ func checkCosineBatch[V Vector](t *testing.T, newV func(int, ...[]byte) V, size 
 			require.Equal(t, saved[i], x.Bytes())
 		}
 		require.Equal(t, orig, q)
-		if n == 384 || n == 512 || n == 544 {
+		if n == 384 || n == 512 || n == 544 || n == 768 {
 			require.Zero(t, testing.AllocsPerRun(10, func() { CosineBatch(dst, rows, q) }))
 			require.Zero(t, testing.AllocsPerRun(10, func() { DotBatch(dst, rows, q) }))
 		}
@@ -172,7 +172,7 @@ func TestBatchLayout(t *testing.T) {
 func checkBatchLayout[V Vector](t *testing.T, newV func(int, ...[]byte) V, size func(int) int) {
 	r := rand.New(rand.NewPCG(13, 37))
 	const count = 67
-	for _, blocks := range []int{24, 25, 26, 27, 128, 129} {
+	for _, blocks := range []int{16, 17, 24, 25, 26, 27, 32, 33, 128, 129} {
 		n := blocks * QBlockSize
 		stride := size(n)
 		raw := make([]byte, count*stride+1)[1:]

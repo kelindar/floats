@@ -34,7 +34,13 @@ func TestConversions(t *testing.T) {
 	checkConversion(t, src, New8, Float8.Float32)
 	half := func(x float32) Float16 { return Float16(reference.Fromfloat32(x)) }
 	checkConversion(t, src, half, Float16.Float32)
-	// Also exercise the 16-lane encoder with whole vectors.
+	// Exercise the wide encoders with whole vectors and offset destinations.
+	whole := src[:len(src)&^31]
+	buf := make([]byte, SizeFP4(len(whole))+2)
+	wide := NewFP4(whole, buf[1:])
+	require.Equal(t, packed.Bytes()[:len(whole)/2], wide.Bytes())
+	require.Zero(t, buf[len(buf)-1])
+	checkConversion(t, whole, New8, Float8.Float32)
 	checkConversion(t, src[:len(src)&^15], half, Float16.Float32)
 }
 
@@ -42,7 +48,7 @@ func checkConversion[T scalar](t *testing.T, src []float32, narrow func(float32)
 	t.Helper()
 	values := make([]T, len(src)+2)
 	out := make([]float32, len(src)+2)
-	encode(values[1:], src)
+	encode(values[1:len(src)+1], src)
 	decode(out[1:], values[1:len(src)+1])
 	for i, x := range src {
 		want := narrow(x)
@@ -145,7 +151,7 @@ func checkTails[T scalar](t *testing.T) {
 			b[i] = roundTo[T](float32(i%7 - 3))
 			want += roundTo[T](src[i+1]).Float32() * b[i].Float32()
 		}
-		encode(a[1:], src[1:])
+		encode(a[1:n+1], src[1:])
 		decode(decoded[1:], a[1:n+1])
 		for i := range n {
 			x := roundTo[T](src[i+1])

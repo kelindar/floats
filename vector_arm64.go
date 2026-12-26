@@ -43,3 +43,6 @@ func searchWide(out, x, y unsafe.Pointer, blocks, w int, cosine bool) bool { ret
 
 func encodeHalf(d, s unsafe.Pointer, n int)                           { fpsimd.Encode16(d, s, n) }
 func cosineHalf(dst []float32, rows []FP16, q []float32, inv float64) { cosineFlat(dst, rows, q, inv) }
+
+func encodeByte(d, s unsafe.Pointer, n int)   { fpsimd.Encode8(d, s, n) }
+func encodePacked(d, s unsafe.Pointer, n int) { fpsimd.PackedEncode(d, s, n) }

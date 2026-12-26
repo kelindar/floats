@@ -205,7 +205,7 @@ nine samples each. All scores matched exactly with zero heap allocations.
 For queries up to 512 dimensions the prepared path now reserves 4 KiB
 instead of 24 KiB, plus 56 bytes for alignment. This saves clearing
 20 KiB per batch. DotBatch prepares the query from 32 rows onward.
-CosineBatch scores the first row separately, so it prepares from 33 rows.
+CosineBatch prepares from 16 rows after scoring the first row separately.
 
 Median ns per row for 64 borrowed rows on one EPYC 9V74 logical CPU
 with AVX-512 and Go 1.27.5. Each cell shows `cce47e9` → smaller buffer.
@@ -219,9 +219,56 @@ Five alternating runs per build used kelindar/bench with 19 samples of
 | 384 | 62.9 → 57.5 | 86.5 → 82.9 | 52.7 → 48.1 | 76.4 → 72.6 |
 | 512 | 78.9 → 74.4 | 108.4 → 104.0 | 68.0 → 60.3 | 99.9 → 91.8 |
 
-The saving is per call and becomes small on long scans. Larger queries
-keep the existing path. For the full matrix, run
+The saving is per call and becomes small on long scans. For the full matrix, run
 `go run ./search -batches -samples 19` from the bench module.
+
+### Contiguous Q8 search at 768 dimensions
+
+Prepared queries of 513–1,024 dimensions now use 8 KiB of stack space
+plus alignment. A 768-dimensional query needs 6 KiB. The smaller frame
+avoids clearing 16 KiB per call. Q4 and Q8 also validate each row against
+a byte count computed once per batch.
+
+Median ns per row on one EPYC 9V74 logical CPU, Go 1.27.5, Linux amd64.
+Runs alternated between `8ca2be7` and the new batch path. Only the
+16-row improvement was statistically significant. Trials with integer
+norm reductions and extra loop unrolling did not justify changing the
+scoring kernel.
+
+| Q8 CosineBatch | Before | After | Runs per build |
+| --- | ---: | ---: | ---: |
+| 16 rows | 155.2 | 140.1 | 10 × 40 ms |
+| 64 rows | 127.9 | 124.9 | 10 × 40 ms |
+| 256 rows | 123.5 | 123.5 | 25 × 100 ms |
+| 16,384 rows borrowed in groups of 256 | 141.7 | 139.3 | 25 × 100 ms |
+
+### Encoding and storage
+
+Median ns per 768-element vector on the same machine, with AVX-512.
+The Encode comparison used 14 alternating runs of 90 ms per build
+against the encoders in `8ca2be7`. Only FP4 and FP8 changed significantly
+(benchstat, p < 0.001). The constructor columns use 12 runs of 40 ms
+on the new build. Timings include the benchmark callback.
+
+| Format | Encode before | Encode after | Borrow by length | Encode into buffer | Allocate and encode |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| FP4 | 233.7 | 151.4 | 7.7 | 153.1 | 280.2 |
+| FP8 | 223.8 | 141.3 | 7.4 | 151.2 | 387.8 |
+| FP16 | 59.5 | 65.1 | 7.4 | 59.7 | 494.5 |
+| Q4 | 222.4 | 220.7 | 7.8 | 255.0 | 442.8 |
+| Q8 | 179.6 | 182.1 | 8.8 | 204.4 | 490.7 |
+
+All five formats measured zero heap allocations for reuse or borrowing
+and one for newly allocated storage. Use `v.Encode(src)` to reuse a vector
+or `NewQ8(src, buf)` to encode into a new view of existing bytes.
+
+Run from the bench module. For older revisions, copy the benchmark
+file into the baseline checkout before compiling the two test binaries.
+
+```sh
+GOMAXPROCS=1 go test ./search -run '^$' -bench 'Construction/.*/768/' -benchmem -benchtime 40ms
+GOMAXPROCS=1 go test ./search -run '^$' -bench 'Scan/Q8/768/(Batch16|Batch64|Batch256|Stream16K)/packed' -benchtime 100ms
+```
 
 ### Q4 and Q8 call overhead
 

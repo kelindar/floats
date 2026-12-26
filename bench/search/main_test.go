@@ -178,3 +178,56 @@ func scanCases[V floats.Vector](b *testing.B, n int, name string, x V) {
 		}
 	}
 }
+
+// BenchmarkConstruction separates conversion, storage and validation costs.
+func BenchmarkConstruction(b *testing.B) {
+	for _, n := range []int{32, 768, 3072} {
+		r := rand.New(rand.NewPCG(19, 42))
+		src := make([]float32, n)
+		for i := range src {
+			src[i] = float32(r.NormFloat64())
+		}
+		buf := make([]byte, floats.SizeFP16(n))
+		run := func(name string, encode, borrow, into, allocate func()) {
+			for i, fn := range []func(){encode, borrow, into, allocate} {
+				op := [...]string{"Encode", "Borrow", "Into", "Allocate"}[i]
+				b.Run(fmt.Sprintf("%s/%d/%s", name, n, op), func(b *testing.B) {
+					b.ReportAllocs()
+					for b.Loop() {
+						fn()
+					}
+				})
+			}
+		}
+		fp4 := floats.NewFP4(n, buf)
+		run("FP4",
+			func() { fp4.Encode(src) },
+			func() { fp4 = floats.NewFP4(n, buf) },
+			func() { fp4 = floats.NewFP4(src, buf) },
+			func() { fp4 = floats.NewFP4(src) })
+		fp8 := floats.NewFP8(n, buf)
+		run("FP8",
+			func() { fp8.Encode(src) },
+			func() { fp8 = floats.NewFP8(n, buf) },
+			func() { fp8 = floats.NewFP8(src, buf) },
+			func() { fp8 = floats.NewFP8(src) })
+		fp16 := floats.NewFP16(n, buf)
+		run("FP16",
+			func() { fp16.Encode(src) },
+			func() { fp16 = floats.NewFP16(n, buf) },
+			func() { fp16 = floats.NewFP16(src, buf) },
+			func() { fp16 = floats.NewFP16(src) })
+		q4 := floats.NewQ4(n, buf)
+		run("Q4",
+			func() { q4.Encode(src) },
+			func() { q4 = floats.NewQ4(n, buf) },
+			func() { q4 = floats.NewQ4(src, buf) },
+			func() { q4 = floats.NewQ4(src) })
+		q8 := floats.NewQ8(n, buf)
+		run("Q8",
+			func() { q8.Encode(src) },
+			func() { q8 = floats.NewQ8(n, buf) },
+			func() { q8 = floats.NewQ8(src, buf) },
+			func() { q8 = floats.NewQ8(src) })
+	}
+}

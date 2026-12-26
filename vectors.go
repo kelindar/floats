@@ -184,12 +184,7 @@ func (x FP8) At(i int) float32 { return x[i].Float32() }
 func (x FP8) Set(i int, v float32) { x[i] = New8(v) }
 
 // Encode rounds exactly Len values into x.
-func (x FP8) Encode(src []float32) {
-	if len(src) != len(x) {
-		panic("floats: unequal lengths")
-	}
-	encode(x, src)
-}
+func (x FP8) Encode(src []float32) { encode(x, src) }
 
 // Decode writes Len values into dst. A short destination panics before writing.
 func (x FP8) Decode(dst []float32) { decode(dst, x) }
@@ -256,12 +251,7 @@ func (x FP16) At(i int) float32 { return x[i].Float32() }
 func (x FP16) Set(i int, v float32) { x[i] = New16(v) }
 
 // Encode rounds exactly Len values into x.
-func (x FP16) Encode(src []float32) {
-	if len(src) != len(x) {
-		panic("floats: unequal lengths")
-	}
-	encode(x, src)
-}
+func (x FP16) Encode(src []float32) { encode(x, src) }
 
 // Decode writes Len values into dst. A short destination panics before writing.
 func (x FP16) Decode(dst []float32) { decode(dst, x) }

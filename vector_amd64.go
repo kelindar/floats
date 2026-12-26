@@ -82,3 +82,19 @@ func cosineHalf(dst []float32, rows []FP16, q []float32, inv float64) {
 	}
 	cosineFlat(dst, rows, q, inv)
 }
+
+func encodeByte(d, s unsafe.Pointer, n int) {
+	if dotProd && n%16 == 0 {
+		fpsimd.Encode8Wide(d, s, n)
+		return
+	}
+	fpsimd.Encode8(d, s, n)
+}
+
+func encodePacked(d, s unsafe.Pointer, n int) {
+	if dotProd && n%32 == 0 {
+		fpsimd.Encode4Wide(d, s, n)
+		return
+	}
+	fpsimd.PackedEncode(d, s, n)
+}

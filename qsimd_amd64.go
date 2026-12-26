@@ -33,6 +33,9 @@ func qBatchNative(dst, rows, q unsafe.Pointer, n, count, w int, inv float64) int
 	// CosineBatch already scored one row to compute the query norm.
 	// Prepare the remaining rows starting at a batch size of 16.
 	if n <= qBatchMax/QBlockSize && (count >= 32 || (inv != 0 && count >= 15)) {
+		if n <= qBatchTiny/QBlockSize {
+			return qBatchPrepared[[qBatchTiny + 7]float64](dst, rows, q, count, w, inv)
+		}
 		if n <= qBatchShort/QBlockSize {
 			return qBatchPrepared[[qBatchShort + 7]float64](dst, rows, q, count, w, inv)
 		}
@@ -48,15 +51,20 @@ func qBatchNative(dst, rows, q unsafe.Pointer, n, count, w int, inv float64) int
 }
 
 // Keep the widened query on the stack with a 32 KiB payload limit.
-// Separate stack frames keep short queries from clearing 32 KiB per call.
+// Separate stack frames limit clearing. For example, a 768-element
+// query needs 6 KiB and uses the 8 KiB frame instead of 24 KiB.
 // Seven extra doubles allow rounding the base up to a 64-byte boundary.
 const (
-	qBatchShort  = 512
+	qBatchTiny   = 512
+	qBatchShort  = 1024
 	qBatchMedium = 3072
 	qBatchMax    = 4096
 )
 
-func qBatchPrepared[T [qBatchShort + 7]float64 | [qBatchMedium + 7]float64 | [qBatchMax + 7]float64](dst, rows, q unsafe.Pointer, count, w int, inv float64) int {
+func qBatchPrepared[T interface {
+	[qBatchTiny + 7]float64 | [qBatchShort + 7]float64 |
+		[qBatchMedium + 7]float64 | [qBatchMax + 7]float64
+}](dst, rows, q unsafe.Pointer, count, w int, inv float64) int {
 	// Avoid a split cache-line load on every 512-bit memory operand.
 	var scratch T
 	p := unsafe.Pointer(&scratch[0])

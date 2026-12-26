@@ -35,3 +35,9 @@ func Encode16Wide(dst unsafe.Pointer, src unsafe.Pointer, n int)
 
 //go:noescape
 func CosineBatch16(out unsafe.Pointer, rows unsafe.Pointer, q unsafe.Pointer, count int, inv float64) int
+
+//go:noescape
+func Encode8Wide(dst unsafe.Pointer, src unsafe.Pointer, n int)
+
+//go:noescape
+func Encode4Wide(dst unsafe.Pointer, src unsafe.Pointer, n int)

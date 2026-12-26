@@ -4,10 +4,10 @@
 package floats
 
 // encode writes one rounded value per source element into caller-owned dst.
-// It panics before writing if dst is short. No slices are retained.
+// Lengths must match. No slices are retained.
 func encode[T scalar](dst []T, src []float32) {
-	if len(dst) < len(src) {
-		panic("floats: short destination")
+	if len(dst) != len(src) {
+		panic("floats: unequal lengths")
 	}
 	for i := encodeVector(dst, src); i < len(src); i++ {
 		// Keep the constructors directly visible to the compiler. A

@@ -247,6 +247,10 @@ From 128 dimensions, both prepared batch loops prefetch the next row
 when it isn't adjacent. The AVX-512 cosine loop processes four blocks per iteration.
 Smaller batches and longer queries widen query lanes as needed.
 On supported AVX-512 CPUs, FP16 encodes 16 floats per conversion.
+FP8 rounds 16 lanes at once and FP4 packs two such groups into 16 bytes.
+The encoders use the narrower SIMD path for incomplete SIMD groups
+and scalar conversion for the last few values.
+See [encoding and storage measurements](bench/search/README.md#encoding-and-storage).
 For whole groups of 32, FP16 cosine uses float32 FMA reductions with
 a float64 fallback for extreme inputs. Batch scoring checks the
 query range once for the remaining rows and prefetches nonadjacent rows.

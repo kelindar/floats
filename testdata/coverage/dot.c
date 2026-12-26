@@ -29,6 +29,11 @@ int main(void) {
     uint16_t halves[64];
     float src[64]={1},result[3];
     src[32]=-1;
+    uint8_t codes[64];
+    Encode8Wide(codes,src,64);
+    assert(codes[0]==0x38 && codes[32]==0xb8);
+    Encode4Wide(codes,src,64);
+    assert(codes[0]==2 && codes[16]==10);
     Encode16Wide(halves,src,64);
     const uint8_t *h=(const uint8_t*)halves;
     const halfRow views[]={{h,32,32},{h+64,32,32},{h,32,32}};

@@ -37,7 +37,7 @@ func packedEncodeVector(dst []byte, src []float32) int {
 	if !vector || n == 0 {
 		return 0
 	}
-	fpsimd.PackedEncode(unsafe.Pointer(&dst[0]), unsafe.Pointer(&src[0]), n)
+	encodePacked(unsafe.Pointer(&dst[0]), unsafe.Pointer(&src[0]), n)
 	return n
 }
 

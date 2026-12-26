@@ -69,6 +69,12 @@ func (x qBlocks) encode(src []float32, w int) {
 	if len(src) != x.blocks(w)*QBlockSize {
 		panic("floats: unequal lengths")
 	}
+	x.encodeBlocks(src, w)
+}
+
+// encodeBlocks receives complete blocks already checked by SizeQ4,
+// SizeQ8 or the receiver length check above.
+func (x qBlocks) encodeBlocks(src []float32, w int) {
 	if len(src) > 0 && !qEncodeVector(x.data, src, w) {
 		ggml.Encode(x.data, src, w)
 	}
@@ -96,7 +102,7 @@ func NewQ4[T int | []float32](src T, buf ...[]byte) Q4 {
 	n, values := vectorInput(src)
 	x := Q4{storage(SizeQ4(n), buf)}
 	if values != nil {
-		x.Encode(values)
+		qBlocks(x).encodeBlocks(values, 4)
 	}
 	return x
 }
@@ -193,7 +199,7 @@ func NewQ8[T int | []float32](src T, buf ...[]byte) Q8 {
 	n, values := vectorInput(src)
 	x := Q8{storage(SizeQ8(n), buf)}
 	if values != nil {
-		x.Encode(values)
+		qBlocks(x).encodeBlocks(values, 8)
 	}
 	return x
 }
