@@ -447,12 +447,14 @@ void mxScaleSIMD(uint8_t *data,uint8_t *scales,long blocks,float factor,long w) 
     else rescale(data,scales,blocks,factor,8);
 }
 
-// gocc: normalizeWideSIMD(dst unsafe.Pointer, n int, inv float64)
-void normalizeWideSIMD(float *dst,long n,double inv) {
-    for (long i=0;i<n;i+=8) {
-        wide8 v=__builtin_convertvector(read8(dst+i),wide8)*inv;
+// Combine the inverse norm and scale before converting to float32.
+// gocc: compactNormalizeSIMD(dst unsafe.Pointer, data unsafe.Pointer, scales unsafe.Pointer, groups int, w int, inv float64)
+void compactNormalizeSIMD(float *dst,const uint8_t *data,const uint8_t *scales,long groups,long w,double inv) {
+    for (long i=0;i<groups;i++) {
+        double factor=scales ? inv*scale(scales[i/4]) : inv;
+        wide8 v=__builtin_convertvector(elements(data+i*w,w),wide8)*factor;
         floats8 out=__builtin_convertvector(v,floats8);
-        __builtin_memcpy(dst+i,&out,32);
+        __builtin_memcpy(dst+8*i,&out,32);
     }
 }
 

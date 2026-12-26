@@ -85,10 +85,7 @@ func packedDecodeVector(dst []float32, src []byte) int {
 }
 
 func (x compact) scalePointer() unsafe.Pointer {
-	if x.scales == nil {
-		return nil
-	}
-	return unsafe.Pointer(&x.scales[0])
+	return unsafe.Pointer(unsafe.SliceData(x.scales))
 }
 
 func (x compact) sumVector() (int, float64) {
@@ -136,13 +133,13 @@ func (x compact) scaleVector(factor float32) int {
 	return blocks * MXBlockSize
 }
 
-func normalizeWideVector(dst []float32, inv float64) int {
-	n := len(dst) &^ 7
-	if !vector || n == 0 {
+func (x compact) normalizeVector(dst []float32, inv float64) int {
+	groups := x.n / 8
+	if !vector || groups == 0 {
 		return 0
 	}
-	normalizeWideSIMD(unsafe.Pointer(&dst[0]), n, inv)
-	return n
+	compactNormalizeSIMD(unsafe.Pointer(&dst[0]), unsafe.Pointer(&x.data[0]), x.scalePointer(), groups, x.width, inv)
+	return groups * 8
 }
 
 func mxCosineDispatch(x, y mxBlocks, w int) float32 {
@@ -235,22 +232,6 @@ func packedCosineVector(x, y FP4) (int, [3]float64) {
 		i += count
 	}
 	return n, sums
-}
-
-func vectorStorage[V Vector](v V) (data []byte, scales []E8M0, width int) {
-	switch x := any(v).(type) {
-	case FP4:
-		return x.data, nil, 4
-	case FP8:
-		return x.Bytes(), nil, 8
-	case FP16:
-		return x.Bytes(), nil, 16
-	case MXFP4:
-		return x.Data, x.Scales, 4
-	default:
-		y := any(v).(MXFP8)
-		return y.Data, y.Scales, 8
-	}
 }
 
 func convertVector[D, S Vector](dst D, src S, n int) int {

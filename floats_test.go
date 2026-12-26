@@ -54,7 +54,6 @@ func TestRounding(t *testing.T) {
 
 func TestNew(t *testing.T) {
 	for _, x := range []float32{0, -1.25, 1.75, 450, 65520, float32(math.NaN()), float32(math.Inf(-1))} {
-		assert.Equal(t, New4(x), roundTo[Float4](x))
 		assert.Equal(t, New8(x), roundTo[Float8](x))
 		assert.Equal(t, New16(x), roundTo[Float16](x))
 	}

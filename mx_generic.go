@@ -20,8 +20,8 @@ func (x compact) sumVector() (int, float64)               { return 0, 0 }
 func (x compact) distanceVector(y compact) (int, float64) { return 0, 0 }
 func (x compact) minMaxVector() (int, float32, float32)   { v := x.at(0); return 1, v, v }
 
-func (x compact) scaleVector(float32) int        { return 0 }
-func normalizeWideVector([]float32, float64) int { return 0 }
+func (x compact) scaleVector(float32) int                { return 0 }
+func (x compact) normalizeVector([]float32, float64) int { return 0 }
 
 func mxCosineDispatch(x, y mxBlocks, w int) float32 { return mxCosinePortable(x, y, w) }
 

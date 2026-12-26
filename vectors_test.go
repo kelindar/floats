@@ -359,3 +359,47 @@ func TestHalfExtrema(t *testing.T) {
 		}
 	}
 }
+
+func TestMXNormalization(t *testing.T) {
+	a, b := floats.NewMXFP4(64), floats.NewMXFP8(64)
+	for _, tc := range []struct {
+		name               string
+		data               []byte
+		scales             []floats.E8M0
+		normalize          func([]float32)
+		positive, negative byte
+	}{
+		{"MXFP4", a.Data, a.Scales, a.Normalize, 7, 15},
+		{"MXFP8", b.Data, b.Scales, b.Normalize, 126, 254},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			data, scales, normalize := tc.data, tc.scales, tc.normalize
+			var dst [65]float32
+			dst[64] = 42
+			data[0] = tc.positive
+			scales[0] = 254
+			normalize(dst[:])
+			assert.Equal(t, float32(1), dst[0])
+			assert.Zero(t, dst[1])
+			data[len(data)/2] = tc.negative
+			scales[1] = 253
+			normalize(dst[:])
+			assert.InDelta(t, 2/math.Sqrt(5), dst[0], 1e-7)
+			assert.InDelta(t, -1/math.Sqrt(5), dst[32], 1e-7)
+			assert.Equal(t, float32(42), dst[64])
+			before := dst
+			assert.Panics(t, func() { normalize(dst[:63]) })
+			assert.Equal(t, before, dst)
+			// A float32 inverse would overflow for this subnormal block.
+			data[0], data[len(data)/2] = 1, 0
+			scales[0] = 0
+			normalize(dst[:])
+			assert.Equal(t, float32(1), dst[0])
+			scales[0] = 255
+			normalize(dst[:])
+			for _, v := range dst[:64] {
+				require.True(t, math.IsNaN(float64(v)))
+			}
+		})
+	}
+}

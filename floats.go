@@ -5,6 +5,7 @@ package floats
 import (
 	"math"
 	"strconv"
+	"unsafe"
 )
 
 // Float4 stores E2M1 in the low nibble. Use FP4 for two values per byte.
@@ -16,23 +17,31 @@ type Float8 uint8
 // Float16 stores IEEE binary16.
 type Float16 uint16
 
-// scalar is a storage format that can be widened to float32.
+// scalar is an unpacked vector element. FP4 uses packed bytes.
 type scalar interface {
-	Float4 | Float8 | Float16
+	Float8 | Float16
 	Float32() float32
 }
 
-// roundTo rounds x to T using the same rules as New4, New8 or New16.
-func roundTo[T scalar](x float32) T {
+// The compiler resolves the width for each scalar type, including
+// portable loops where a generic method call would dispatch per lane.
+func width[T scalar]() int {
 	var zero T
-	switch any(zero).(type) {
-	case Float4:
-		return T(New4(x))
-	case Float8:
-		return T(New8(x))
-	default:
-		return T(New16(x))
+	return int(unsafe.Sizeof(zero)) * 8
+}
+
+func widen[T scalar](x T) float32 {
+	if width[T]() == 8 {
+		return Float8(x).Float32()
 	}
+	return Float16(x).Float32()
+}
+
+func roundTo[T scalar](x float32) T {
+	if width[T]() == 8 {
+		return T(New8(x))
+	}
+	return T(New16(x))
 }
 
 // New4 rounds x to E2M1. NaNs map to signed zero.

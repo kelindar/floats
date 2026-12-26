@@ -19,15 +19,17 @@ func TestPackedDots(t *testing.T) {
 			b[i] = byte(r.Uint32())
 		}
 		x, y := WrapFP4(a, n), WrapFP4(b, n)
-		p, q := make([]Float4, n), make([]Float4, n)
-		unpack4(p, a)
-		unpack4(q, b)
+		var want, mixed float32
 		z := make([]float32, n)
 		for i := range z {
 			z[i] = float32(i%17) - 8
+			shift := uint(i % 2 * 4)
+			p := FromBits4(a[i/2] >> shift).Float32()
+			want += p * FromBits4(b[i/2]>>shift).Float32()
+			mixed += p * z[i]
 		}
-		require.Equal(t, dot(p, q), x.Dot(y))
-		require.Equal(t, dot32(p, z), x.Dot32(z))
+		require.Equal(t, want, x.Dot(y))
+		require.Equal(t, mixed, x.Dot32(z))
 	}
 	var a, b [112]byte
 	for i := range 16 {
@@ -214,45 +216,6 @@ func TestMXAllocations(t *testing.T) {
 		p.Dot(p)
 		p.Dot32(src[:63])
 	}))
-}
-
-func BenchmarkPacked(b *testing.B) {
-	const n = 4096
-	r := rand.New(rand.NewPCG(11, 20))
-	a, c := make([]byte, n/2), make([]byte, n/2)
-	for i := range a {
-		a[i] = byte(r.Uint32())
-		c[i] = byte(r.Uint32())
-	}
-	q := make([]float32, n)
-	for i := range q {
-		q[i] = float32(r.NormFloat64())
-	}
-	x, y := WrapFP4(a, n), WrapFP4(c, n)
-	u, v := make([]Float4, n), make([]Float4, n)
-	b.Run("Dot", func(b *testing.B) {
-		for b.Loop() {
-			x.Dot(y)
-		}
-	})
-	b.Run("UnpackDot", func(b *testing.B) {
-		for b.Loop() {
-			unpack4(u, a)
-			unpack4(v, c)
-			dot(u, v)
-		}
-	})
-	b.Run("Dot32", func(b *testing.B) {
-		for b.Loop() {
-			x.Dot32(q)
-		}
-	})
-	b.Run("UnpackDot32", func(b *testing.B) {
-		for b.Loop() {
-			unpack4(u, a)
-			dot32(u, q)
-		}
-	})
 }
 
 func TestInvalidStorage(t *testing.T) {

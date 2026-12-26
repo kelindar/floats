@@ -11,7 +11,6 @@ import (
 )
 
 func TestMetrics(t *testing.T) {
-	t.Run("Float4", checkMetrics[Float4])
 	t.Run("Float8", checkMetrics[Float8])
 	t.Run("Float16", checkMetrics[Float16])
 }
@@ -60,7 +59,8 @@ func checkMetrics[T scalar](t *testing.T) {
 		assert.Equal(t, float32(42), dst[n])
 		scaled := make([]T, n+1)
 		scaled[n] = 7
-		scale(scaled, x, -1.25)
+		copy(scaled, x)
+		scale(scaled[:n], -1.25)
 		assert.Equal(t, T(7), scaled[n])
 		for i, v := range x {
 			want := float64(0)
@@ -70,8 +70,6 @@ func checkMetrics[T scalar](t *testing.T) {
 			require.InDelta(t, want, dst[i], 1e-6)
 			require.Equal(t, roundTo[T](v.Float32()*-1.25), scaled[i])
 		}
-		scale(x, x, -1.25)
-		require.Equal(t, x, scaled[:n])
 	}
 }
 
@@ -81,7 +79,6 @@ func TestMetricEdges(t *testing.T) {
 	assert.Panics(t, func() { dot32(x[:], nil) })
 	assert.Panics(t, func() { distanceSquared(x[:], nil) })
 	assert.Panics(t, func() { cosine(x[:], nil) })
-	assert.Panics(t, func() { scale(x[:16], x[:], 2) })
 	assert.Panics(t, func() { normalize(make([]float32, 16), x[:]) })
 	x[2] = 0x8000
 	lo, hi := minMax(x[:])
@@ -104,7 +101,19 @@ func TestMetricEdges(t *testing.T) {
 }
 
 func TestScaleBits(t *testing.T) {
-	checkScale[Float4](t, 256)
+	// Exercise both nibbles in every possible packed byte.
+	x := NewFP4(512)
+	for _, factor := range []float32{0, 1, -0.5, 1.125, 0x1p-16, 65536} {
+		for i := range x.Bytes() {
+			x.Bytes()[i] = byte(i)
+		}
+		x.Scale(factor)
+		for i, got := range x.Bytes() {
+			lo := New4(FromBits4(byte(i)).Float32() * factor)
+			hi := New4(FromBits4(byte(i>>4)).Float32() * factor)
+			require.Equal(t, lo.Bits()|hi.Bits()<<4, got)
+		}
+	}
 	checkScale[Float8](t, 256)
 	checkScale[Float16](t, 65536)
 }
@@ -116,7 +125,7 @@ func checkScale[T scalar](t *testing.T, n int) {
 	}
 	for _, f := range []float32{0, 1, -0.5, 1.125, 0x1p-16, 65536} {
 		dst := slices.Clone(x)
-		scale(dst, dst, f)
+		scale(dst, f)
 		for i, v := range x {
 			want := roundTo[T](v.Float32() * f)
 			if want != dst[i] {
@@ -127,7 +136,6 @@ func checkScale[T scalar](t *testing.T, n int) {
 }
 
 func TestMetricAllocations(t *testing.T) {
-	t.Run("Float4", checkAllocations[Float4])
 	t.Run("Float8", checkAllocations[Float8])
 	t.Run("Float16", checkAllocations[Float16])
 }
@@ -144,6 +152,6 @@ func checkAllocations[T scalar](t *testing.T) {
 		normalize(z, x)
 		sum(x)
 		minMax(x)
-		scale(y, x, 0.5)
+		scale(x, 0.5)
 	}))
 }

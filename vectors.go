@@ -187,7 +187,7 @@ func (x FP8) DistanceSquared(y FP8) float32 { return distanceSquared(x, y) }
 func (x FP8) MinMax() (float32, float32) { return minMax(x) }
 
 // Scale multiplies all values by factor in place.
-func (x FP8) Scale(factor float32) { scale(x, x, factor) }
+func (x FP8) Scale(factor float32) { scale(x, factor) }
 
 // Normalize writes a unit vector into dst, or zeros for a zero vector.
 func (x FP8) Normalize(dst []float32) { normalize(dst, x) }
@@ -246,7 +246,7 @@ func (x FP16) DistanceSquared(y FP16) float32 { return distanceSquared(x, y) }
 func (x FP16) MinMax() (float32, float32) { return minMax(x) }
 
 // Scale multiplies all values by factor in place.
-func (x FP16) Scale(factor float32) { scale(x, x, factor) }
+func (x FP16) Scale(factor float32) { scale(x, factor) }
 
 // Normalize writes a unit vector into dst, or zeros for a zero vector.
 func (x FP16) Normalize(dst []float32) { normalize(dst, x) }
@@ -342,15 +342,39 @@ func similarity(xy, xx, yy float64) float32 {
 	return float32(min(1.0, max(-1.0, xy/math.Sqrt(xx*yy))))
 }
 
-func normalizeValues(dst []float32, length float64) {
+// Keep the length in float64 until after normalization. MX blocks can
+// represent finite values outside the float32 range.
+func (x compact) norm() float64 {
+	if x.n == 0 {
+		return 0
+	}
+	if x.scales == nil {
+		v := FP4{x.data, x.n}
+		return math.Sqrt(float64(v.Dot(v)))
+	}
+	v := mxBlocks{x.data, x.scales}
+	return math.Sqrt(mxDotDispatch(v, v, x.width))
+}
+
+// Apply MX scales in float64 before narrowing the normalized result.
+// A finite MX component can exceed the range of a float32.
+func (x compact) normalize(dst []float32) {
+	if len(dst) < x.n {
+		panic("floats: short destination")
+	}
+	length := x.norm()
 	if length == 0 {
-		clear(dst)
+		clear(dst[:x.n])
 		return
 	}
 	inv := 1 / length
-	for i := normalizeWideVector(dst, inv); i < len(dst); i++ {
-		v := dst[i]
-		dst[i] = float32(float64(v) * inv)
+	values := mxBlocks{x.data, x.scales}
+	for i := x.normalizeVector(dst, inv); i < x.n; i++ {
+		factor := inv
+		if x.scales != nil {
+			factor *= float64(x.scales[i/MXBlockSize].Float32())
+		}
+		dst[i] = float32(float64(values.element(i, x.width)) * factor)
 	}
 }
 
@@ -358,7 +382,7 @@ func normalizeValues(dst []float32, length float64) {
 func (x FP4) Sum() float32 { return x.compact().sum() }
 
 // Norm returns the Euclidean length.
-func (x FP4) Norm() float32 { return float32(math.Sqrt(float64(x.Dot(x)))) }
+func (x FP4) Norm() float32 { return float32(x.compact().norm()) }
 
 // Cosine returns cosine similarity, or NaN for a zero norm.
 func (x FP4) Cosine(y FP4) float32 {
@@ -386,15 +410,14 @@ func (x FP4) Scale(factor float32) { x.compact().scale(factor) }
 
 // Normalize writes a unit vector into dst, or zeros for a zero vector.
 func (x FP4) Normalize(dst []float32) {
-	x.Decode(dst)
-	normalizeValues(dst[:x.Len()], math.Sqrt(float64(x.Dot(x))))
+	x.compact().normalize(dst)
 }
 
 // Sum returns the sum of the elements.
 func (x MXFP4) Sum() float32 { return x.compact().sum() }
 
 // Norm returns the Euclidean length.
-func (x MXFP4) Norm() float32 { return float32(math.Sqrt(mxBlocks(x).dot(mxBlocks(x), 4))) }
+func (x MXFP4) Norm() float32 { return float32(x.compact().norm()) }
 
 // Cosine returns cosine similarity, or NaN for a zero norm.
 func (x MXFP4) Cosine(y MXFP4) float32 {
@@ -412,15 +435,14 @@ func (x MXFP4) Scale(factor float32) { x.compact().scale(factor) }
 
 // Normalize writes a unit vector into dst, or zeros for a zero vector.
 func (x MXFP4) Normalize(dst []float32) {
-	x.Decode(dst)
-	normalizeValues(dst[:x.Len()], math.Sqrt(mxBlocks(x).dot(mxBlocks(x), 4)))
+	x.compact().normalize(dst)
 }
 
 // Sum returns the sum of the elements.
 func (x MXFP8) Sum() float32 { return x.compact().sum() }
 
 // Norm returns the Euclidean length.
-func (x MXFP8) Norm() float32 { return float32(math.Sqrt(mxBlocks(x).dot(mxBlocks(x), 8))) }
+func (x MXFP8) Norm() float32 { return float32(x.compact().norm()) }
 
 // Cosine returns cosine similarity, or NaN for a zero norm.
 func (x MXFP8) Cosine(y MXFP8) float32 {
@@ -438,8 +460,7 @@ func (x MXFP8) Scale(factor float32) { x.compact().scale(factor) }
 
 // Normalize writes a unit vector into dst, or zeros for a zero vector.
 func (x MXFP8) Normalize(dst []float32) {
-	x.Decode(dst)
-	normalizeValues(dst[:x.Len()], math.Sqrt(mxBlocks(x).dot(mxBlocks(x), 8)))
+	x.compact().normalize(dst)
 }
 
 // All returns an iterator over indexes and decoded values in order.

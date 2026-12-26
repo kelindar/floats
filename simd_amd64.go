@@ -13,19 +13,10 @@ func encode16(dst unsafe.Pointer, src unsafe.Pointer, n int)
 func decode16(dst unsafe.Pointer, src unsafe.Pointer, n int)
 
 //go:noescape
-func decode4(dst unsafe.Pointer, src unsafe.Pointer, n int)
-
-//go:noescape
 func decode8(dst unsafe.Pointer, src unsafe.Pointer, n int)
 
 //go:noescape
-func encode4(dst unsafe.Pointer, src unsafe.Pointer, n int)
-
-//go:noescape
 func encode8(dst unsafe.Pointer, src unsafe.Pointer, n int)
-
-//go:noescape
-func dot4(a unsafe.Pointer, b unsafe.Pointer, n int) float32
 
 //go:noescape
 func dot8(a unsafe.Pointer, b unsafe.Pointer, n int) float32
@@ -52,7 +43,7 @@ func cosineSIMD(o unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, n int, w i
 func minmaxSIMD(o unsafe.Pointer, x unsafe.Pointer, n int, w int)
 
 //go:noescape
-func scaleSIMD(d unsafe.Pointer, x unsafe.Pointer, n int, f float32, w int)
+func scaleSIMD(x unsafe.Pointer, n int, f float32, w int)
 
 //go:noescape
 func normalizeSIMD(d unsafe.Pointer, x unsafe.Pointer, n int, f float32, w int)

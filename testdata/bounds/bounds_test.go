@@ -92,11 +92,13 @@ func TestGuardedDots(t *testing.T) {
 func checkKernels[V interface {
 	floats.Vector
 	Equal(V) bool
+	Normalize([]float32)
 	Dot(V) float32
 }](t *testing.T, x V, q, dst []float32, half floats.FP16) {
 	var scores [4]float32
 	floats.DotBatch(scores[:], []V{x, x, x, x}, q)
 	x.Axpy(dst, 1)
+	x.Normalize(dst)
 	floats.Convert(half, x)
 	if scores != [4]float32{} || !x.Equal(x) || x.Dot(x) < 0 {
 		t.Fatalf("%T length %d", x, len(q))

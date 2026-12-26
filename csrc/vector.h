@@ -7,13 +7,10 @@ INLINE floats8 load(const void *p, long i, int w) {
     if (w == 16) {
         __auto_type h = load16((const uint16_t*)p+i);
         __builtin_memcpy(&v, &h, sizeof(v));
-    } else if (w == 8) {
+    } else {
         __auto_type h = scaled8((const uint8_t*)p+i);
         __builtin_memcpy(&v, &h, sizeof(v));
         v *= 256;
-    } else {
-        __auto_type h = load4((const uint8_t*)p+i);
-        __builtin_memcpy(&v, &h, sizeof(v));
     }
     return v;
 }
@@ -29,7 +26,7 @@ INLINE float total(floats8 v) {
 }
 
 // Specialize pairs of loads so FP8 can use all 16 lanes of the
-// integer unpacker. The other formats keep their native conversions.
+// integer unpacker. FP16 keeps its native conversion.
 INLINE void loadPair(const void *x,long i,int w,floats8 *a,floats8 *b) {
     if (w==8) {
         halves16 h=expand8x16((const uint8_t*)x+i);
@@ -148,9 +145,7 @@ INLINE void minmaxLoop(float *out, const void *x, long n, int w) {
         uint8_t codes[8]={a^((a>>7)&127),b^((b>>7)&127)};
         floats8 f=load(codes,0,8);
         out[0]=f[0]; out[1]=f[1];
-        return;
-    }
-    if (w==16) {
+    } else {
         typedef int16_t signedWords __attribute__((ext_vector_type(16)));
         signedWords lo=32767, hi=-32768;
         for (long i=0;i<n;i+=16) {
@@ -170,20 +165,7 @@ INLINE void minmaxLoop(float *out, const void *x, long n, int w) {
         uint16_t codes[8]={a^((a>>15)&32767),b^((b>>15)&32767)};
         floats8 f=load(codes,0,16);
         out[0]=f[0]; out[1]=f[1];
-        return;
     }
-    lanes lo = 0x7fffffff, hi = -2147483647-1;
-    for (long i=0; i<n; i+=8) {
-        lanes bits = (lanes)load(x,i,w);
-        lanes key = bits ^ ((bits >> 31) & 0x7fffffff);
-        lo = __builtin_elementwise_min(lo,key);
-        hi = __builtin_elementwise_max(hi,key);
-    }
-    int a = __builtin_reduce_min(lo), b = __builtin_reduce_max(hi);
-    a ^= (a >> 31) & 0x7fffffff;
-    b ^= (b >> 31) & 0x7fffffff;
-    __builtin_memcpy(out, &a, sizeof(a));
-    __builtin_memcpy(out+1, &b, sizeof(b));
 }
 
 INLINE void scaleLoop(void *dst, const void *src, long n, float factor, int w, int wide) {
@@ -198,10 +180,7 @@ INLINE void scaleLoop(void *dst, const void *src, long n, float factor, int w, i
         } else {
             float values[8];
             __builtin_memcpy(values, &v, sizeof(v));
-            if (w == 4)
-                narrow((uint8_t*)dst+i, values, 8, 4, 1, 126, 7, 0, 0x1p22f);
-            else
-                narrow((uint8_t*)dst+i, values, 8, 8, 3, 120, 126, 127, 0x1p14f);
+            narrow((uint8_t*)dst+i, values, 8, 8, 3, 120, 126, 127, 0x1p14f);
         }
     }
 }

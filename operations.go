@@ -80,22 +80,28 @@ func convertRemainder(dst, src any, start, n int) {
 	}
 }
 
+// Storage is already validated by Len. Copy raw bytes for identical
+// formats to preserve NaN payloads, padding bits and MX scales.
 func copyVector[V Vector](dst, src V) {
-	switch x := any(dst).(type) {
+	d, ds, _ := vectorStorage(dst)
+	s, ss, _ := vectorStorage(src)
+	copy(d, s)
+	copy(ds, ss)
+}
+
+func vectorStorage[V Vector](v V) (data []byte, scales []E8M0, width int) {
+	switch x := any(v).(type) {
 	case FP4:
-		copy(x.data, any(src).(FP4).data)
+		return x.data, nil, 4
 	case FP8:
-		copy(x, any(src).(FP8))
+		return x.Bytes(), nil, 8
 	case FP16:
-		copy(x, any(src).(FP16))
+		return x.Bytes(), nil, 16
 	case MXFP4:
-		y := any(src).(MXFP4)
-		copy(x.Data, y.Data)
-		copy(x.Scales, y.Scales)
-	case MXFP8:
-		y := any(src).(MXFP8)
-		copy(x.Data, y.Data)
-		copy(x.Scales, y.Scales)
+		return x.Data, x.Scales, 4
+	default:
+		y := any(v).(MXFP8)
+		return y.Data, y.Scales, 8
 	}
 }
 
@@ -119,21 +125,16 @@ func (x compact) axpy(dst []float32, alpha float32) {
 }
 
 // Axpy adds alpha*x to an equal-length, disjoint float32 destination.
-func (x FP8) Axpy(dst []float32, alpha float32) {
-	if len(dst) != len(x) {
-		panic("floats: unequal lengths")
-	}
-	for i := axpyVector(dst, x.Bytes(), nil, 8, alpha); i < len(x); i++ {
-		dst[i] += float32(alpha * x[i].Float32())
-	}
-}
+func (x FP8) Axpy(dst []float32, alpha float32) { axpy(dst, x, alpha) }
 
 // Axpy adds alpha*x to an equal-length, disjoint float32 destination.
-func (x FP16) Axpy(dst []float32, alpha float32) {
+func (x FP16) Axpy(dst []float32, alpha float32) { axpy(dst, x, alpha) }
+
+func axpy[T scalar](dst []float32, x []T, alpha float32) {
 	if len(dst) != len(x) {
 		panic("floats: unequal lengths")
 	}
-	for i := axpyVector(dst, x.Bytes(), nil, 16, alpha); i < len(x); i++ {
-		dst[i] += float32(alpha * x[i].Float32())
+	for i := axpyVector(dst, rawBytes(x), nil, width[T](), alpha); i < len(x); i++ {
+		dst[i] += float32(alpha * widen(x[i]))
 	}
 }

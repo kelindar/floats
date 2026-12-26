@@ -89,8 +89,13 @@ int main(void) {
     for (int i=0;i<16;i++) neg[i]=i^8;
     packedScaleSIMD(q,neg,2);
     assert(packedDot32SIMD(q,x,64)==-64);
-    normalizeWideSIMD(dst,64,0.5);
-    assert(dst[0]==0.5f && dst[63]==0.5f);
+    compactNormalizeSIMD(dst,q,NULL,8,4,0.5);
+    assert(dst[0]==-0.5f && dst[63]==-0.5f);
+    s[0]=254;
+    compactNormalizeSIMD(dst,q,s,4,4,0x1p-127);
+    assert(dst[31]==-1);
+    compactNormalizeSIMD(dst,eight,s,4,8,0x1p-127);
+    assert(dst[31]==1);
     // E4M3 lane selection, including signed NaNs in the same vector.
     uint8_t raw[32]={0x7f,0xff,0x38,0xb8,1,0x80,0x7e,0xfe};
     s[0]=127;
@@ -169,21 +174,15 @@ int main(void) {
         mix[(i+3)%8]=NAN;
         mix[(i+4)%8]=0x1p-9f;
         mix[(i+5)%8]=4096;
-        encode4(q,mix,8);
-        assert(q[i]==2 && q[(i+1)%8]==1 && q[(i+2)%8]==7);
-        assert(q[(i+3)%8]==0 && q[(i+4)%8]==0 && q[(i+5)%8]==7);
         encode8(q,mix,8);
         assert(q[i]==56 && q[(i+1)%8]==48 && q[(i+2)%8]==126);
         assert(q[(i+3)%8]==127 && q[(i+4)%8]==1 && q[(i+5)%8]==126);
     }
     uint16_t h[64];
     for (long n=8;n<=32;n+=8) {
-        for (long w=4;w<=16;w*=2) {
+        for (long w=8;w<=16;w*=2) {
             void *v=w==16 ? (void*)h : q;
-            if(w==4){
-                encode4(q,x,n); decode4(dst,q,n);
-                assert(dot4(q,q,n)==n);
-            } else if(w==8){
+            if(w==8){
                 encode8(q,x,n); decode8(dst,q,n);
                 assert(dot8(q,q,n)==n);
             } else {
@@ -193,7 +192,7 @@ int main(void) {
             assert(dst[0]==1 && dst[n-1]==1);
             assert(sumSIMD(v,n,w)==n);
             assert(squaresSIMD(v,n,w)==n);
-            if (w!=4 && n==32) {
+            if (n==32) {
                 const uint8_t *rows[4]={v,v,v,v};
                 float scores[4];
                 flatBatchSIMD(scores,rows,x,n,w);
@@ -205,7 +204,8 @@ int main(void) {
             assert(dst[0]==n && dst[1]==n && dst[2]==n);
             minmaxSIMD(dst,v,n,w);
             assert(dst[0]==1 && dst[1]==1);
-            scaleSIMD(v,v,n,2,w);
+            scaleSIMD(v,n,2,w);
+            assert(sumSIMD(v,n,w)==2*n);
             normalizeSIMD(dst,v,n,0.5f,w);
             assert(dst[0]==1 && dst[n-1]==1);
         }

@@ -43,7 +43,7 @@ func packedCosineNative(out, x, y unsafe.Pointer, n int) {
 }
 
 func flatWide(x, y unsafe.Pointer, n, w, query int) (float32, bool) {
-	if dotProd && w != 4 {
+	if dotProd {
 		return flatDotWide(x, y, n, w, query), true
 	}
 	return 0, false

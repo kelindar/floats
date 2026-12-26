@@ -21,7 +21,13 @@ func TestConversions(t *testing.T) {
 	for i := range 17 {
 		src = append(src, float32(i))
 	}
-	checkConversion(t, src, New4, Float4.Float32)
+	packed := NewFP4(len(src))
+	packed.Encode(src)
+	for i, v := range src {
+		if math.Float32bits(packed.At(i)) != math.Float32bits(New4(v).Float32()) {
+			t.Fatalf("FP4 input %g at %d", v, i)
+		}
+	}
 	checkConversion(t, src, New8, Float8.Float32)
 	checkConversion(t, src, func(x float32) Float16 { return Float16(reference.Fromfloat32(x)) }, Float16.Float32)
 }
@@ -47,7 +53,7 @@ func checkConversion[T scalar](t *testing.T, src []float32, narrow func(float32)
 }
 
 func TestBuffers(t *testing.T) {
-	var dst [3]Float4
+	var dst [3]Float8
 	assert.Panics(t, func() { encode(dst[:], make([]float32, 4)) })
 	assert.Panics(t, func() { decode(nil, dst[:]) })
 	assert.Panics(t, func() { dot(dst[:], nil) })
@@ -67,20 +73,27 @@ func TestBuffers(t *testing.T) {
 
 func TestLayouts(t *testing.T) {
 	// Independent reconstruction from exponent, fraction and bias.
-	checkLayout[Float4](t, 1, 1, 7)
-	checkLayout[Float8](t, 3, 7, 126)
-	checkLayout[Float16](t, 10, 15, 0x7bff)
+	x := WrapFP4([]byte{0x10, 0x32, 0x54, 0x76, 0x98, 0xba, 0xdc, 0xfe}, 16)
+	var out [16]float32
+	x.Decode(out[:])
+	checkLayout(t, out[:], 1, 1, 7)
+	checkLayout(t, decodedCodes[Float8](256), 3, 7, 126)
+	checkLayout(t, decodedCodes[Float16](65536), 10, 15, 0x7bff)
 }
 
-func checkLayout[T scalar](t *testing.T, frac, bias, max int) {
-	t.Helper()
-	sign := (bias + 1) << (frac + 1)
-	values := make([]T, 2*sign)
+func decodedCodes[T scalar](n int) []float32 {
+	values := make([]T, n)
 	for i := range values {
 		values[i] = T(i)
 	}
 	out := make([]float32, len(values))
 	decode(out, values)
+	return out
+}
+
+func checkLayout(t *testing.T, out []float32, frac, bias, max int) {
+	t.Helper()
+	sign := len(out) / 2
 	for i, x := range out {
 		mag := i & (sign - 1)
 		if mag > max {
@@ -107,7 +120,6 @@ func checkLayout[T scalar](t *testing.T, frac, bias, max int) {
 }
 
 func TestVectorTails(t *testing.T) {
-	t.Run("Float4", checkTails[Float4])
 	t.Run("Float8", checkTails[Float8])
 	t.Run("Float16", checkTails[Float16])
 }
@@ -154,17 +166,6 @@ func TestDotExtremes(t *testing.T) {
 	assert.Equal(t, float32(17*448*448), dot(x[:], x[:]))
 	x[1] = 127
 	assert.True(t, math.IsNaN(float64(dot(x[:], x[:]))))
-}
-
-// unpack4 fills caller-owned dst from low-nibble-first src.
-// A short source panics before writing.
-func unpack4(dst []Float4, src []byte) {
-	if len(src) < (len(dst)+1)/2 {
-		panic("floats: short source")
-	}
-	for i := range dst {
-		dst[i] = FromBits4(src[i/2] >> uint(i%2*4))
-	}
 }
 
 func FuzzVectors(f *testing.F) {

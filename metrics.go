@@ -9,7 +9,7 @@ func dot32[T scalar](x []T, y []float32) float32 {
 	}
 	n, s := dot32Vector(x, y)
 	for i := n; i < len(x); i++ {
-		s += x[i].Float32() * y[i]
+		s += widen(x[i]) * y[i]
 	}
 	return s
 }
@@ -18,7 +18,7 @@ func dot32[T scalar](x []T, y []float32) float32 {
 func sum[T scalar](x []T) float32 {
 	n, s := sumVector(x)
 	for _, v := range x[n:] {
-		s += v.Float32()
+		s += widen(v)
 	}
 	return s
 }
@@ -30,7 +30,7 @@ func distanceSquared[T scalar](x, y []T) float32 {
 	}
 	n, s := distanceVector(x, y)
 	for i := n; i < len(x); i++ {
-		d := x[i].Float32() - y[i].Float32()
+		d := widen(x[i]) - widen(y[i])
 		s += d * d
 	}
 	return s
@@ -40,7 +40,7 @@ func distanceSquared[T scalar](x, y []T) float32 {
 func norm[T scalar](x []T) float32 {
 	n, s := squaresVector(x)
 	for _, v := range x[n:] {
-		a := v.Float32()
+		a := widen(v)
 		s += a * a
 	}
 	return float32(math.Sqrt(float64(s)))
@@ -55,7 +55,7 @@ func cosine[T scalar](x, y []T) float32 {
 	n, s := cosineVector(x, y)
 	xy, xx, yy := s[0], s[1], s[2]
 	for i := n; i < len(x); i++ {
-		a, b := x[i].Float32(), y[i].Float32()
+		a, b := widen(x[i]), widen(y[i])
 		xy += a * b
 		xx += a * a
 		yy += b * b
@@ -73,7 +73,7 @@ func minMax[T scalar](x []T) (float32, float32) {
 	}
 	n, lo, hi := minmaxVector(x)
 	for _, v := range x[n:] {
-		f := v.Float32()
+		f := widen(v)
 		lo = min(lo, f)
 		hi = max(hi, f)
 	}
@@ -84,16 +84,10 @@ func minMax[T scalar](x []T) (float32, float32) {
 	return lo, hi
 }
 
-// scale writes x multiplied by factor into caller-owned dst, rounding to T.
-// Identical slices are allowed. Other overlap is unsupported. A short
-// destination panics before any write.
-func scale[T scalar](dst, x []T, factor float32) {
-	if len(dst) < len(x) {
-		panic("floats: short destination")
-	}
-	n := scaleVector(dst, x, factor)
-	for i := n; i < len(x); i++ {
-		dst[i] = roundTo[T](x[i].Float32() * factor)
+// scale multiplies x in place, rounding to its storage format.
+func scale[T scalar](x []T, factor float32) {
+	for i := scaleVector(x, factor); i < len(x); i++ {
+		x[i] = roundTo[T](widen(x[i]) * factor)
 	}
 }
 
@@ -112,6 +106,6 @@ func normalize[T scalar](dst []float32, x []T) {
 	factor := 1 / norm
 	n := normalizeVector(dst, x, factor)
 	for i := n; i < len(x); i++ {
-		dst[i] = x[i].Float32() * factor
+		dst[i] = widen(x[i]) * factor
 	}
 }
