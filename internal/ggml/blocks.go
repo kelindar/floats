@@ -53,9 +53,21 @@ func Encode(dst []byte, src []float32, w int) {
 		dst, src = dst[stride:], src[32:]
 		var peak float32
 		var mag uint32
-		for _, a := range v {
-			if ab := math.Float32bits(a) & 0x7fffffff; ab > mag {
-				mag, peak = ab, a
+		if w == 8 {
+			// Q8 needs only the magnitude. Integer max also propagates
+			// any nonfinite input to the block check below.
+			for _, a := range v {
+				mag = max(mag, math.Float32bits(a)&0x7fffffff)
+			}
+			if mag == 0 {
+				clear(b)
+				continue
+			}
+		} else {
+			for _, a := range v {
+				if ab := math.Float32bits(a) & 0x7fffffff; ab > mag {
+					mag, peak = ab, a
+				}
 			}
 		}
 		if mag >= 0x7f800000 {
@@ -83,6 +95,7 @@ func Encode(dst []byte, src []float32, w int) {
 				b[i+2] = byte(a | c<<4)
 			}
 		} else {
+			b = b[:34]
 			for i, a := range v {
 				// The product is binary32 in [-127,127]. Adding
 				// signed 0.5 in double preserves its side of every tie.

@@ -294,6 +294,47 @@ in benchstat.
 Use the same benchmark file in both builds. From the bench module, run
 `GOMAXPROCS=1 go test ./search -run '^$' -bench 'Construction/FP.*/(392|768|784|792)/Encode$' -benchtime 55ms -benchmem`.
 
+### Q8 block sparsity
+
+Each 768-dimensional vector has 24 blocks. The benchmark places the
+specified number of all-zero blocks at independently shuffled positions
+in each of 256 rows. Other blocks contain Gaussian values. Encoding
+cycles through the inputs. CosineBatch scores all rows against a single
+dense float32 query. The percentages count whole blocks, not individual
+zero components.
+
+Median times on an AMD EPYC 9V74 logical CPU, Go 1.27.5, Linux amd64.
+Each cell shows v0.2.1 → updated. Builds alternated for 14 runs of
+portable encoding and 16 runs of AVX-512 cosine, 45 ms per case.
+All cases allocated zero bytes per operation. The shared host showed
+substantial timing variability.
+
+| Zero blocks | Portable Encode, µs/row | AVX-512 CosineBatch, µs/256 rows |
+| ---: | ---: | ---: |
+| 0% | 3.61 → 2.24 | 32.97 → 34.21 |
+| 50% | 3.15 → 1.62 | 33.95 → 27.73 |
+| 75% | 2.66 → 1.22 | 33.95 → 18.56 |
+| 100% | 2.35 → 0.81 | 33.37 → 6.48 |
+
+The portable encoder avoids tracking a signed peak and clears zero
+blocks directly. The SIMD encoder is unchanged. For prepared AVX-512
+cosine queries, a zero first scale selects a loop that skips zero-scale
+blocks. Other rows retain the unrolled loop. Gains depend on block
+placement. Zero-norm rows still return NaN.
+
+In a separate dense comparison of 20 alternating runs of 60 ms,
+sharing query loads across pairs reduced 8-row Q8 cosine latency from
+1.448 to 1.282 µs (11.4%, p < 0.001). Neither the 256-row batch nor
+the 16,384-row streaming scan showed a significant change.
+
+Copy the updated benchmark file into both builds and run from `bench`.
+
+```sh
+GOMAXPROCS=1 go test -tags noasm ./search -run '^$' -bench 'Q8Sparsity/.*/Encode' -benchtime 45ms -benchmem
+GOMAXPROCS=1 go test ./search -run '^$' -bench 'Q8Sparsity/.*/CosineBatch' -benchtime 45ms -benchmem
+GOMAXPROCS=1 go test ./search -run '^$' -bench 'Scan/Q8/768/(Batch8|Batch256|Stream16K)/packed' -benchtime 60ms -benchmem
+```
+
 ### Q4 and Q8 call overhead
 
 The Q methods now reuse the validated block count and dispatch directly

@@ -138,6 +138,11 @@ INLINE wide query(const float *p) {
 }
 
 #ifdef __AVX512F__
+// Little-endian binary16. Both signs of zero nullify the whole block.
+INLINE int zeroScale(const uint8_t *x) {
+    return !(x[0] | (x[1]&127));
+}
+
 // Load only the bytes needed for one vector of doubles.
 INLINE parts packed8(const uint8_t *x) {
     typedef uint8_t bytes8 __attribute__((ext_vector_type(8)));
@@ -262,6 +267,17 @@ INLINE long batch(float *out,const row *rows,const float *q,long n,long count,in
                         __builtin_prefetch(rows[i+1].data+offset);
                 }
             }
+#ifdef __AVX512F__
+            // A zero first scale suggests a sparse row. Keep the dense
+            // unrolled loop free of per-block branches.
+            if (w==8 && inv && zeroScale(x)) {
+                for (long j=1;j<n;j++) {
+                    const uint8_t *block=x+34*j;
+                    if (!zeroScale(block))
+                        sum=preparedBlock(sum,block,w,scratch+j*32,&xx);
+                }
+            } else
+#endif
             if (inv && n>=4) {
 #ifdef __AVX512F__
                 // Overlap unpacking and code squares across blocks while
@@ -285,18 +301,24 @@ INLINE long batch(float *out,const row *rows,const float *q,long n,long count,in
     }
 #endif
 #ifdef __AVX512F__
-    // Small batches can share query registers across two Q4 rows.
-    if (w==4 && !inv) {
+    // Q8 cosine and Q4 dot share widened query lanes across two rows.
+    if (inv ? w==8 : w==4) {
         for (;i+1<count;i+=2) {
             wide a=0,b=0;
+            acc aa=0,bb=0;
             const uint8_t *u=rows[i].data,*v=rows[i+1].data;
             for (long j=0;j<n;j++,u+=4*w+2,v+=4*w+2) {
                 const float *f=q+j*32;
                 wide p=query(f),r=query(f+8),s=query(f+16),t=query(f+24);
-                a=addBlock(a,u,w,p,r,s,t,0);
-                b=addBlock(b,v,w,p,r,s,t,0);
+                a=addBlock(a,u,w,p,r,s,t,inv?&aa:0);
+                b=addBlock(b,v,w,p,r,s,t,inv?&bb:0);
             }
             double x=total(a),y=total(b);
+            if (inv) {
+                out[i]=cosineScore(x,finish(aa),inv);
+                out[i+1]=cosineScore(y,finish(bb),inv);
+                continue;
+            }
             if (!__builtin_isfinite(x+y)) return 0;
             out[i]=x;
             out[i+1]=y;

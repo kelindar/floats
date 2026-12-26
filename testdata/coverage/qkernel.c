@@ -106,6 +106,17 @@ int main(void) {
         assert(dst[0]<-1.9f && dst[1]>1.7f);
         assert(isfinite(Sum(x,3,w)));
 
+        // Exercise paired scoring and prepared rows with a zero first
+        // scale, one nonzero block and a final negative-zero scale.
+        float sparse[96]={0};
+        sparse[32]=1;
+        Encode(x,sparse,3,w);
+        x[2*stride+1]=0x80;
+        assert(Batch(cosines,rows,sparse,2,w,scratch,1));
+        assert(cosines[0]==1 && cosines[1]==1);
+        assert(Batch(cosines,rows,sparse,2,w,0,1));
+        assert(cosines[0]==1 && cosines[1]==1);
+
         src[33]=INFINITY;
         Encode(x,src,3,w);
         assert(x[stride+1]==0x7e);

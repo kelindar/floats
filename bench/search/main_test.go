@@ -117,7 +117,7 @@ func scanCases[V floats.Vector](b *testing.B, n int, name string, x V) {
 		})
 	}
 	for _, layout := range []string{"packed", "separate"} {
-		for _, count := range []int{1, 16, 64, 256, 1024, 16384, 0} {
+		for _, count := range []int{1, 4, 8, 16, 64, 256, 1024, 16384, 0} {
 			stream := count == 0 || count > 1024
 			label := fmt.Sprintf("Batch%d", count)
 			if stream {
@@ -232,5 +232,48 @@ func BenchmarkConstruction(b *testing.B) {
 			func() { q8 = floats.NewQ8(n, buf) },
 			func() { q8 = floats.NewQ8(src, buf) },
 			func() { q8 = floats.NewQ8(src) })
+	}
+}
+
+// BenchmarkQ8Sparsity places zero blocks independently in each row.
+func BenchmarkQ8Sparsity(b *testing.B) {
+	for _, percent := range []int{0, 50, 75, 100} {
+		b.Run(fmt.Sprintf("Zero%d", percent), func(b *testing.B) {
+			const n = 768
+			r := rand.New(rand.NewPCG(7, 53))
+			q := make([]float32, n)
+			for i := range q {
+				q[i] = float32(r.NormFloat64())
+			}
+			rows := make([]floats.Q8, 256)
+			scores := make([]float32, len(rows))
+			stride := floats.SizeQ8(n)
+			raw := make([]byte, len(rows)*stride)
+			inputs := make([][]float32, len(rows))
+			for i := range rows {
+				src := make([]float32, n)
+				for _, j := range r.Perm(n / floats.QBlockSize)[percent*(n/floats.QBlockSize)/100:] {
+					for k := range floats.QBlockSize {
+						src[j*floats.QBlockSize+k] = float32(r.NormFloat64())
+					}
+				}
+				inputs[i] = src
+				rows[i] = floats.NewQ8(src, raw[i*stride:])
+			}
+			b.Run("Encode", func(b *testing.B) {
+				b.ReportAllocs()
+				i := 0
+				for b.Loop() {
+					rows[i].Encode(inputs[i])
+					i = (i + 1) % len(rows)
+				}
+			})
+			b.Run("CosineBatch", func(b *testing.B) {
+				b.ReportAllocs()
+				for b.Loop() {
+					floats.CosineBatch(scores, rows, q)
+				}
+			})
+		})
 	}
 }

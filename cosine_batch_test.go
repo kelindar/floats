@@ -233,3 +233,46 @@ func TestHalfCosineRange(t *testing.T) {
 		}
 	}
 }
+
+func TestQ8SparseBatch(t *testing.T) {
+	const n = 768
+	q := make([]float32, n)
+	src := make([]float32, n)
+	for i := range q {
+		q[i] = float32(i%17 - 8)
+		src[i] = math.Float32frombits(uint32(i%2) << 31)
+	}
+	raw := make([]byte, SizeQ8(n)+1)[1:]
+	for i := range raw {
+		raw[i] = 0xff
+	}
+	zero := NewQ8(src, raw)
+	require.Equal(t, make([]byte, len(raw)), raw)
+	rows := make([]Q8, 33)
+	for i := range rows {
+		x := zero.Clone()
+		// Negative zero still cancels a borrowed payload of -128 codes.
+		binary.LittleEndian.PutUint16(x.Bytes(), 0x8000)
+		x.Bytes()[2] = 128
+		if i != 0 {
+			block := x.Bytes()[34*(1+i%23):]
+			binary.LittleEndian.PutUint16(block, 0xbc00)
+			block[2+i%32] = 128
+		}
+		rows[i] = x
+	}
+	binary.LittleEndian.PutUint16(rows[2].Bytes()[34:], 0x7c00)
+	binary.LittleEndian.PutUint16(rows[3].Bytes()[34:], 0x7e00)
+	got := make([]float32, len(rows))
+	for _, count := range []int{8, 16, 33} {
+		CosineBatch(got, rows[:count], q)
+		for i, row := range rows[:count] {
+			want := Cosine(row, q)
+			if math.IsNaN(float64(want)) {
+				require.True(t, math.IsNaN(float64(got[i])))
+			} else {
+				require.InDelta(t, want, got[i], 1e-7)
+			}
+		}
+	}
+}
