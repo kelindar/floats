@@ -253,7 +253,7 @@ INLINE long batch(float *out,const row *rows,const float *q,long n,long count,in
             const uint8_t *x=rows[i].data;
             wide sum=0;
             acc xx=0;
-            if (inv && n>=4) {
+            if (n>=4) {
                 // Hardware streams adjacent rows. For scattered storage,
                 // request the next row while scoring this one.
                 long bytes=n*(4*w+2);
@@ -261,6 +261,8 @@ INLINE long batch(float *out,const row *rows,const float *q,long n,long count,in
                     for (long offset=0;offset<bytes;offset+=64)
                         __builtin_prefetch(rows[i+1].data+offset);
                 }
+            }
+            if (inv && n>=4) {
 #ifdef __AVX512F__
                 // Overlap unpacking and code squares across blocks while
                 // preserving the order of the two float64 reductions.

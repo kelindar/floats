@@ -186,7 +186,7 @@ func TestQSpecial(t *testing.T) {
 		assert.True(t, math.IsNaN(float64(at(32))))
 		dot, _, _ := b.reduce(nil, v[:], w, ggml.Dot32)
 		assert.True(t, math.IsNaN(dot))
-		d, n, _ := b.reduce(nil, v[:], w, ggml.DotNorm32)
+		d, n, _ := b.reduce(nil, v[:], w, ggml.DotNorm)
 		assert.True(t, math.IsNaN(d) && math.IsNaN(n))
 		assert.True(t, math.IsNaN(b.norm(w)))
 		v[33] = 0x1p-130
@@ -297,7 +297,7 @@ func FuzzQ(f *testing.F) {
 }
 
 func TestQBatchStorage(t *testing.T) {
-	const n = 3072
+	const n = 4096
 	q := make([]float32, n)
 	for i := range q {
 		q[i] = float32(i%23) - 11

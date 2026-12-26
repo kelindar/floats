@@ -53,6 +53,8 @@ int main(void) {
         const row ordered[]={{pair,len,len},{pair+len,len,len}};
         const row reversed[]={ordered[1],ordered[0]};
         assert(Batch(cosines,ordered,q,2,w,tmp,0));
+        assert(Batch(cosines,reversed,q,2,w,tmp,0));
+        assert(cosines[0]==cosines[1] && cosines[0]>0.99f);
         assert(Batch(cosines,ordered,q,2,w,tmp,1));
         assert(cosines[0]==1 && cosines[1]==1);
         assert(Batch(cosines,reversed,q,2,w,tmp,1));

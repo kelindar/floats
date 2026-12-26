@@ -1,7 +1,7 @@
 # Benchmarks
 
 Benchmark labels ending in `32` identify float32 queries. The labels
-stay stable for historical comparisons. For example, `Cosine32` now
+for fused query scores are `DotNorm` and `ScanDotNorm`. `Cosine32`
 measures `floats.Cosine(row, query)`.
 
 See [accuracy and recall](accuracy/README.md) and [search throughput](search/README.md).
@@ -24,7 +24,7 @@ go run . -bench Equal -n                 # compare distinct rows with equal valu
 go run . -bench EncodeZero -n            # all-zero Q4 and Q8 blocks
 go run . -bench EncodeNonfinite -n       # infinity in the last Q4 or Q8 block
 go run . -bench Convert -n               # convert to and from FP16
-go run . -bench DotNorm32 -size 768 -n   # fused versus separate dot products
+go run . -bench DotNorm -size 768 -n   # fused versus separate dot products
 go run . -bench ScanDot32 -n             # leave the baseline untouched
 go run . -bench Scalar/weights -n        # per-value conversion costs
 go run . -bench All -n                   # compare iteration with indexed reads

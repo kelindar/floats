@@ -221,7 +221,7 @@ INLINE __mmask16 needsWide(__m512 q) {
             _mm512_sub_epi32(bits,lo),_mm512_set1_epi32(90<<23));
 }
 
-// DotNorm32 uses integer units, so only large queries need widening.
+// DotNorm uses integer units, so only large queries need widening.
 // Discard the sign and test for a magnitude of at least 2^24.
 INLINE __mmask16 hugeQuery(__m512 q) {
     __m512i bits=_mm512_castps_si512(q);

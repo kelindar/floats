@@ -1,7 +1,7 @@
 # Vector search benchmarks
 
 Benchmark labels ending in `32` identify float32 queries. The labels
-stay stable for historical comparisons. For example, `Cosine32` now
+for fused query scores are `DotNorm` and `ScanDotNorm`. `Cosine32`
 measures `floats.Cosine(row, query)`.
 
 Run from `bench` on an idle CPU. Use `-mib` above its last-level cache
@@ -59,14 +59,14 @@ Times in ns per vector. The last two rows use 64 MiB sequential scans.
 | Cosine | 328 | 2,912 | 286 | 2,437 |
 | DistanceSquared | 337 | 3,135 | 309 | 1,956 |
 | Dot32 | 301 | 2,855 | 266 | 2,851 |
-| DotNorm32 | 330 | 3,475 | 333 | 3,558 |
+| DotNorm | 330 | 3,475 | 333 | 3,558 |
 | Cosine32 | 428 | 3,778 | 550 | 3,628 |
 | ScanDot32 | 337 | 2,093 | 265 | 2,258 |
 | DotBatch | 254 | 1,674 | 191 | 2,036 |
 
 The 64 MiB DotBatch scans scored 3.94 million Q4 and 5.24 million Q8
 rows/s. Both numbers include validation and writing one score per row.
-AVX2 and AVX-512 widen the query once for at least 32 rows of up to 3,072
+AVX2 and AVX-512 widen the query once for at least 32 rows of up to 4,096
 elements. Aligning the stack buffer to 64 bytes keeps each vector load
 within one cache line. For other sizes AVX-512 Q4 shares query registers across
 two rows and Q8 processes one row at a time.
@@ -99,6 +99,25 @@ unrolls four blocks at a time, keeping the original reduction order.
 The gain depends on how often the next row is already in cache.
 For a shuffled wall-clock comparison, run the standard SIMD command
 above with `-scattered` and a separate CSV path.
+
+### Extended query preparation and DotBatch prefetching
+
+The next pass extended query preparation from 3,072 to 4,096 dimensions
+and enabled the same scattered-row prefetch for DotBatch. Smaller queries
+retain their previous stack buffers. Median thread CPU ns/row on the same
+EPYC, comparing `3733517` → updated kernels over three paired runs with
+nine samples each. All scores matched exactly with zero heap allocations.
+
+| Operation | Dimensions | Format | Sequential, 64 MiB | Shuffled, 64 MiB |
+| --- | ---: | --- | ---: | ---: |
+| DotBatch | 1,536 | Q4 | 243 → 240 | 839 → 390 |
+| DotBatch | 1,536 | Q8 | 210 → 215 | 945 → 525 |
+| DotBatch | 3,072 | Q4 | 583 → 531 | 1,123 → 784 |
+| DotBatch | 3,072 | Q8 | 633 → 635 | 1,145 → 823 |
+| DotBatch | 4,096 | Q4 | 854 → 664 | 1,085 → 1,016 |
+| DotBatch | 4,096 | Q8 | 903 → 850 | 1,652 → 1,165 |
+| CosineBatch | 4,096 | Q4 | 1,107 → 944 | 1,646 → 1,129 |
+| CosineBatch | 4,096 | Q8 | 1,069 → 997 | 1,770 → 1,254 |
 
 ### Short queries on amd64
 
@@ -183,7 +202,7 @@ elapsed times vary with load. Treat small differences as inconclusive.
 | Decode | 110 | 94 | 96 | 94 |
 | Dot | 168 | 136 | 147 | 132 |
 | Dot32 | 305 | 280 | 263 | 261 |
-| DotNorm32 | 385 | 383 | 334 | 317 |
+| DotNorm | 385 | 383 | 334 | 317 |
 | Cosine | 369 | 306 | 305 | 278 |
 | Cosine32 | 461 | 410 | 372 | 337 |
 | Norm | 148 | 115 | 108 | 96 |
@@ -205,7 +224,7 @@ formats keep full float32 queries and accumulate in float64.
 ## Cosine scans without cached norms
 
 The standard suite now includes four scoring-only scans. RowCosine
-calls Cosine32. FusedCosine uses DotNorm32 and a precomputed query
+calls Cosine32. FusedCosine uses DotNorm and a precomputed query
 inverse norm. CachedCosine times DotBatch and normalization, giving it
 both inverse norms for free and counting four extra bytes read per row.
 CosineBatch includes query normalization and reads only the stored rows.
@@ -227,7 +246,7 @@ Every method allocated zero bytes per scan after setup.
 The SIMD batch took 36% more time for Q4 and 31% more for Q8 than
 cached scoring. Portable Q4 showed no speedup. Single-row changes were
 small in a separate 99-sample paired check at 1,536 dimensions. Hot
-DotNorm32 went from 327 to 336 ns for Q4 and 311 to 306 ns for Q8.
+DotNorm went from 327 to 336 ns for Q4 and 311 to 306 ns for Q8.
 Encode went from 432 to 430 and 342 to 342 ns, Decode from 94 to 94
 and 73 to 70 ns. Dot32 and 64-row DotBatch stayed within 2%.
 
@@ -240,7 +259,7 @@ GOMAXPROCS=1 go run ./search -batches -scattered -alternate -samples 3 -csv /tmp
 
 These runs use unaligned borrowed rows from one buffer or shuffled
 separate allocations. The second alternates a query and its reversal.
-The matrix spans 32 to 3,072 dimensions and 1 to 4,096 rows. Median
+The original matrix spanned 32 to 3,072 dimensions and 1 to 4,096 rows. Median
 Cosine32 time divided by CosineBatch time over the 11 dimensions was
 as follows. Short batches have less work to amortize validation.
 

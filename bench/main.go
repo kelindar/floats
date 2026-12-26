@@ -165,7 +165,7 @@ func measure[V vector[V]](b *bench.B, name string, newVector func(int, ...[]byte
 	b.Run("Dot/"+name, func(int) { result = floats.Dot(x, y) })
 	b.Run("Dot32/"+name, func(int) { result = floats.Dot(x, q) })
 	// Alternate the fused and separate reductions on the same encoded row.
-	b.RunN("DotNorm32/"+name, func(int) int {
+	b.RunN("DotNorm/"+name, func(int) int {
 		for range 128 {
 			result, other = floats.DotNorm(x, q)
 		}
@@ -231,7 +231,7 @@ func measure[V vector[V]](b *bench.B, name string, newVector func(int, ...[]byte
 	b.Run("Normalize/"+name, func(int) { x.Normalize(out) })
 	b.Run("Scale/"+name, func(int) { x.Scale(-1) })
 	scan := "ScanDot32/" + name
-	scanNorm := "ScanDotNorm32/" + name
+	scanNorm := "ScanDotNorm/" + name
 	if !strings.HasPrefix(scan, *prefix) && !strings.HasPrefix(scanNorm, *prefix) {
 		return
 	}

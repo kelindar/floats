@@ -72,7 +72,7 @@ func cosineFlat[T scalar, V ~[]T](dst []float32, rows []V, q []float32, inv floa
 func cosineQ[V Q4 | Q8](dst []float32, rows []V, q []float32, w int, inv float64) {
 	start := qBatchVector(dst, rows, q, w, inv)
 	for i := start; i < len(rows); i++ {
-		dot, xx, _ := ggml.Reduce(qBlocks(rows[i]).data, nil, q, w, ggml.DotNorm32)
+		dot, xx, _ := ggml.Reduce(qBlocks(rows[i]).data, nil, q, w, ggml.DotNorm)
 		dst[i] = cosineScore(dot, xx, inv)
 	}
 }

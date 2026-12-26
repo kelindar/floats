@@ -34,7 +34,7 @@ func DotNorm[X Vector, Y operand](x X, y Y) (dot, norm2 float32) {
 	if q, ok := any(y).([]float32); ok {
 		return x.dotNorm32(q)
 	}
-	return compressed(x, y, ggml.DotNorm32)
+	return compressed(x, y, ggml.DotNorm)
 }
 
 func compressed[X Vector, Y operand](x X, y Y, op int) (float32, float32) {

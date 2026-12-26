@@ -140,7 +140,7 @@ func (x Q4) dot32(y []float32) float32 {
 }
 
 func (x Q4) dotNorm32(y []float32) (dot, norm2 float32) {
-	d, n, _ := qBlocks(x).reduce(nil, y, 4, ggml.DotNorm32)
+	d, n, _ := qBlocks(x).reduce(nil, y, 4, ggml.DotNorm)
 	return float32(d), float32(n)
 }
 
@@ -228,7 +228,7 @@ func (x Q8) dot32(y []float32) float32 {
 }
 
 func (x Q8) dotNorm32(y []float32) (dot, norm2 float32) {
-	d, n, _ := qBlocks(x).reduce(nil, y, 8, ggml.DotNorm32)
+	d, n, _ := qBlocks(x).reduce(nil, y, 8, ggml.DotNorm)
 	return float32(d), float32(n)
 }
 

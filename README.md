@@ -160,7 +160,7 @@ editing a row independently.
 vectors on an Intel Core i7-13700K with AVX2, Windows amd64 and Go 1.27.0.
 Both the benchmark and its reference ran with one Go worker and SIMD enabled.
 
-- `DotNorm32` scores one row against a float32 query. The reference calls
+- `DotNorm` scores one row against a float32 query. The reference calls
   `row.Dot(query)` and `row.Dot(row)` separately.
 - `DotBatch` and `CosineBatch` score 64 rows per operation. The reference
   loops over the same rows and calls `Dot` or `Cosine` for each one.
@@ -168,11 +168,11 @@ Both the benchmark and its reference ran with one Go worker and SIMD enabled.
 ```text
 name                 time/op      ops/s        allocs/op    vs ref
 -------------------- ------------ ------------ ------------ ------------------
-DotNorm32/FP4/768    142.7 ns     7.0M         0             ❌ -50%
-DotNorm32/FP8/768    156.7 ns     6.4M         0             ✅ +9%
-DotNorm32/FP16/768   113.6 ns     8.8M         0             ❌ -40%
-DotNorm32/Q4/768     148.4 ns     6.7M         0             ✅ +23%
-DotNorm32/Q8/768     136.8 ns     7.3M         0             ✅ +19%
+DotNorm/FP4/768      142.7 ns     7.0M         0             ❌ -50%
+DotNorm/FP8/768      156.7 ns     6.4M         0             ✅ +9%
+DotNorm/FP16/768     113.6 ns     8.8M         0             ❌ -40%
+DotNorm/Q4/768       148.4 ns     6.7M         0             ✅ +23%
+DotNorm/Q8/768       136.8 ns     7.3M         0             ✅ +19%
 DotBatch/FP4/768     3.4 µs       293.5K       0             ❔ uncertain
 DotBatch/FP8/768     4.4 µs       226.2K       0             ❔ uncertain
 DotBatch/FP16/768    1.6 µs       643.9K       0             ✅ +40%
@@ -189,7 +189,7 @@ Run the comparisons from the `bench` directory with `GOMAXPROCS=1`.
 The `-n` flag leaves saved results unchanged.
 
 ```sh
-go run . -size 768 -bench DotNorm32 -n
+go run . -size 768 -bench DotNorm -n
 go run . -size 768 -bench DotBatch -n
 go run . -size 768 -bench CosineBatch -n
 ```

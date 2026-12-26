@@ -35,7 +35,7 @@ func checkCosineBatch[V Vector](t *testing.T, newV func(int, ...[]byte) V, size 
 			t.Fatalf("%T: got %g, want %g", rows, got, want)
 		}
 	}
-	for _, n := range []int{0, step, 32, 64, 96, 128, 256, 384, 512, 544, 768, 1024, 1536, 2048, 3072, 3104, 33 * step} {
+	for _, n := range []int{0, step, 32, 64, 96, 128, 256, 384, 512, 544, 768, 1024, 1536, 2048, 3072, 3104, 4096, 4128, 33 * step} {
 		q := make([]float32, n+1)[1:]
 		for j := range q {
 			q[j] = float32(r.NormFloat64())
@@ -172,7 +172,7 @@ func TestBatchLayout(t *testing.T) {
 func checkBatchLayout[V Vector](t *testing.T, newV func(int, ...[]byte) V, size func(int) int) {
 	r := rand.New(rand.NewPCG(13, 37))
 	const count = 67
-	for blocks := 24; blocks < 28; blocks++ {
+	for _, blocks := range []int{24, 25, 26, 27, 128, 129} {
 		n := blocks * QBlockSize
 		stride := size(n)
 		raw := make([]byte, count*stride+1)[1:]
@@ -197,6 +197,15 @@ func checkBatchLayout[V Vector](t *testing.T, newV func(int, ...[]byte) V, size 
 		slices.Reverse(scores[1:])
 		got := make([]float32, count)
 		CosineBatch(got, rows, query)
+		require.Equal(t, scores, got)
+
+		DotBatch(scores, rows, query)
+		for i, x := range rows {
+			require.InDelta(t, Dot(x, query), scores[i], 1e-5)
+		}
+		slices.Reverse(rows)
+		slices.Reverse(scores)
+		DotBatch(got, rows, query)
 		require.Equal(t, scores, got)
 	}
 }

@@ -8,7 +8,7 @@ import "math"
 // Operation numbers match the gocc reductions.
 const (
 	Dot32 = iota
-	DotNorm32
+	DotNorm
 	Cosine32
 	Dot
 	Cosine
@@ -25,7 +25,7 @@ func Reduce(x, y []byte, q []float32, w, op int) (xy, xx, yy float64) {
 	for j := 0; j < len(x); j += stride {
 		b := x[j : j+stride]
 		s := float64(ReadScale(b))
-		if op == DotNorm32 && !math.IsInf(s, 0) {
+		if op == DotNorm && !math.IsInf(s, 0) {
 			// For finite scales, accumulate exact code squares without
 			// testing the operation or scaling individual query terms.
 			var d float64

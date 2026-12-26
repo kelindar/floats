@@ -223,10 +223,10 @@ AVX-512 processors, and NEON with optional signed dot products on arm64.
 Mixed search keeps queries in float32 and accumulates in float64.
 Compressed dot products use signed integer products with block scales.
 On amd64, Q4 and Q8 batches with at least 32 rows left to score and up
-to 3,072 dimensions widen the query once into an aligned stack buffer.
+to 4,096 dimensions widen the query once into an aligned stack buffer.
 `CosineBatch` scores the first row separately to compute the query norm.
-From 128 dimensions, the prepared cosine loop prefetches the next row
-when it isn't adjacent. AVX-512 processes four blocks per iteration.
+From 128 dimensions, both prepared batch loops prefetch the next row
+when it isn't adjacent. The AVX-512 cosine loop processes four blocks per iteration.
 Smaller batches and longer queries widen query lanes as needed.
 The portable Go path is available with `-tags noasm`.
 

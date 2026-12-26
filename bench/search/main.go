@@ -74,7 +74,7 @@ func main() {
 				cases = matrix(b)
 				return
 			}
-			for _, n := range []int{384, 768, 1536, 3072} {
+			for _, n := range []int{384, 768, 1536, 3072, 4096} {
 				add := func(m []measurement) { cases = append(cases, m...) }
 
 				add(run(b, scan, n, "FP4", floats.NewFP4, floats.SizeFP4(n)))
@@ -127,7 +127,7 @@ func run[V vector[V]](b *bench.B, scan bool, n int, name string, newVector func(
 		y.Encode(q)
 		hot("Dot", 2*size, func() { sink = floats.Dot(x, y) })
 		hot("Dot32", mixed, func() { sink = floats.Dot(x, q) })
-		hot("DotNorm32", mixed, func() { sink, second = floats.DotNorm(x, q) })
+		hot("DotNorm", mixed, func() { sink, second = floats.DotNorm(x, q) })
 		hot("Cosine32", mixed, func() { sink = floats.Cosine(x, q) })
 		hot("Cosine", 2*size, func() { sink = floats.Cosine(x, y) })
 		hot("DistanceSquared", 2*size, func() { sink = x.DistanceSquared(y) })
@@ -157,7 +157,7 @@ func run[V vector[V]](b *bench.B, scan bool, n int, name string, newVector func(
 		}
 		sink = sum
 	})
-	b.Run(record("ScanDotNorm32", count, size), func(int) {
+	b.Run(record("ScanDotNorm", count, size), func(int) {
 		var sum, norm float32
 		for _, x := range rows {
 			d, s := floats.DotNorm(x, q)
@@ -179,7 +179,7 @@ func run[V vector[V]](b *bench.B, scan bool, n int, name string, newVector func(
 
 func matrix(b *bench.B) []measurement {
 	var cases []measurement
-	for _, n := range []int{32, 64, 128, 256, 384, 512, 768, 1024, 1536, 2048, 3072} {
+	for _, n := range []int{32, 64, 128, 256, 384, 512, 768, 1024, 1536, 2048, 3072, 4096} {
 		for _, count := range []int{1, 4, 8, 16, 32, 64, 128, 256, 1024, 4096} {
 			cases = append(cases, borrowed(b, n, count, "Q4", floats.NewQ4, floats.SizeQ4(n))...)
 			cases = append(cases, borrowed(b, n, count, "Q8", floats.NewQ8, floats.SizeQ8(n))...)
