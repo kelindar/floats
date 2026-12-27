@@ -1,3 +1,7 @@
+<p align="center">
+<img width="300" height="100" src=".github/logo.png" border="0" alt="kelindar/floats">
+</p>
+
 # Compressed vectors for Go
 
 <p align="center">
