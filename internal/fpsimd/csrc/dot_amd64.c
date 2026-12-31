@@ -2,6 +2,12 @@
 // Licensed under the MIT license. See LICENSE file in the project root
 
 #include "search.h"
+#include "single.h"
+
+// gocc: Reduce32Wide(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, n int, op int)
+void Reduce32Wide(double *out,const float *x,const float *y,long n,long op) {
+    dispatch32(out,x,y,n,op);
+}
 
 INLINE int block4(const uint8_t *x, const uint8_t *y) {
     // VPMADDWD sums adjacent products directly into 32-bit lanes.

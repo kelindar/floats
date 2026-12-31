@@ -128,3 +128,38 @@ func squaresVector[T scalar](x []T) (int, float32) {
 	}
 	return n, fpsimd.Squares(unsafe.Pointer(&x[0]), n, width[T]())
 }
+
+func singleVector(x, y []float32, op int) (int, [3]float64) {
+	var s [3]float64
+	n := len(x) &^ 7
+	if !vector || n == 0 {
+		return 0, s
+	}
+	reduce32Native(unsafe.Pointer(&s), unsafe.Pointer(&x[0]), unsafe.Pointer(&y[0]), n, op)
+	return n, s
+}
+func singleExtrema(x []float32) (int, float32, float32) {
+	n := len(x) &^ 7
+	if !vector || n == 0 {
+		return 1, x[0], x[0]
+	}
+	var out [2]float32
+	fpsimd.Extrema32(unsafe.Pointer(&out), unsafe.Pointer(&x[0]), n)
+	return n, out[0], out[1]
+}
+func singleScale(dst, x []float32, factor float64) int {
+	n := len(x) &^ 7
+	if !vector || n == 0 {
+		return 0
+	}
+	fpsimd.Scale32(unsafe.Pointer(&dst[0]), unsafe.Pointer(&x[0]), n, factor)
+	return n
+}
+func singleAxpy(dst, x []float32, alpha float32) int {
+	n := len(x) &^ 7
+	if !vector || n == 0 {
+		return 0
+	}
+	fpsimd.Axpy32(unsafe.Pointer(&dst[0]), unsafe.Pointer(&x[0]), n, alpha)
+	return n
+}

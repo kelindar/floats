@@ -18,6 +18,7 @@ func TestPortableDispatch(t *testing.T) {
 	vector = false
 	t.Cleanup(func() { vector = previous })
 	t.Run("flat", TestFlatDots)
+	t.Run("single", TestFP32)
 	t.Run("ggml", TestGGML)
 	t.Run("arithmetic", TestQArithmetic)
 	t.Run("mixed-blocks", TestQCross)
@@ -81,6 +82,7 @@ func TestBaselineDots(t *testing.T) {
 	t.Run("units", TestSearchUnits)
 	t.Run("packed", TestPackedDots)
 	t.Run("flat", TestFlatDots)
+	t.Run("single", TestFP32)
 	t.Run("flat-special", TestFlatSpecial)
 	t.Run("chunks", TestPackedDotChunks)
 	t.Run("overflow", TestPackedDot32Overflow)

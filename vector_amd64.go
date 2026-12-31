@@ -112,3 +112,11 @@ func encodePacked(d, s unsafe.Pointer, n int) {
 	}
 	fpsimd.PackedEncode(d, s, n)
 }
+
+func reduce32Native(out, x, y unsafe.Pointer, n, op int) {
+	if dotProd {
+		fpsimd.Reduce32Wide(out, x, y, n, op)
+		return
+	}
+	fpsimd.Reduce32(out, x, y, n, op)
+}

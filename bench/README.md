@@ -35,7 +35,7 @@ go run -tags noasm . -file portable.gob  # separate portable baseline
 ```
 
 `Borrow` times direct calls to `NewFP4(n, buf)` and its four counterparts.
-The same buffer, sized with `SizeFP16(n)` to fit all five layouts, is allocated
+The same buffer, sized with `SizeFP32(n)` to fit all six layouts, is allocated
 before timing. Each constructor borrows its required prefix. The timer covers
 groups of 128 calls and reports per-call results. Expect zero allocations in
 the `allocs/op` column.

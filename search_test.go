@@ -18,6 +18,7 @@ func TestSearch(t *testing.T) {
 		checkSearch(t, NewFP4(n))
 		checkSearch(t, NewFP8(n))
 		checkSearch(t, NewFP16(n))
+		checkSearch(t, NewFP32(n))
 		if n%32 == 0 {
 			checkSearch(t, NewQ4(n))
 			checkSearch(t, NewQ8(n))
@@ -80,6 +81,7 @@ func TestSearchExtremes(t *testing.T) {
 		checkQueries(t, NewFP4(n))
 		checkQueries(t, NewFP8(n))
 		checkQueries(t, NewFP16(n))
+		checkQueries(t, NewFP32(n))
 		checkQueries(t, NewQ4(n))
 		checkQueries(t, NewQ8(n))
 	}
@@ -154,6 +156,7 @@ func FuzzSearch(f *testing.F) {
 		fuzzSearch(t, NewFP4(n), src, q)
 		fuzzSearch(t, NewFP8(n), src, q)
 		fuzzSearch(t, NewFP16(n), src, q)
+		fuzzSearch(t, NewFP32(n), src, q)
 		n -= n % QBlockSize
 		fuzzSearch(t, NewQ4(n), src[:n], q[:n])
 		fuzzSearch(t, NewQ8(n), src[:n], q[:n])

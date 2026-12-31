@@ -1,6 +1,6 @@
 # Reconstruction and retrieval
 
-Run these commands from `bench`. The accuracy tool uses all five public
+Run these commands from `bench`. The accuracy tool uses the five compressed vector
 encoders and scores each stored row with `Cosine(query)`. The benchmark-only
 references divide each row's absolute maximum by 127 (symmetric INT8,
 nearest even), 448 (FP8) or 6 (FP4). They store one float32 multiplier

@@ -63,21 +63,23 @@ TEXT ·Equal(SB), NOSPLIT, $0-40
 	MOVQ         y+8(FP), SI
 	MOVQ         bytes+16(FP), DX
 	MOVQ         w+24(FP), CX
-	MOVL         $0x1, AX          // <--                                  // mov	eax, 1
-	TESTQ        DX, DX            // <--                                  // test	rdx, rdx
-	JLE          LBB0_14           // <--                                  // jle	.LBB0_14
 	NOP                            // (skipped)                            // push	rbp
 	NOP                            // (skipped)                            // mov	rbp, rsp
 	NOP                            // (skipped)                            // and	rsp, -8
+	MOVL         $0x1, AX          // <--                                  // mov	eax, 1
+	TESTQ        DX, DX            // <--                                  // test	rdx, rdx
+	JLE          LBB0_19           // <--                                  // jle	.LBB0_19
 	CMPL         CX, $0x4          // <--                                  // cmp	ecx, 4
-	JE           LBB0_6            // <--                                  // je	.LBB0_6
+	JE           LBB0_7            // <--                                  // je	.LBB0_7
+	CMPL         CX, $0x20         // <--                                  // cmp	ecx, 32
+	JE           LBB0_10           // <--                                  // je	.LBB0_10
 	CMPL         CX, $0x8          // <--                                  // cmp	ecx, 8
-	JNE          LBB0_10           // <--                                  // jne	.LBB0_10
+	JNE          LBB0_16           // <--                                  // jne	.LBB0_16
 	VPBROADCASTB LCPI0_7<>(SB), X0 // <--                                  // vpbroadcastb	xmm0, byte ptr [rip + .LCPI0_7]
 	VPXOR        X1, X1, X1        // <--                                  // vpxor	xmm1, xmm1, xmm1
 	XORL         CX, CX            // <--                                  // xor	ecx, ecx
 
-LBB0_4:
+LBB0_5:
 	VMOVDQU  0(DI)(CX*1), X2 // <--                                  // vmovdqu	xmm2, xmmword ptr [rdi + rcx]
 	VMOVDQU  0(SI)(CX*1), X3 // <--                                  // vmovdqu	xmm3, xmmword ptr [rsi + rcx]
 	VPOR     X2, X3, X4      // <--                                  // vpor	xmm4, xmm3, xmm2
@@ -89,13 +91,31 @@ LBB0_4:
 	VPCMPEQB X0, X2, X2      // <--                                  // vpcmpeqb	xmm2, xmm2, xmm0
 	VPOR     X3, X2, X2      // <--                                  // vpor	xmm2, xmm2, xmm3
 	VPTEST   X2, X2          // <--                                  // vptest	xmm2, xmm2
-	JNE      LBB0_12         // <--                                  // jne	.LBB0_12
+	JNE      LBB0_18         // <--                                  // jne	.LBB0_18
 	ADDQ     $0x10, CX       // <--                                  // add	rcx, 16
 	CMPQ     CX, DX          // <--                                  // cmp	rcx, rdx
-	JL       LBB0_4          // <--                                  // jl	.LBB0_4
-	JMP      LBB0_13         // <--                                  // jmp	.LBB0_13
+	JL       LBB0_5          // <--                                  // jl	.LBB0_5
 
-LBB0_6:
+LBB0_19:
+	NOP                 // (skipped)                            // mov	rsp, rbp
+	NOP                 // (skipped)                            // pop	rbp
+	MOVQ AX, ret+32(FP) // <--
+	RET                 // <--                                  // ret
+
+LBB0_10:
+	VMOVUPS 0(SI), X0           // <--                                  // vmovups	xmm0, xmmword ptr [rsi]
+	VCMPPS  $0x4, 0(DI), X0, X0 // <--                                  // vcmpneqps	xmm0, xmm0, xmmword ptr [rdi]
+	VTESTPS X0, X0              // <--                                  // vtestps	xmm0, xmm0
+	JE      LBB0_11             // <--                                  // je	.LBB0_11
+
+LBB0_18:
+	XORL AX, AX         // <--                                  // xor	eax, eax
+	NOP                 // (skipped)                            // mov	rsp, rbp
+	NOP                 // (skipped)                            // pop	rbp
+	MOVQ AX, ret+32(FP) // <--
+	RET                 // <--                                  // ret
+
+LBB0_7:
 	VPBROADCASTB LCPI0_8<>(SB), X0  // <--                                  // vpbroadcastb	xmm0, byte ptr [rip + .LCPI0_8]
 	VPXOR        X1, X1, X1         // <--                                  // vpxor	xmm1, xmm1, xmm1
 	VPBROADCASTB LCPI0_9<>(SB), X2  // <--                                  // vpbroadcastb	xmm2, byte ptr [rip + .LCPI0_9]
@@ -103,7 +123,7 @@ LBB0_6:
 	VPBROADCASTB LCPI0_11<>(SB), X4 // <--                                  // vpbroadcastb	xmm4, byte ptr [rip + .LCPI0_11]
 	XORL         CX, CX             // <--                                  // xor	ecx, ecx
 
-LBB0_7:
+LBB0_8:
 	VMOVDQU  0(DI)(CX*1), X5 // <--                                  // vmovdqu	xmm5, xmmword ptr [rdi + rcx]
 	VMOVDQU  0(SI)(CX*1), X6 // <--                                  // vmovdqu	xmm6, xmmword ptr [rsi + rcx]
 	VPOR     X5, X6, X7      // <--                                  // vpor	xmm7, xmm6, xmm5
@@ -116,19 +136,19 @@ LBB0_7:
 	VPOR     X7, X8, X7      // <--                                  // vpor	xmm7, xmm8, xmm7
 	VPXOR    X5, X6, X5      // <--                                  // vpxor	xmm5, xmm6, xmm5
 	VPTEST   X5, X7          // <--                                  // vptest	xmm7, xmm5
-	JNE      LBB0_12         // <--                                  // jne	.LBB0_12
+	JNE      LBB0_18         // <--                                  // jne	.LBB0_18
 	ADDQ     $0x10, CX       // <--                                  // add	rcx, 16
 	CMPQ     CX, DX          // <--                                  // cmp	rcx, rdx
-	JL       LBB0_7          // <--                                  // jl	.LBB0_7
-	JMP      LBB0_13         // <--                                  // jmp	.LBB0_13
+	JL       LBB0_8          // <--                                  // jl	.LBB0_8
+	JMP      LBB0_19         // <--                                  // jmp	.LBB0_19
 
-LBB0_10:
+LBB0_16:
 	VPBROADCASTW LCPI0_12<>(SB), X0 // <--                                  // vpbroadcastw	xmm0, word ptr [rip + .LCPI0_12]
 	VPXOR        X1, X1, X1         // <--                                  // vpxor	xmm1, xmm1, xmm1
 	VPBROADCASTW LCPI0_13<>(SB), X2 // <--                                  // vpbroadcastw	xmm2, word ptr [rip + .LCPI0_13]
 	XORL         CX, CX             // <--                                  // xor	ecx, ecx
 
-LBB0_11:
+LBB0_17:
 	VMOVDQU  0(DI)(CX*1), X3 // <--                                  // vmovdqu	xmm3, xmmword ptr [rdi + rcx]
 	VMOVDQU  0(SI)(CX*1), X4 // <--                                  // vmovdqu	xmm4, xmmword ptr [rsi + rcx]
 	VPXOR    X3, X4, X5      // <--                                  // vpxor	xmm5, xmm4, xmm3
@@ -140,19 +160,29 @@ LBB0_11:
 	VPCMPGTW X2, X3, X3      // <--                                  // vpcmpgtw	xmm3, xmm3, xmm2
 	VPOR     X4, X3, X3      // <--                                  // vpor	xmm3, xmm3, xmm4
 	VPTEST   X3, X3          // <--                                  // vptest	xmm3, xmm3
-	JNE      LBB0_12         // <--                                  // jne	.LBB0_12
+	JNE      LBB0_18         // <--                                  // jne	.LBB0_18
 	ADDQ     $0x10, CX       // <--                                  // add	rcx, 16
 	CMPQ     CX, DX          // <--                                  // cmp	rcx, rdx
-	JL       LBB0_11         // <--                                  // jl	.LBB0_11
-	JMP      LBB0_13         // <--                                  // jmp	.LBB0_13
+	JL       LBB0_17         // <--                                  // jl	.LBB0_17
+	JMP      LBB0_19         // <--                                  // jmp	.LBB0_19
 
-LBB0_12:
-	XORL AX, AX // <--                                  // xor	eax, eax
+LBB0_11:
+	MOVL $0x10, CX // <--                                  // mov	ecx, 16
+	XORL AX, AX    // <--                                  // xor	eax, eax
 
 LBB0_13:
-	NOP // (skipped)                            // mov	rsp, rbp
-	NOP // (skipped)                            // pop	rbp
+	CMPQ    CX, DX                    // <--                                  // cmp	rcx, rdx
+	JGE     LBB0_14                   // <--                                  // jge	.LBB0_14
+	VMOVUPS 0(SI)(CX*1), X0           // <--                                  // vmovups	xmm0, xmmword ptr [rsi + rcx]
+	VCMPPS  $0x4, 0(DI)(CX*1), X0, X0 // <--                                  // vcmpneqps	xmm0, xmm0, xmmword ptr [rdi + rcx]
+	ADDQ    $0x10, CX                 // <--                                  // add	rcx, 16
+	VTESTPS X0, X0                    // <--                                  // vtestps	xmm0, xmm0
+	JE      LBB0_13                   // <--                                  // je	.LBB0_13
+	JMP     LBB0_19                   // <--                                  // jmp	.LBB0_19
 
 LBB0_14:
+	MOVL $0x1, AX       // <--                                  // mov	eax, 1
+	NOP                 // (skipped)                            // mov	rsp, rbp
+	NOP                 // (skipped)                            // pop	rbp
 	MOVQ AX, ret+32(FP) // <--
 	RET                 // <--                                  // ret

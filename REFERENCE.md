@@ -33,10 +33,13 @@ multiple of `floats.QBlockSize` (32) and pad every query the same way.
   mappings. Use `Clone()` for an independent copy.
 - Q views accept any byte offset. Both slice bounds are element indexes
   divisible by 32. Re-encoding a slice changes only its own blocks.
-  FP8 and FP16 accept any valid bounds. Nonempty FP4 slices start at an
+  FP8, FP16 and FP32 accept any valid bounds. Nonempty FP4 slices start at an
   even index and end at an even index or the vector length.
-- FP16 views use native word order. Unaligned FP16 access is supported
-  on amd64 and arm64. Elsewhere provide two-byte alignment.
+- FP16 and FP32 views use native byte order. Unaligned access is supported
+  on amd64 and arm64. Elsewhere align FP16 to two bytes and FP32 to four.
+- `floats.FP32(values)` shares an existing `[]float32`.
+  `NewFP32(values)` copies the input. `v.Normalize(v)` is safe for FP32.
+  Keep other normalization destinations separate from the input.
 
 ### GGML block layout
 
@@ -71,7 +74,7 @@ choose different bytes at ties.
 
 ## Vector operations
 
-All five types share these methods. The computations below allocate no
+All six types share these methods. The computations below allocate no
 memory when you supply the buffers. Pairwise operations require equal lengths.
 
 | Task | Method | Result |
@@ -94,7 +97,7 @@ memory when you supply the buffers. Pairwise operations require equal lengths.
 
 ### Choosing a scoring operation
 
-`Dot`, `DotNorm`, `Cosine` and `Quadrance` accept any of the five vector types or a
+`Dot`, `DotNorm`, `Cosine` and `Quadrance` accept any of the six vector types or a
 `[]float32` as the right operand. The argument type selects the implementation.
 
 ```go
@@ -109,6 +112,10 @@ Q4 and Q8 can be paired in either order. Their dot and cosine kernels accumulate
 integer products directly from each block and apply its scales once.
 `x.DotNorm(y)` always reports the squared norm of `x`. Float32 queries
 retain their full precision.
+
+FP32 reductions widen inputs to float64 before multiplication, so cosine
+and normalization work across the finite float32 range. Returned float32
+dot products and squared norms can still overflow or underflow.
 
 Same-format FP dot and cosine also use specialized kernels. Mixed pairs
 involving an FP format and compressed `DotNorm` with an FP operand use
@@ -132,7 +139,7 @@ func score[X, Y floats.Vector](x X, y Y) float32 {
 
 Reuse the borrowed views and scores for subsequent queries. The rows
 may also live in unrelated buffers. Keep their storage valid and
-unchanged during scoring. Both batch functions work with all five
+unchanged during scoring. Both batch functions work with all six
 formats, validate all lengths before writing and panic on a short
 destination or dimension mismatch. Only the first `len(rows)` scores
 are written. Keep scores separate from query and row storage.
@@ -149,7 +156,7 @@ are written. Keep scores separate from query and row storage.
 
 ### Conversion and mutation
 
-`floats.Convert(dst, src)` accepts all five formats with equal lengths
+`floats.Convert(dst, src)` accepts all six formats with equal lengths
 and separate storage. It preserves bits for the same format.
 On SIMD hardware, conversions between FP16 and Q4 or Q8 round through
 float32 in registers, without a temporary vector.
@@ -174,10 +181,11 @@ supplies the type and message boundary.
 | FP4 | Little-endian uint64 element count followed by packed bytes |
 | FP8 | Raw bytes |
 | FP16 | Little-endian binary16 words |
+| FP32 | Little-endian binary32 words |
 
 `SizeFP4` excludes the count. For zero-copy FP4 access, validate the
 count and pass the bytes after the first eight to `NewFP4`. Use
-`UnmarshalBinary` to load FP16 on big-endian machines.
+`UnmarshalBinary` to load FP16 and FP32 on big-endian machines.
 
 ## Scalars
 
@@ -270,6 +278,11 @@ These two encoders process the longest possible AVX-512 prefix, then use
 AVX2 for groups of eight and scalar conversion for up to seven values.
 See [encoding and storage measurements](bench/search/README.md#encoding-and-storage).
 
+FP32 uses AVX2 or NEON for groups of eight, with a portable tail.
+On CPUs supporting the AVX-512 search kernels, FP32 reductions use
+eight float64 lanes per register. `CosineBatch` computes the query
+norm alongside the first row and reuses it for subsequent rows.
+
 For whole groups of 32, AVX-512 FP16 cosine uses float32 FMA reductions
 with a float64 fallback for extreme inputs. Batch scoring checks the
 query range once for the remaining rows and prefetches nonadjacent rows.
@@ -297,7 +310,7 @@ selection and tails. Each internal package can be tested directly with
 | [internal/half](internal/half) | IEEE binary16 conversion |
 | [internal/ocp](internal/ocp) | E2M1 and E4M3FN conversion |
 | [internal/ggml](internal/ggml) | Portable Q4_0 and Q8_0 codecs, iteration and reductions |
-| [internal/fpsimd](internal/fpsimd) | FP4, FP8 and FP16 SIMD kernels |
+| [internal/fpsimd](internal/fpsimd) | FP4, FP8, FP16 and FP32 SIMD kernels |
 | [internal/qsimd](internal/qsimd) | GGML SIMD kernels and mixed pairs that share the same unpacking code |
 
 The SIMD packages keep their gocc directives, C sources and generated

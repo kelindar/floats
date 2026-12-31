@@ -19,6 +19,7 @@ func TestSimilarity(t *testing.T) {
 	checkOperands(t, x4)
 	checkOperands(t, x8)
 	checkOperands(t, x16)
+	checkOperands(t, floats.NewFP32(n))
 	checkOperands(t, q4)
 	checkOperands(t, q8)
 	require.Panics(t, func() { q4.Cosine(floats.NewFP8(1)) })
@@ -75,6 +76,7 @@ func checkOperands[X floats.Vector](t *testing.T, x X) {
 	checkPair(t, x, floats.NewFP4(n), b)
 	checkPair(t, x, floats.NewFP8(n), b)
 	checkPair(t, x, floats.NewFP16(n), b)
+	checkPair(t, x, floats.NewFP32(n), b)
 	checkPair(t, x, floats.NewQ4(n), b)
 	checkPair(t, x, floats.NewQ8(n), b)
 }

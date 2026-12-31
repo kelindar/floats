@@ -77,6 +77,8 @@ func pairStride[V Vector](v V) int {
 		return 32
 	case FP16:
 		return 64
+	case FP32:
+		return 128
 	case Q4:
 		return 18
 	default:

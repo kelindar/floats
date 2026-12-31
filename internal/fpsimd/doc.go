@@ -17,3 +17,6 @@ package fpsimd
 //go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/equal.c -s _amd64 -a amd64 -p fpsimd -O3 -m avx2,f16c --compiler-option=-fno-fast-math
 //go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/equal.c -s _arm64 -a arm64 -p fpsimd -O3 --compiler-option=-fno-fast-math
 //go:generate gofmt -w equal_amd64.go equal_arm64.go
+//go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/float32.c -s _amd64 -a amd64 -p fpsimd -O3 -m avx2 --compiler-option=-fno-fast-math,-ffp-contract=off,-Wno-psabi
+//go:generate go run github.com/kelindar/gocc/cmd/gocc@v0.4.0 csrc/float32.c -s _arm64 -a arm64 -p fpsimd -O3 --compiler-option=-fno-fast-math,-ffp-contract=off,-Wno-psabi
+//go:generate gofmt -w float32_amd64.go float32_arm64.go

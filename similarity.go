@@ -5,7 +5,9 @@ package floats
 
 import "github.com/kelindar/floats/internal/ggml"
 
-type formats interface{ FP4 | FP8 | FP16 | Q4 | Q8 }
+type formats interface {
+	FP4 | FP8 | FP16 | FP32 | Q4 | Q8
+}
 type operand interface{ formats | []float32 }
 
 // Dot returns x·y. The right operand can be any vector or []float32.
@@ -43,6 +45,10 @@ func DotNorm[X Vector, Y operand](x X, y Y) (dot, norm2 float32) {
 // Neither input is retained or modified.
 func Quadrance[X Vector, Y operand](x X, y Y) float32 {
 	if q, ok := any(y).([]float32); ok {
+		if v, ok := any(x).(FP32); ok {
+			d, _, _ := v.reduce(q, singleDistance)
+			return float32(d)
+		}
 		if x.Len() != len(q) {
 			panic("floats: unequal lengths")
 		}
@@ -114,6 +120,21 @@ func compressed[X Vector, Y operand](x X, y Y, op int) (float32, float32) {
 		return scoreFP(x, v, op)
 	case FP16:
 		return scoreFP(x, v, op)
+	case FP32:
+		if a, ok := any(x).(FP32); ok {
+			switch op {
+			case ggml.Dot:
+				return a.dot32(v), 0
+			case ggml.Cosine:
+				return a.cosine32(v), 0
+			case ggml.DotNorm:
+				return a.dotNorm32(v)
+			default:
+				d, _, _ := a.reduce(v, singleDistance)
+				return float32(d), 0
+			}
+		}
+		return scoreValues(x, v, op)
 	case Q4:
 		return scoreQ(x, v, 4, op)
 	default:

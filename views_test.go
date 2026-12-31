@@ -29,6 +29,10 @@ func TestViews(t *testing.T) {
 	t.Run("FP4", func(t *testing.T) { checkViews(t, floats.NewFP4, 16) })
 	t.Run("FP8", func(t *testing.T) { checkViews(t, floats.NewFP8, 32) })
 	t.Run("FP16", func(t *testing.T) { checkViews(t, floats.NewFP16, 64) })
+	t.Run("FP32", func(t *testing.T) {
+		checkViews(t, floats.NewFP32, 128)
+		checkStorage(t, floats.NewFP32, floats.NewFP32, floats.SizeFP32, 65, 260)
+	})
 	t.Run("Q4", func(t *testing.T) { checkViews(t, floats.NewQ4, 18) })
 	t.Run("Q8", func(t *testing.T) { checkViews(t, floats.NewQ8, 34) })
 }

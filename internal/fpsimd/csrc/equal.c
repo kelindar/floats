@@ -21,6 +21,10 @@ static inline int sameCodes(const uint8_t *x,const uint8_t *y,int w) {
         bytes16 diff=(a^b)&(bytes16)((mask&127)!=0);
         return __builtin_reduce_or(diff|(bytes16)((a&127)==127))==0;
     }
+    if (w==32) {
+        typedef float f4 __attribute__((ext_vector_type(4)));
+        return __builtin_reduce_or((f4)a!=(f4)b)==0;
+    }
     words u=(words)a,v=(words)b;
     words diff=(u^v)&(words)(((u|v)&0x7fff)!=0);
     return __builtin_reduce_or(diff|(words)((u&0x7fff)>0x7c00))==0;

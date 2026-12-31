@@ -57,3 +57,7 @@ func cosineHalf(dst []float32, rows []FP16, q []float32, inv float64) { cosineFl
 
 func encodeByte(d, s unsafe.Pointer, n int)   { fpsimd.Encode8(d, s, n) }
 func encodePacked(d, s unsafe.Pointer, n int) { fpsimd.PackedEncode(d, s, n) }
+
+func reduce32Native(out, x, y unsafe.Pointer, n, op int) {
+	fpsimd.Reduce32(out, x, y, n, op)
+}

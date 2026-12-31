@@ -7,6 +7,9 @@ package fpsimd
 import "unsafe"
 
 //go:noescape
+func Reduce32Wide(out unsafe.Pointer, x unsafe.Pointer, y unsafe.Pointer, n int, op int)
+
+//go:noescape
 func PackedDotProd(x unsafe.Pointer, y unsafe.Pointer, n int) float64
 
 //go:noescape

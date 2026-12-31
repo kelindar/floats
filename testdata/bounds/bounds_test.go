@@ -69,6 +69,7 @@ func TestGuardedDots(t *testing.T) {
 				checkKernels(t, x, q, nonzero, dst[:n], half[:n])
 				checkKernels(t, floats.NewFP8(n, take(left, n)), q, nonzero, dst[:n], half[:n])
 				checkKernels(t, floats.NewFP16(n, take(left, 2*n)), q, nonzero, dst[:n], half[:n])
+				checkKernels(t, floats.FP32(nonzero), q, nonzero, dst[:n], half[:n])
 				if floats.Cosine(x, y) != -1 {
 					t.Fatalf("cosine at length %d", n)
 				}

@@ -57,6 +57,7 @@ func main() {
 		measure(b, "FP4", floats.NewFP4, x, q)
 		measure(b, "FP8", floats.NewFP8, x, q)
 		measure(b, "FP16", floats.NewFP16, x, q)
+		measure(b, "FP32", floats.NewFP32, x, q)
 		measure(b, "Q4", floats.NewQ4, x, q)
 		measure(b, "Q8", floats.NewQ8, x, q)
 		q4, q8 := floats.NewQ4(len(x)), floats.NewQ8(len(q))
@@ -116,7 +117,7 @@ func borrow(b *bench.B, n int) {
 	if !strings.HasPrefix("Borrow/", *prefix) && !strings.HasPrefix(*prefix, "Borrow/") {
 		return
 	}
-	buf := make([]byte, floats.SizeFP16(n))
+	buf := make([]byte, floats.SizeFP32(n))
 	run := func(name string, construct func()) {
 		b.RunN(label("Borrow/"+name, n), func(int) int {
 			for range 128 {
@@ -128,6 +129,7 @@ func borrow(b *bench.B, n int) {
 	run("FP4", func() { runtime.KeepAlive(floats.NewFP4(n, buf)) })
 	run("FP8", func() { runtime.KeepAlive(floats.NewFP8(n, buf)) })
 	run("FP16", func() { runtime.KeepAlive(floats.NewFP16(n, buf)) })
+	run("FP32", func() { runtime.KeepAlive(floats.NewFP32(n, buf)) })
 	run("Q4", func() { runtime.KeepAlive(floats.NewQ4(n, buf)) })
 	run("Q8", func() { runtime.KeepAlive(floats.NewQ8(n, buf)) })
 }

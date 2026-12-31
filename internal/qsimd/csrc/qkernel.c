@@ -46,6 +46,12 @@ void Convert(void *dst,const void *x,long n,long dw,long sw) {
 // FP dot loaders, undoing their fixed unit scaling before accumulation.
 INLINE void pairInput(const uint8_t *p,long stride,bytes32 *peak,wide8 v[4]) {
     double unit;
+    if (stride==128) {
+        #pragma clang loop unroll(full)
+        for (int j=0;j<4;j++)
+            v[j]=query((const float *)p+8*j);
+        return;
+    }
     if (stride==64) {
         halves16 a,b;
         __builtin_memcpy(&a,p,32);
@@ -103,13 +109,7 @@ void Distance(double *out,const uint8_t *x,const uint8_t *y,long n,long sx,long 
     for (;n>0;n--,x+=sx,y+=sy) {
         wide8 a[4],b[4];
         pairInput(x,sx,&peak,a);
-        if (sy==128) {
-            #pragma clang loop unroll(full)
-            for (int j=0;j<4;j++)
-                b[j]=query((const float *)y+8*j);
-        } else {
-            pairInput(y,sy,&peak,b);
-        }
+        pairInput(y,sy,&peak,b);
         #pragma clang loop unroll(full)
         for (int j=0;j<4;j++) {
             wide8 d=a[j]-b[j];

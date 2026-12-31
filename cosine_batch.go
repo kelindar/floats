@@ -30,6 +30,8 @@ func CosineBatch[V Vector](dst []float32, rows []V, query []float32) {
 		dot, xx, norm = searchPacked(r[0].data, r[0].n, query, true)
 	case []FP8:
 		dot, xx, norm = searchFlat([]Float8(r[0]), query, true)
+	case []FP32:
+		dot, xx, norm = r[0].reduce(query, singleCosine)
 	case []FP16:
 		dot, xx, norm = searchFlat([]Float16(r[0]), query, true)
 	}
@@ -57,6 +59,11 @@ func CosineBatch[V Vector](dst []float32, rows []V, query []float32) {
 		}
 	case []FP8:
 		cosineFlat(dst, r, query, inv)
+	case []FP32:
+		for i, x := range r {
+			dot, xx, _ := x.reduce(query, singleDotNorm)
+			dst[i] = cosineScore(dot, xx, inv)
+		}
 	case []FP16:
 		cosineHalf(dst, r, query, inv)
 	}

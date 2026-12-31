@@ -35,7 +35,7 @@ func storage(size int, src [][]byte) []byte {
 }
 
 // rawBytes borrows the native representation of pointer-free elements.
-func rawBytes[T Float8 | Float16](x []T) []byte {
+func rawBytes[T Float8 | Float16 | float32](x []T) []byte {
 	var zero T
 	return unsafe.Slice((*byte)(unsafe.Pointer(unsafe.SliceData(x))), len(x)*int(unsafe.Sizeof(zero)))
 }

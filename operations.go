@@ -82,6 +82,14 @@ func Convert[D, S Vector](dst D, src S) {
 		return
 	}
 
+	if v, ok := any(dst).(FP32); ok {
+		src.Decode(v)
+		return
+	}
+	if v, ok := any(src).(FP32); ok {
+		dst.Encode(v)
+		return
+	}
 	convertRemainder(dst, src, convertVector(dst, src, n), n)
 }
 

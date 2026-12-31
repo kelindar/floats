@@ -15,7 +15,7 @@ A million 1,536-dimensional embeddings take **6.14 GB** as `float32`, **1.63 GB*
 
 ## Features
 
-- **Five formats** covering FP4, FP8, FP16 and GGML-compatible Q4 and Q8.
+- **Six formats** covering FP4, FP8, FP16, FP32 and GGML-compatible Q4 and Q8.
 - **Mixed precision** for dot products, cosine similarity and squared Euclidean distance across formats.
 - **Zero-copy storage** for vectors backed by byte slices or memory-mapped tensors.
 - **Allocation-free batch scoring** with reusable output buffers and no cached row norms.
@@ -66,12 +66,27 @@ fmt.Println(view.At(0)) // 5
 
 Use `row.Decode(dst)` to fill a float32 slice. Assignment, `Slice` and `Bytes` share storage. Use `Clone` for an independent copy.
 
+### Working with float32 slices
+
+Convert a slice to `FP32` to use the same vector operations without copying. For example, you can pool embeddings and normalize the result in place.
+
+```go
+pooled := make(floats.FP32, 3)
+for _, embedding := range [][]float32{{1, 2, 0}, {2, 2, 0}} {
+    floats.FP32(embedding).Axpy(pooled, 1)
+}
+pooled.Normalize(pooled) // [0.6 0.8 0]
+```
+
+`floats.FP32(values)` shares the slice. Use `floats.NewFP32(values)` for an independent copy. Normalizing a zero vector writes zeros. Cosine similarity with a zero vector returns NaN.
+
 ## Choosing a Format
 
 For embeddings, start with **Q8**. It stores one scale per 32 values. **Q4** uses roughly half the space, while **FP16** preserves more precision and accepts any length.
 
 | Type | Encoding | Bytes per 1,536 values | GloVe recall@10 | Food reviews recall@10 |
 | --- | --- | ---: | ---: | ---: |
+| `FP32` | IEEE 754 binary32 | 6,144 | Reference | Reference |
 | `FP16` | IEEE 754 binary16 | 3,072 | 100.0% | 100.0% |
 | `Q8` | GGML Q8_0 | 1,632 | 99.4% | 99.8% |
 | `Q4` | GGML Q4_0 | 864 | 91.2% | 97.0% |
@@ -81,7 +96,7 @@ For embeddings, start with **Q8**. It stores one scale per 32 values. **Q4** use
 Recall@10 measures how many of the ten closest float32 results also appear in the compressed top ten. The [GloVe](bench/accuracy/glove.csv) test pads 100 dimensions to 128. The [food reviews](bench/accuracy/food.csv) use 1,536 dimensions.
 
 - **Q4 and Q8** require a multiple of 32 elements. If needed, pad both rows and queries with zeros.
-- **FP4, FP8 and FP16** accept any length and store values without a scale. FP4 rounds magnitudes below 0.25 to zero. Every food review became a zero vector in FP4, so the few matches came from tie-breaking.
+- **FP4, FP8, FP16 and FP32** accept any length and store values without a scale. FP4 rounds magnitudes below 0.25 to zero. Every food review became a zero vector in FP4, so the few matches came from tie-breaking.
 
 You can compare formats directly or use `Convert` to change the representation.
 

@@ -11,6 +11,14 @@
 #endif
 
 int main(void) {
+#ifdef __AVX512F__
+    float v[8]={1,2};
+    double r[3];
+    for (int op=0;op<6;op++) {
+        Reduce32Wide(r,v,v,8,op);
+        assert(r[0]==(op==3 ? 0 : op==4 ? 3 : 5));
+    }
+#endif
     // Exercise both sides of the horizontal reduction bound and all tails.
     static uint8_t x[(1<<22)+64], y[sizeof x];
     __builtin_memset(x,0x77,sizeof x);

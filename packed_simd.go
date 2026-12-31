@@ -120,6 +120,8 @@ func batchVector[V Vector](dst []float32, rows []V, query []float32) int {
 	// Q4 and Q8 have the same single-slice layout as qBlocks. Pass
 	// the validated row descriptors directly, with no pointer array.
 	switch r := any(rows).(type) {
+	case []FP32:
+		return 0
 	case []Q4:
 		return qBatchVector(dst, r, query, 4, 0)
 	case []Q8:

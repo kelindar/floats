@@ -19,6 +19,8 @@ func TestBinary(t *testing.T) {
 		checkBinary(t, FP4{}, make([]byte, 8))
 		checkBinary(t, FP8{}, nil)
 		checkBinary(t, FP16{}, nil)
+		checkBinary(t, FP32{}, nil)
+		checkBinary(t, FP32{1, -2}, []byte{0, 0, 128, 63, 0, 0, 0, 192})
 		checkBinary(t, Q4{}, nil)
 		checkBinary(t, Q8{}, nil)
 	})

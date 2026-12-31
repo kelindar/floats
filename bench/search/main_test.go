@@ -63,9 +63,11 @@ func TestReport(t *testing.T) {
 func BenchmarkScan(b *testing.B) {
 	for _, n := range []int{31, 100, 392, 784, 799} {
 		scanCases(b, n, "FP16", floats.NewFP16(n))
+		scanCases(b, n, "FP32", floats.NewFP32(n))
 	}
 	for _, n := range []int{128, 384, 768, 1024, 1536, 3072} {
 		scanCases(b, n, "FP16", floats.NewFP16(n))
+		scanCases(b, n, "FP32", floats.NewFP32(n))
 		scanCases(b, n, "Q8", floats.NewQ8(n))
 		scanCases(b, n, "Q4", floats.NewQ4(n))
 	}
@@ -74,6 +76,8 @@ func BenchmarkScan(b *testing.B) {
 func view[V floats.Vector](n int, p []byte) V {
 	var x V
 	switch any(x).(type) {
+	case floats.FP32:
+		return any(floats.NewFP32(n, p)).(V)
 	case floats.FP16:
 		return any(floats.NewFP16(n, p)).(V)
 	case floats.Q8:
@@ -190,7 +194,7 @@ func BenchmarkConstruction(b *testing.B) {
 		for i := range src {
 			src[i] = float32(r.NormFloat64())
 		}
-		buf := make([]byte, floats.SizeFP16(n))
+		buf := make([]byte, floats.SizeFP32(n))
 		run := func(name string, encode, borrow, into, allocate func()) {
 			for i, fn := range []func(){encode, borrow, into, allocate} {
 				op := [...]string{"Encode", "Borrow", "Into", "Allocate"}[i]
@@ -220,6 +224,12 @@ func BenchmarkConstruction(b *testing.B) {
 			func() { fp16 = floats.NewFP16(n, buf) },
 			func() { fp16 = floats.NewFP16(src, buf) },
 			func() { fp16 = floats.NewFP16(src) })
+		fp32 := floats.NewFP32(n, buf)
+		run("FP32",
+			func() { fp32.Encode(src) },
+			func() { fp32 = floats.NewFP32(n, buf) },
+			func() { fp32 = floats.NewFP32(src, buf) },
+			func() { fp32 = floats.NewFP32(src) })
 		if n%floats.QBlockSize != 0 {
 			continue
 		}

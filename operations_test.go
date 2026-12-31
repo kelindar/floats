@@ -67,6 +67,7 @@ func TestAxpy(t *testing.T) {
 			checkRows(t, NewFP4, n)
 			checkRows(t, NewFP8, n)
 			checkRows(t, NewFP16, n)
+			checkRows(t, NewFP32, n)
 			if n%32 == 0 {
 				checkRows(t, NewQ4, n)
 				checkRows(t, NewQ8, n)
@@ -137,6 +138,7 @@ func checkSource[S Vector](t *testing.T, src S) {
 	checkFormat(t, NewFP4, src)
 	checkFormat(t, NewFP8, src)
 	checkFormat(t, NewFP16, src)
+	checkFormat(t, NewFP32, src)
 	if src.Len()%32 == 0 {
 		checkFormat(t, NewQ4, src)
 		checkFormat(t, NewQ8, src)
@@ -148,6 +150,7 @@ func TestConvert(t *testing.T) {
 		checkSource(t, NewFP4(n))
 		checkSource(t, NewFP8(n))
 		checkSource(t, NewFP16(n))
+		checkSource(t, NewFP32(n))
 		if n%32 == 0 {
 			checkSource(t, NewQ4(n))
 			checkSource(t, NewQ8(n))
@@ -233,6 +236,7 @@ func fuzzRow[V Vector](t *testing.T, x V, alpha float32) {
 	fuzzConvert(t, x, NewFP4(n), q)
 	fuzzConvert(t, x, NewFP8(n), q)
 	fuzzConvert(t, x, NewFP16(n), q)
+	fuzzConvert(t, x, NewFP32(n), q)
 	fuzzConvert(t, x, NewQ4(n), q)
 	fuzzConvert(t, x, NewQ8(n), q)
 }

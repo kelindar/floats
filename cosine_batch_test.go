@@ -17,6 +17,7 @@ func TestCosineBatch(t *testing.T) {
 	checkCosineBatch(t, NewFP4, SizeFP4, 1)
 	checkCosineBatch(t, NewFP8, SizeFP8, 1)
 	checkCosineBatch(t, NewFP16, SizeFP16, 1)
+	checkCosineBatch(t, NewFP32, SizeFP32, 1)
 	checkCosineBatch(t, NewQ4, SizeQ4, 32)
 	checkCosineBatch(t, NewQ8, SizeQ8, 32)
 }
